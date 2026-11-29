@@ -1,3 +1,21 @@
+
+=== 2026-11-30 · AES task-contract adoption ===
+
+DONE
+  - Added .aes/manifest.yml and docs/AES-ADOPTION.md.
+  - Linked the manifest/guide from AGENTS.md, docs/INDEX.md, and readme.md.
+  - Preserved ULTRON proof gates, owner decisions, self-change and archive controls.
+  - Opened PR #53; exact-head checks are pending.
+
+BASE
+  - Main at start: 5029b1208ea30da3e1bb45da3d1e468feedde39e.
+  - PR #52 Antigravity CLI handoff merged as 5029b1208ea30da3e1bb45da3d1e468feedde39e.
+
+NOT VERIFIED
+  - No local Antigravity CLI or AOC MCP connection.
+  - No owner-machine RAM/device/provider tests.
+  - No native lifecycle adapter conformance.
+
 === 2026-11-29 · Antigravity CLI and cross-agent handoff ===
 
 The owner wants to move ULTRON work to Antigravity CLI and keep project context across agent/chat changes.
