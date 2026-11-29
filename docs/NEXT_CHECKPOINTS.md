@@ -1,8 +1,8 @@
 # ULTRON — current next actions
 
-**Snapshot date:** 2026-11-29  
-**Main commit inspected:** `51990d545e27354cea134a50d89f83f7f1f60b27`  
-**Permanent integration branch:** `main`  
+**Snapshot date:** 2026-11-29
+**Main commit inspected:** `51990d545e27354cea134a50d89f83f7f1f60b27`
+**Permanent integration branch:** `main`
 **Important:** this is a dated snapshot. Re-read live branches, PRs, protection and Actions before acting.
 
 ## Current health
