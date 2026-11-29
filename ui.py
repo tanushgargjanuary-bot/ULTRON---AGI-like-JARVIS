@@ -5205,6 +5205,7 @@ class MainWindow(QMainWindow):
         from memory.config_manager import get_native_watch_enabled as _gnwe
         self._update_watch_btn(_gnwe())
 
+        # A first stamp, so the window is not called silent before its first tick (see `window_silence`).
         self._pulse_at = time.monotonic()
         self._clock_tmr = QTimer(self)
         self._clock_tmr.timeout.connect(self._tick_clock)
@@ -7624,6 +7625,8 @@ class MainWindow(QMainWindow):
         self._refresh_wake_btns()
 
     def _update_watch_btn(self, enabled: bool):
+        """Draw the freeze watch switch: green when on, dim when off. It shows the saved choice, not whether the
+        helper is running right now: the program may be missing, and `_toggle_watch` says so."""
         if not hasattr(self, '_watch_btn'):
             return
         if enabled:

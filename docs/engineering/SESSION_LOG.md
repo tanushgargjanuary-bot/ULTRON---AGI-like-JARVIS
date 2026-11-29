@@ -1456,3 +1456,13 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Retro** (step 9 of `WORKING-PHILOSOPHY.md`, section 3). He has now asked for plain words four times. The old rule sat in a long document, and my replies still carried file names, run numbers and counts he never asked for. A rule that says "plain" does not say what to leave out. Kind of fix: the rule now names what to leave out, quotes him, and ranks first. A program cannot check it, so it is not verified: his reading is the check.
 
 **Not checked.** Whether the next replies are simple enough. Only he can say.
+
+## 2026-11-29 — notes where the freeze watch code had none
+
+**Asked for.** "is the code well commented?"
+
+**What I did.** Measured instead of answering from memory: docstrings on the functions pull request #49 added (16 of 20 Python had one; the Rust server's reshaped functions had none), and on the whole repository (46 of every 100 functions in the app code; `ui.py` the largest gap). Added the missing notes to my own code and listed the older gaps. Proved the change touched comments only.
+
+**Retro** (step 9 of `WORKING-PHILOSOPHY.md`, section 3). I wrote docstrings on the functions that mattered and left the short private ones, and two Rust functions I had reshaped, bare. I found it only because the owner asked. Kind of fix: before I commit new code I now list the functions it adds that have no docstring. The script is read-only and is not kept in the repository, so this is a habit and not a check; a check would be a change to CI, which needs the owner's yes.
+
+**Not checked.** Whether the notes are the right ones: a program can count them and cannot judge them.

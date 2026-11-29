@@ -1,3 +1,14 @@
+=== 2026-11-29 · build 1.2.38 · notes where the freeze watch code had none ===
+
+The owner asked: "is the code well commented?" I counted the notes on the freeze watch code and added the missing ones.
+
+DONE
+  - Docstrings: _chosen_path, save_native_watch_enabled, _update_watch_btn. One comment in ui.py. Five doc comments in the Rust server (seconds, start_ipc_server, handle_client, number, read_frames).
+  - Checked: the code without its comments is the same before and after. That check turned red on a planted change.
+  - Older code listed, not changed: 46 of every 100 functions in the app code have a docstring; ui.py has 91 long ones with none.
+RETRO: I documented what mattered and left short private functions bare. The owner's question found it. Habit now: list new functions with no docstring before I commit.
+NOT VERIFIED: that the notes are the right ones. A program can count notes and cannot judge them.
+
 === 2026-11-28 · build 1.2.38 · replies for a ten-year-old ===
 
 The owner asked for a summary "like im 10" and made a standing rule: ask in the simplest words, the fewest words, top priority in a reply.

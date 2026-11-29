@@ -61,6 +61,8 @@ impl Options {
     }
 }
 
+/// Reads a number of seconds from the command line. Refuses anything that is not above 0 and at most a day, so a
+/// typo cannot make the helper wait for days, or call every moment a silence.
 fn seconds(text: &str) -> Result<Duration> {
     let value: f64 = text.parse().with_context(|| format!("{text:?} is not a number of seconds"))?;
     ensure!(
@@ -70,6 +72,8 @@ fn seconds(text: &str) -> Result<Duration> {
     Ok(Duration::from_secs_f64(value))
 }
 
+/// Serves sessions on the named pipe. With `once` it serves the first session and ends, or ends when nobody connects
+/// within `wait_for_first`. Without it, it serves one session after another until it is stopped.
 pub async fn start_ipc_server(options: Options) -> Result<()> {
     tracing::info!("[IPC] Initializing Named Pipe server on {}", PIPE_NAME);
     let mut is_first = true;
@@ -111,6 +115,8 @@ pub async fn start_ipc_server(options: Options) -> Result<()> {
     }
 }
 
+/// One session. A second task watches the clock while this one reads frames, and it is stopped when the session ends,
+/// so no watcher is left behind. It only notes a silence: it does not start or end any process.
 async fn handle_client(mut pipe: NamedPipeServer, stall_after: Duration) -> Result<()> {
     let watch = Arc::new(Mutex::new(StallWatch::new(stall_after, Instant::now())));
     let silence = tokio::spawn(note_silence(Arc::clone(&watch), stall_after));
@@ -137,6 +143,7 @@ async fn note_silence(watch: Arc<Mutex<StallWatch>>, stall_after: Duration) {
     }
 }
 
+/// The heartbeat number for the log line, or `none` for a session that never sent one.
 fn number(seq: Option<u32>) -> String {
     match seq {
         Some(n) => n.to_string(),
@@ -144,6 +151,9 @@ fn number(seq: Option<u32>) -> String {
     }
 }
 
+/// Reads frames until the pipe closes, Ultron says shutdown, or a frame is wrong. A frame is a header of 6 bytes (the
+/// magic byte, the channel, and the length as 4 bytes, least significant first) and then that many bytes. A heartbeat
+/// feeds the clock and is echoed back. Any other channel is only logged.
 async fn read_frames(pipe: &mut NamedPipeServer, watch: &Arc<Mutex<StallWatch>>) -> Result<()> {
     let mut header = [0u8; HEADER_LEN];
 

@@ -432,6 +432,7 @@ def get_native_watch_enabled() -> bool:
 
 
 def save_native_watch_enabled(enabled: bool) -> None:
+    """Remember the owner's choice. The helper starts, or does not, the next time Ultron starts."""
     _save_flag("native_watch_enabled", enabled)
 
 
