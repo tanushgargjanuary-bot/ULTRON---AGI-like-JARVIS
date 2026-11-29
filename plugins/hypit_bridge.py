@@ -34,6 +34,10 @@ PLUGIN = {
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point for the Hypit bridge: check that it answers, then run `action` on it.
+    An action the bridge does not have becomes `status` (or `help`), the one operation that is
+    always safe: asking the bridge to describe itself.
+    """
     parameters = parameters or {}
     bridge = bridges.get("hypit")
     if bridge is None:

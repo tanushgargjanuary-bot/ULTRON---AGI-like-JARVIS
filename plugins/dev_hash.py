@@ -36,6 +36,10 @@ _ALGORITHMS = {"md5": hashlib.md5, "sha1": hashlib.sha1,
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: with `text`, `action` is `digest` (the default, with `algorithm`,
+    sha256 unless given), `hmac` (needs `secret`), `b64encode`, `b64decode` or `hexdecode`. An
+    unknown algorithm, and anything that does not decode, is reported in words.
+    """
     parameters = parameters or {}
     action = str(parameters.get("action") or "digest").strip().lower()
     text = str(parameters.get("text") or "")

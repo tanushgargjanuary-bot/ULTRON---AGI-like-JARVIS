@@ -94,6 +94,14 @@ def _match_child(pattern, text, flags, limit):
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: test a regular expression (`pattern`, with optional `flags` i, m or s)
+    against `text` (the first `MAX_TEXT` characters) and list up to `count` matches (at most
+    `MAX_MATCHES`) with their positions and groups.
+
+    The pattern is compiled once here to report mistakes quickly. The matching then runs in a child
+    process with a 2 second limit, so a pattern that backtracks without end is reported and not
+    waited on.
+    """
     parameters = parameters or {}
     pattern = str(parameters.get("pattern") or "")
     text = str(parameters.get("text") or "")[:MAX_TEXT]
