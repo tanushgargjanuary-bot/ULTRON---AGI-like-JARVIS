@@ -233,6 +233,13 @@ def download(voice: str, log=None) -> Path:
 #  The provider
 # ─────────────────────────────────────────────────────────────────────────────
 class PiperTTS:
+    """Text to speech with Piper, a voice that runs on this computer.
+
+    Voices are `.onnx` files, downloaded on first use. With `follow_language` on (the default) it
+    speaks in a voice for the language the user was heard speaking, when one is installed. `speed`
+    changes the speaking rate, and `last_voice` records the voice that actually spoke.
+    """
+
     def __init__(self, cfg: dict):
         self.voice = (cfg.get("voice") or "").strip()
         # Follow the language the user spoke, when a voice for it is on disk.
@@ -361,6 +368,9 @@ class PiperTTS:
                 yield piece
 
     def _synth(self, model, sentence: str) -> bytes:
+        """Synthesise one sentence and return 16-bit PCM bytes. A speed other than 1 sets Piper's
+        length scale, which is the inverse of the speed (twice as fast is 0.5).
+        """
         from piper import SynthesisConfig
 
         cfg = None
@@ -397,6 +407,13 @@ class PiperTTS:
         return rows
 
     def probe(self) -> tuple[bool, str]:
+        """Check that Piper works: that it is installed, that a voice is chosen (otherwise it says how
+        many voices in how many languages are available), and that the voice downloads, loads and
+        synthesises a test word.
+
+        Reports the time taken, the length of the test audio, the sample rate and which other voices
+        are installed.
+        """
         if find_spec("piper") is None:
             return False, "Piper is not installed."
         if not self.voice:

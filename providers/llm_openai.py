@@ -305,6 +305,13 @@ class _ToolCallBuffer:
         self._slots: dict[int, dict] = {}
 
     def feed(self, deltas: list) -> None:
+        """Add the streamed tool-call fragments of one chunk to their slots, by index: the id, the name
+        and the argument text.
+
+        Some servers repeat the whole name in every fragment, so a repeat of what is already there
+        is ignored and only a genuine fragment continues the name. Concatenating blindly made
+        "open_appopen_app", which matches no tool and reads as a hallucination.
+        """
         for d in deltas or []:
             idx = d.get("index", 0)
             slot = self._slots.setdefault(idx, {"id": "", "name": "", "args": ""})
@@ -326,6 +333,13 @@ class _ToolCallBuffer:
                 slot["args"] += fn["arguments"]
 
     def drain(self) -> list[FunctionCall]:
+        """Turn the collected slots into `FunctionCall`s in index order, and clear them. A slot with no
+        name is skipped, and a missing id becomes `call_<index>`.
+
+        Arguments that are not valid JSON are salvaged from the largest `{...}` in the text, because
+        the name is usually right and the arguments usually recoverable. Arguments that are not an
+        object are wrapped as `{"value": ...}`.
+        """
         calls = []
         for idx in sorted(self._slots):
             slot = self._slots[idx]
@@ -468,6 +482,13 @@ class OpenAICompatLLM:
 
     def _body(self, messages: list[dict], tools: list[dict] | None,
               stream: bool, temperature: float | None) -> dict:
+        """The request body for a chat call: the model, the messages and the stream flag, the tools
+        with `tool_choice` "auto" when there are tools and the model can use them, and the
+        temperature when one is given.
+
+        For MiniMax it asks for the model's thinking to be split out of the answer, because
+        background requests have no filter for inline `<think>` text.
+        """
         body: dict[str, Any] = {"model": self.model, "messages": messages,
                                 "stream": stream}
         if tools and self.caps["tools"]:

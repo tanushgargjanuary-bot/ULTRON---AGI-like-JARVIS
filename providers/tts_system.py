@@ -88,6 +88,9 @@ _NO_WINDOW = 0x08000000 if _SYS == "Windows" else 0
 
 def _run(args: list[str], timeout: float = 60.0,
          stdin_data: Optional[bytes] = None) -> subprocess.CompletedProcess:
+    """Run a command with its output captured, a time limit and, on Windows, no console window,
+    optionally feeding it bytes on standard input.
+    """
     return subprocess.run(
         args,
         input=stdin_data,
@@ -164,6 +167,9 @@ def list_voices(refresh: bool = False) -> list[str]:
 
 
 def _read_voices() -> list[str]:
+    """List the installed system voices: through PowerShell and System.Speech on Windows, `say -v ?` on
+    macOS, `espeak` on Linux. Empty when none can be listed, and on any error.
+    """
     try:
         if _SYS == "Windows":
             ps = _powershell()
@@ -203,6 +209,9 @@ def _read_voices() -> list[str]:
 
 
 def engine_name() -> str:
+    """The name of the speech engine this system has ("System.Speech (SAPI5)", "say", or `espeak-ng`,
+    `espeak` or `spd-say`), or an empty string when there is none.
+    """
     if _SYS == "Windows":
         return "System.Speech (SAPI5)" if _powershell() else ""
     if _SYS == "Darwin":
@@ -217,6 +226,13 @@ def engine_name() -> str:
 #  Synthesis
 # ─────────────────────────────────────────────────────────────────────────────
 class SystemTTS:
+    """Text to speech with the operating system's own voices, with no download and no key:
+    System.Speech on Windows, `say` on macOS, `espeak` on Linux.
+
+    Each `speak` has the engine write a WAV into a temporary folder and passes the audio on. `rate`
+    is on a scale of -10 to 10 and is mapped onto each engine's own units.
+    """
+
     def __init__(self, cfg: dict):
         self.voice = (cfg.get("voice") or "").strip()
         self.rate = int(cfg.get("rate") or 0)        # -10..10 on Windows
@@ -252,6 +268,10 @@ class SystemTTS:
                                or "the speech engine failed")
 
     def _macos(self, text_file: str, wav_file: str) -> None:
+        """Synthesise with `say` into a 24 kHz 16-bit WAV, which is what the speaker wants, so nothing
+        is resampled. Uses the chosen voice, and maps the rate to words per minute (175 plus 15 per
+        step, kept between 90 and 400). Raises `RuntimeError` when `say` fails.
+        """
         args = ["say", "-f", text_file, "-o", wav_file,
                 # Ask for exactly what the speaker wants, so nothing is
                 # resampled on the way out.
@@ -269,6 +289,10 @@ class SystemTTS:
                                or "`say` failed")
 
     def _linux(self, text_file: str, wav_file: str) -> None:
+        """Synthesise with `espeak-ng` (or `espeak`) into a WAV with the chosen voice and a rate mapped
+        to words per minute (175 plus 15 per step, kept between 80 and 450). Raises `RuntimeError`
+        when it fails, or when no engine is installed, saying how to install one.
+        """
         exe = shutil.which("espeak-ng") or shutil.which("espeak")
         if exe:
             args = [exe, "-f", text_file, "-w", wav_file]
@@ -286,6 +310,13 @@ class SystemTTS:
             "(apt install espeak-ng, dnf install espeak-ng, pacman -S espeak-ng)")
 
     def _synth_blocking(self, text: str) -> bytes:
+        """Synthesise text to WAV bytes: write the text to a temporary file, have the platform's method
+        write a WAV beside it, and read it back.
+
+        Both files are created and closed before the engine is pointed at them, because on Windows a
+        file still open in this process cannot be written by another one. The temporary folder is
+        always removed.
+        """
         # Both files are created and closed before the engine is pointed at
         # them: on Windows a file still open in this process cannot be written
         # by another one, which is the standard way this fails there and not
@@ -344,6 +375,9 @@ class SystemTTS:
             )
 
     def probe(self) -> tuple[bool, str]:
+        """Check that speech works: synthesise "ok" and report the engine, how many voices are
+        installed and the length of the test audio, or why it failed.
+        """
         if not self._engine:
             if _SYS == "Linux":
                 return False, "No speech engine — install espeak-ng."

@@ -103,6 +103,9 @@ def catalog_entry(provider_id: str) -> dict:
 
 
 def get_declaration(provider_id: str) -> Optional[dict]:
+    """The declaration of a provider by id (any `@suffix` is ignored): the one already loaded, else the
+    first module in the lists that declares it. None when there is no such provider.
+    """
     provider_id = split_id(provider_id)[0]
     if provider_id in _declarations:
         return _declarations[provider_id]

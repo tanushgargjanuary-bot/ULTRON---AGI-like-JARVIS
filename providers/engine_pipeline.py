@@ -478,6 +478,9 @@ class PipelineEngine:
         self._start_generation()
 
     async def receive(self) -> AsyncIterator[Msg]:
+        """Yield the engine's messages (text, audio, tool calls, turn ends) as they are produced, until
+        the engine is closed.
+        """
         while True:
             msg = await self._queue.get()
             if msg is None:
@@ -485,6 +488,9 @@ class PipelineEngine:
             yield msg
 
     async def close(self) -> None:
+        """Close the engine: mark it closed, stop releasing audio, cancel a generation that is running,
+        and end `receive` by queuing the stop marker.
+        """
         self._closed = True
         self._cancel_release()
         if self._gen and not self._gen.done():
@@ -549,6 +555,16 @@ class PipelineEngine:
         self._gen = asyncio.create_task(self._generate())
 
     async def _generate(self) -> None:
+        """Run one turn: stream the language model's reply, speak it a sentence at a time, and run the
+        tool calls it makes.
+
+        The visible text goes through a reasoning filter that hides the model's thinking. A whole
+        sentence is emitted and spoken at a time, never a fragment. A chat API sends tokens, and
+        emitting them as they came made an activity log of "Hel lo !". Sentences join back correctly
+        and are also what the voice synthesises, so speech starts at the first full stop and not at
+        the end of the reply. A failure of the language model is reported (`_report`), said aloud,
+        and the turn is ended.
+        """
         said: list[str] = []
         calls: list[FunctionCall] = []
         t0 = time.monotonic()
@@ -705,6 +721,12 @@ class PipelineEngine:
             await self._emit(Msg.turn_end())
 
     async def _speak(self, text: str) -> None:
+        """Synthesise one sentence with the voice and emit its audio.
+
+        The text is cleaned for speech first. The language the user was heard speaking is passed on
+        only to a voice that takes one. The time to the first sound and the seconds of audio are
+        recorded for the turn's timing summary.
+        """
         if self._tts is None:
             return
         text = _speakable(text)
@@ -770,6 +792,9 @@ class PipelineEngine:
             t["chars"] = t.get("chars", 0) + len(text)
 
     def _print_timing(self) -> None:
+        """Print a timing table for the turn (hear, think, tools, speak and the total, each with its
+        time and a detail) and reset the timings. Skipped when `MARK_NO_TIMING` is set.
+        """
         import os
 
         if os.environ.get("MARK_NO_TIMING"):

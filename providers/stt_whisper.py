@@ -79,6 +79,14 @@ def _threads() -> int:
 
 
 class WhisperSTT:
+    """Speech to text with Whisper: either `faster-whisper` on this computer (the default, with the
+    model, device and language from the settings) or an OpenAI-compatible transcription API
+    (`backend` "api").
+
+    The local model is loaded once, on first use, in a thread, because loading is slow and may
+    download it. `warmup` loads it ahead of time and `probe` says whether it can work.
+    """
+
     def __init__(self, cfg: dict):
         self.backend = (cfg.get("backend") or "local").strip().lower()
         self.model_name = (cfg.get("model") or DEFAULT_MODEL).strip()
@@ -102,6 +110,7 @@ class WhisperSTT:
         return "float16" if self.device.startswith("cuda") else "int8"
 
     def _load_blocking(self):
+        """Load the `faster-whisper` model (this blocks) and return it with the seconds it took."""
         from faster_whisper import WhisperModel
         t0 = time.monotonic()
         model = WhisperModel(
@@ -114,6 +123,10 @@ class WhisperSTT:
         return model, time.monotonic() - t0
 
     async def _ensure_model(self, log=None):
+        """Return the loaded model, loading it first under a lock so two callers do not both load it.
+        Raises `RuntimeError`, saying how to install it, when `faster-whisper` is missing. The load
+        runs in a thread and is logged.
+        """
         if self._model is not None:
             return self._model
         async with self._load_lock:
@@ -136,6 +149,14 @@ class WhisperSTT:
             return self._model
 
     def _transcribe_blocking(self, samples) -> str:
+        """Transcribe samples with the loaded model (this blocks) and return the text.
+
+        Decoding is greedy, because a voice command is short and beam search costs several times the
+        time for a gain that does not show here. The voice-activity filter trims the silence a
+        push-to-talk release leaves at both ends, which Whisper otherwise fills with an invented
+        sentence. Earlier text is not used as context, so one bad transcript cannot steer the ones
+        after it. The detected language is noted.
+        """
         segments, info = self._model.transcribe(
             samples,
             language=self.language or None,     # None = detect it
@@ -299,6 +320,10 @@ class WhisperSTT:
                     f"{str(e)[:100]}")
 
     def probe(self) -> tuple[bool, str]:
+        """Say whether speech to text can work: for the API backend that an address is set (it is
+        checked on first use), otherwise that `faster-whisper` is installed, with the model, device
+        and threads.
+        """
         if self.backend == "api":
             if not self.base_url:
                 return False, "No address set."
