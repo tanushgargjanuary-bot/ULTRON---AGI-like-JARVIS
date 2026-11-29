@@ -20,7 +20,7 @@ Builds 1.2.37 and 1.2.38 (`packaging/version.txt` says 1.2.38) have no section i
 
 **Effect.** None on the program.
 
-**Older code, not touched.** Fewer than half of the functions in the app code have a docstring (46 of every 100), and 61 of every 100 of the long ones (15 lines or more). The biggest gap is `ui.py`: 91 long functions with no docstring. 16 modules have no note at the top, not counting empty `__init__.py` files; `main.py` and `ui.py` are two. Measured on 2026-11-29 by reading every Python file. Listed here, not changed.
+**Older code, not touched.** Fewer than half of the functions in the app code have a docstring (46 of every 100), and 61 of every 100 of the long ones (15 lines or more). The biggest gap is `ui.py`: 91 long functions with no docstring. 16 modules have no note at the top, not counting the four `__init__.py` files; `main.py` and `ui.py` are two. Measured on 2026-11-29 by reading every Python file. Listed here, not changed.
 
 **To get it back.** Revert the merge of this pull request.
 
