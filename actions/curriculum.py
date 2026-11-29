@@ -35,6 +35,9 @@ def _unknown(name: str) -> str:
 
 
 def _subjects(_parameters=None) -> str:
+    """List how many subjects are held, the board and programme, and the totals of topics and reading
+    links.
+    """
     facts = curriculum.as_facts()
     return _say([
         f"I hold {len(facts['subjects'])} subjects from {facts['board']},",
@@ -45,6 +48,9 @@ def _subjects(_parameters=None) -> str:
 
 
 def _show(parameters: dict) -> str:
+    """Describe one subject: its code, units, topic count, how many topics are recorded as done, and
+    its source. Asks which subject when none is named.
+    """
     name = str(parameters.get("subject") or "").strip()
     if not name:
         return "Which subject? I hold: " + _cast() + "."
@@ -71,6 +77,8 @@ def _units(parameters: dict) -> str:
 
 
 def _topics(parameters: dict) -> str:
+    """List the topics of a subject, or of one unit of it, numbered by unit, up to `MAX_TOPICS` lines.
+    """
     name = str(parameters.get("subject") or "").strip()
     found = curriculum.subject(name) if name else None
     if found is None:
@@ -87,6 +95,9 @@ def _topics(parameters: dict) -> str:
 
 
 def _plan(parameters: dict) -> str:
+    """Give a subject's topics in study order, the university's order in which each idea comes after
+    the one it needs, with how many are done.
+    """
     name = str(parameters.get("subject") or "").strip()
     found = curriculum.subject(name) if name else None
     if found is None:
@@ -110,6 +121,9 @@ def _next(parameters: dict) -> str:
 
 
 def _resources(parameters: dict) -> str:
+    """List the reading for a subject at a level (or at all levels): title, address and kind. Says
+    which levels exist when none match.
+    """
     name = str(parameters.get("subject") or "").strip()
     found = curriculum.subject(name) if name else None
     if found is None:
@@ -127,6 +141,9 @@ def _resources(parameters: dict) -> str:
 
 
 def _done(parameters: dict) -> str:
+    """Record a topic of a subject as done and say what was recorded. Needs both the subject and the
+    topic.
+    """
     name = str(parameters.get("subject") or "").strip()
     topic = str(parameters.get("topic") or "").strip()
     if not (name and topic):
@@ -145,6 +162,9 @@ def _progress(_parameters=None) -> str:
 
 
 def _search(parameters: dict) -> str:
+    """Find a word of two letters or more in every syllabus held and list up to 20 places, by subject
+    and unit.
+    """
     word = str(parameters.get("word") or parameters.get("topic") or "").strip()
     if len(word) < 2:
         return "Give me a word of at least two letters to search for."
@@ -161,6 +181,9 @@ def _reset(_parameters=None) -> str:
 
 
 def _check(_parameters=None) -> str:
+    """Check the syllabus file and say what is wrong with it, or how many subjects, topics and
+    resources it holds and when its links were last checked.
+    """
     issues = curriculum.problems()
     if issues:
         return "The syllabus file has a problem:\n  " + "\n  ".join(issues)

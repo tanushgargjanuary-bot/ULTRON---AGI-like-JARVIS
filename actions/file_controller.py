@@ -1,3 +1,14 @@
+"""The file tool: list, create, read, write, copy, move, rename, delete and search files and folders,
+and tidy the desktop, with safety checks.
+
+Paths are friendly: "desktop", "downloads", "documents" and so on, drive names on Windows, and a
+shortcut followed by a sub-path. Every path goes through `_is_safe_path`, which decides what is
+reachable (drive-wide access is opt-in), and sensitive files are refused. Changes register an undo
+with `push_undo`, deleting goes to the trash and never permanently, and a move or copy that would
+overwrite is refused. Every function returns a sentence the assistant can say; `file_controller`
+routes an `action` to them.
+"""
+
 import os
 import re
 import shutil
@@ -335,6 +346,14 @@ def _get_videos() -> Path:
 
 
 def _resolve_path(raw: str) -> Path:
+    """Turn what the user said into a path: a shortcut such as "desktop" or "downloads", a drive on
+    Windows ("d:", "drive_d", "d:notes"), a shortcut followed by a sub-path ("desktop/notes/a.md"),
+    or an ordinary path with `~` expanded.
+
+    A shortcut plus sub-path has to be handled here. Otherwise it resolves against the process's
+    working directory, which is either an access-denied or a silent write into a stray folder inside
+    the project.
+    """
     shortcuts: dict[str, Path] = {
         "desktop":   _get_desktop(),
         "downloads": _get_downloads(),
@@ -386,6 +405,9 @@ def _format_size(b: int) -> str:
     return f"{b:.1f} TB"
 
 def _safe_trash(target: Path) -> str:
+    """Move a path to the trash with `send2trash`. When that is not installed it says so and deletes
+    nothing, because permanent deletion is disabled for safety.
+    """
 
     if not _SEND2TRASH:
         return (
@@ -398,6 +420,9 @@ def _safe_trash(target: Path) -> str:
 
 
 def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
+    """List a folder's contents by name, with an icon and the size for files; hidden entries only on
+    request. Refuses unsafe paths, and says when the path is missing, is not a folder, or is empty.
+    """
     try:
         target = _resolve_path(path)
         if not _is_safe_path(target):
@@ -429,6 +454,9 @@ def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
 
 
 def create_file(path: str, name: str = "", content: str = "") -> str:
+    """Create a file, or replace one, with the given content, making missing parent folders. Registers
+    an undo: delete a new file, or restore the old content of one that was replaced.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -451,6 +479,9 @@ def create_file(path: str, name: str = "", content: str = "") -> str:
 
 
 def create_folder(path: str, name: str = "") -> str:
+    """Create a folder and its parents. An undo is registered only when the folder did not exist,
+    because undoing a `mkdir -p` over a folder the user already had would delete it.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -469,6 +500,9 @@ def create_folder(path: str, name: str = "") -> str:
 
 
 def delete_file(path: str, name: str = "") -> str:
+    """Move a file or folder to the trash, with an undo that restores it. Refuses the home folder and
+    the standard user folders (Desktop, Downloads, Documents, Pictures, Music, Videos) themselves.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -499,6 +533,10 @@ def delete_file(path: str, name: str = "") -> str:
 
 
 def move_file(path: str, name: str = "", destination: str = "") -> str:
+    """Move a file or folder to a destination, a folder or a new path. Both ends must be safe paths.
+    Refuses to replace an existing item, because `shutil.move` would overwrite it and the undo would
+    move the new file back, losing the old one for good. Registers an undo.
+    """
     try:
         base   = _resolve_path(path)
         src    = (base / name) if name else base
@@ -535,6 +573,10 @@ def move_file(path: str, name: str = "", destination: str = "") -> str:
 
 
 def copy_file(path: str, name: str = "", destination: str = "") -> str:
+    """Copy a file or folder to a destination, refusing to replace an existing item, since undoing an
+    overwriting copy would delete the file that had been there first. Both ends must be safe paths.
+    Registers an undo.
+    """
     try:
         base = _resolve_path(path)
         src  = (base / name) if name else base
@@ -585,6 +627,7 @@ def copy_file(path: str, name: str = "", destination: str = "") -> str:
 
 
 def rename_file(path: str, name: str = "", new_name: str = "") -> str:
+    """Rename a file or folder in place, refusing a name that already exists. Registers an undo."""
     try:
         base     = _resolve_path(path)
         target   = (base / name) if name else base
@@ -610,6 +653,9 @@ def rename_file(path: str, name: str = "", new_name: str = "") -> str:
 
 
 def read_file(path: str, name: str = "", max_chars: int = 4000) -> str:
+    """Read a text file, returning at most `max_chars` characters (4000 by default) with a note of the
+    full length when it was cut. Bytes that cannot be decoded are ignored.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -631,6 +677,10 @@ def read_file(path: str, name: str = "", max_chars: int = 4000) -> str:
 
 def write_file(path: str, name: str = "", content: str = "",
                append: bool = False) -> str:
+    """Write text to a file, replacing it or appending, making parent folders as needed. The old
+    content is kept for undo. A file too large to keep (`_UNDO_CONTENT_LIMIT`), or unreadable, is
+    still written, but the reply says it cannot be undone.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -668,6 +718,10 @@ def write_file(path: str, name: str = "", content: str = "",
 
 def find_files(name: str = "", extension: str = "",
                path: str = "home", max_results: int = 20) -> str:
+    """Search for files by part of the name and, or, extension under a folder (home by default), up to
+    `max_results` (20). Sensitive files are skipped at every level, and the search stops after 500
+    folders so it stays quick.
+    """
     try:
         search_path = _resolve_path(path)
         if not _is_safe_path(search_path):
@@ -712,6 +766,9 @@ def find_files(name: str = "", extension: str = "",
 
 
 def get_largest_files(path: str = "downloads", count: int = 10) -> str:
+    """List the largest files under a folder (downloads by default), at most 50, with size, name and
+    folder.
+    """
     count = min(count, 50)  # maksimum 50
     try:
         search_path = _resolve_path(path)
@@ -745,6 +802,9 @@ def get_largest_files(path: str = "downloads", count: int = 10) -> str:
 
 
 def get_disk_usage(path: str = "home") -> str:
+    """Report the total, used (with a percentage) and free space of the disk that holds a path (home by
+    default).
+    """
     try:
         target = _resolve_path(path)
         usage  = shutil.disk_usage(target)
@@ -760,6 +820,10 @@ def get_disk_usage(path: str = "home") -> str:
 
 
 def organize_desktop() -> str:
+    """Sort the loose files on the Desktop into Images, Documents, Videos, Music, Archives, Code and
+    Others folders by extension. Folders, hidden files and the sorting folders are left alone. One
+    undo is registered that moves everything back.
+    """
     type_map = {
         "Images":    {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".ico", ".heic"},
         "Documents": {".pdf", ".doc", ".docx", ".txt", ".xls", ".xlsx",
@@ -843,6 +907,9 @@ def organize_desktop() -> str:
 
 
 def get_file_info(path: str, name: str = "") -> str:
+    """Describe a file or folder: name, type, size, location, created and modified times, and
+    extension.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -866,6 +933,12 @@ def get_file_info(path: str, name: str = "") -> str:
     except Exception as e:
         return f"Could not get file info: {e}"
 
+# The file tool the assistant calls.
+#
+# `action` is one of `list`, `create_file`, `create_folder`, `delete`, `move`, `copy`, `rename`,
+# `read`, `write`, `find`, `largest`, `disk_usage`, `organize_desktop` or `info`, with `path`,
+# `name` and the other parameters that action needs. Returns a sentence, including for an unknown
+# action and for any error.
 def file_controller(
     parameters: dict = None,
     response=None,

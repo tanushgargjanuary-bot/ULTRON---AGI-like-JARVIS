@@ -1,4 +1,13 @@
 #flight_finder.py
+
+"""The flight search tool: opens Google Flights for a route and date through the browser tool, has
+Gemini read the page text into a list of options, and speaks the top five and the cheapest.
+
+`_parse_date` turns dates in many forms ("tomorrow", "15/03/2026", "March 15") into YYYY-MM-DD,
+using Gemini for the unusual ones. The results can be saved as a text file on the Desktop. The tool
+depends on the Google Flights page and on Gemini reading its text, so it is only as good as both.
+"""
+
 import json
 import re
 import subprocess
@@ -38,6 +47,11 @@ _RELATIVE_MAP_KEYS = {
 
 
 def _parse_date(raw: str) -> str:
+    """Turn a date in many forms into YYYY-MM-DD. Tries, in order: an ISO date; day/month/year formats
+    (the day comes first when a date like 03/04/2026 is ambiguous); "today" or "tomorrow"; Gemini; a
+    month name with a day (the next year when that month has passed). Falls back to today, with a
+    printed warning.
+    """
 
     raw   = raw.strip()
     lower = raw.lower()
@@ -100,6 +114,9 @@ def _build_google_flights_url(
     passengers:  int        = 1,
     cabin:       str        = "economy",
 ) -> str:
+    """The Google Flights address for a search: the trip written into `q`, the currency (USD), the
+    cabin class and the number of passengers, plus a fixed `tfs` value.
+    """
     cabin_code = _CABIN_CODE.get(cabin.lower(), "1")
     base       = "https://www.google.com/travel/flights"
 
@@ -128,6 +145,9 @@ def _search_flights_browser(
     passengers:  int,
     cabin:       str,
 ) -> tuple[str, str]:
+    """Open the Google Flights page for the search with the browser tool, wait five seconds, and return
+    the page's text and the address as (text, url).
+    """
     import time
     from actions.browser_control import browser_control
 
@@ -148,6 +168,10 @@ def _parse_flights_with_gemini(
     destination: str,
     date:        str,
 ) -> list[dict]:
+    """Ask Gemini to read the page text (the first 12,000 characters) as a JSON array of up to five
+    flights: airline, times, duration, stops, price and currency. Returns an empty list when nothing
+    is found or the reply cannot be read.
+    """
     from google import genai as _genai
     from google.genai import types
 
@@ -187,6 +211,9 @@ def _format_spoken(
     destination: str,
     date:        str,
 ) -> str:
+    """The flights as sentences to speak: up to five options with airline, times, duration, stops and
+    price, then the cheapest. Says no flights were found when the list is empty.
+    """
     if not flights:
         return (
             f"I couldn't find any flights from {origin} to {destination} "
@@ -236,6 +263,9 @@ def _format_text_report(
     return_date: str | None,
     page_url:    str,
 ) -> str:
+    """The flights as a text report: a header (route, dates, time of the search, source) and a block
+    for each flight.
+    """
     lines = [
         "JARVIS — Flight Search Results",
         "─" * 50,
@@ -271,6 +301,9 @@ def _format_text_report(
     return "\n".join(lines)
 
 def _save_to_desktop(content: str, origin: str, destination: str) -> str:
+    """Save the report on the Desktop as `flights_<from>_<to>_<time>.txt`, open it in the system's text
+    editor, and return its path.
+    """
     ts       = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"flights_{origin}_{destination}_{ts}.txt".replace(" ", "_")
     desktop  = Path.home() / "Desktop"
@@ -294,6 +327,13 @@ def _save_to_desktop(content: str, origin: str, destination: str) -> str:
 
 
 def flight_finder(parameters: dict, player=None, speak=None) -> str:
+    """The flight tool the assistant calls, with `origin`, `destination` and `date`, and optionally
+    `return_date`, `passengers`, `cabin` and `save`.
+
+    It searches Google Flights through the browser, has Gemini read the results, speaks the options
+    and returns them. With `save` it also writes the report to the Desktop. A missing origin,
+    destination or date, and any failure, are reported in words.
+    """
     params = parameters or {}
 
     origin      = params.get("origin",      "").strip()

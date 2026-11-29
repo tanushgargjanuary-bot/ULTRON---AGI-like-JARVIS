@@ -1,3 +1,14 @@
+"""The coding tool: builds a new project from a description, or changes an existing folder, with the
+coding models, and shows the job live in the window.
+
+Build mode plans the files (`_plan_project`), writes them in dependency order (`_write_file`),
+installs the dependencies, runs the project and repairs errors for a few rounds (`_fix_files`).
+Improve mode (`_plan_changes`, `_write_change`, `_review_interfaces`, `_test_and_fix`) edits files
+in a folder the user chose; files marked protected (secrets, local settings, personal data) are
+shown to the planner as off limits. The job record `_JOB` is what the live coding panel shows. A
+rate limit surfaces as `RateLimitError` so the caller can say so. `dev_agent` is the entry point.
+"""
+
 import hashlib
 import json
 import os
@@ -11,6 +22,9 @@ from pathlib import Path
 
 
 def get_base_dir():
+    """The folder the program runs from: next to the executable when frozen into one, otherwise the
+    project root (one level above `actions/`).
+    """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent
@@ -63,6 +77,9 @@ def _get_model(model_name: str = gemini.SMART):
 
 
 def _strip_fences(text: str) -> str:
+    """Clean a model's reply down to the code: remove inline `<think>` blocks (saved to disk they are a
+    syntax error on line one of every file) and the surrounding markdown code fences.
+    """
     # A reasoning model's thinking, when a server passes it through inline.
     # Saved to disk it is a syntax error on line one of every file.
     text = re.sub(r"(?is)<think(?:ing)?>.*?</think(?:ing)?>", "", text or "")
@@ -78,6 +95,9 @@ def _is_rate_limit(error: Exception) -> bool:
 
 
 def _parse_traceback(output: str, project_files: list[str]) -> tuple[str | None, int | None]:
+    """Find the last project file named in a Python traceback and its line, as (path, line). Files are
+    matched by name or by the end of the path. (None, None) when no project file appears.
+    """
 
     pattern = re.compile(r'File ["\']([^"\']+\.py)["\'],\s+line\s+(\d+)', re.IGNORECASE)
     matches = pattern.findall(output)
@@ -92,6 +112,9 @@ def _parse_traceback(output: str, project_files: list[str]) -> tuple[str | None,
 
 
 def _classify_error(output: str) -> str:
+    """Sort program output into "dependency_error", "syntax_error", "import_error", "runtime_error" or
+    "none" by looking for the usual words.
+    """
 
     low = output.lower()
 
@@ -115,6 +138,9 @@ def _classify_error(output: str) -> str:
 
 
 def _has_error(output: str, run_command: str) -> bool:
+    """True when the output of a run shows an error. A timeout, or no output at all, does not count: a
+    server or window that keeps running is probably working.
+    """
     
     low = output.lower()
 
@@ -128,10 +154,19 @@ def _has_error(output: str, run_command: str) -> bool:
     return error_type != "none"
 
 class RateLimitError(Exception):
+    """Raised when the model service says its rate limit was hit, so the caller can tell the user to
+    wait.
+    """
+
     pass
 
 
 def _plan_project(description: str, language: str) -> dict:
+    """Ask the planning model for a minimal file plan as JSON: project name, entry point, the files in
+    dependency order (each with a description and its imports), the run command and the
+    dependencies. Raises `RateLimitError` on a rate limit and `ValueError` when the reply cannot be
+    used.
+    """
     model = _get_model(MODEL_PLANNER)
 
     prompt = f"""You are a senior software architect. Create a minimal, complete file plan for this project.
@@ -188,6 +223,10 @@ def _write_file(
     project_dir: Path,
     already_written: dict[str, str],
 ) -> str:
+    """Ask the writing model for the complete code of one file, given the project description, the list
+    of all files and the already-written files it imports (the first 2000 characters of each). Adds
+    extra rules for Python. Raises `RateLimitError` on a rate limit.
+    """
     model = _get_model(MODEL_WRITER)
 
     file_path = file_info["path"]
@@ -265,6 +304,9 @@ Code for {file_path}:"""
         raise
 
 def _install_dependencies(dependencies: list[str], project_dir: Path) -> str:
+    """Install the packages the project needs that are not installed yet (checked with `pip show`; 120
+    second limit). A problem is returned as a non-fatal message and never raised.
+    """
     if not dependencies:
         return "No external dependencies."
 
@@ -337,6 +379,11 @@ def _open_vscode(project_dir: Path) -> bool:
     return False
 
 def _run_project(run_command: str, project_dir: Path, timeout: int = 30) -> str:
+    """Run the project's command in its folder (a leading `python` becomes this interpreter) and return
+    its output as STDOUT and STDERR sections.
+
+    A timeout is reported as probably fine, because a server or window keeps running.
+    """
     print(f"[DevAgent] 🚀 Running: {run_command}")
     try:
         parts = run_command.split()
@@ -400,6 +447,12 @@ def _fix_files(
     project_dir: Path,
     entry_point: str,
 ) -> dict[str, str]:
+    """Ask the model to repair the files an error points at and return the new code per file.
+
+    The failing file comes from the traceback (the entry point when none is found). For an import
+    error the files that import it are repaired too. A rate limit raises `RateLimitError`, and a
+    file that cannot be repaired is skipped with a printed warning.
+    """
 
     model = _get_model(MODEL_PLANNER)
 
@@ -488,6 +541,12 @@ def _build_project(
     speak=None,
     player=None,
 ) -> str:
+    """Build a new project from end to end: plan it, write the files, install the dependencies, run it,
+    and repair errors for several rounds, publishing progress to the live job and the log.
+
+    Returns a sentence for the user. A rate limit or a failed plan is spoken and returned as the
+    answer, and a project that still fails after the retries returns the last error.
+    """
 
     def log(msg: str):
         _log(player, msg)
@@ -706,6 +765,9 @@ _PHASES = {"improve": ["reading", "planning", "writing", "checking", "testing"],
 
 def _new_job(folder: Path, model: str, instruction: str, player,
              kind: str = "improve") -> None:
+    """Start a new job record (folder, model, request, the phases for its kind, empty file and step
+    lists) and publish it to the live panel. Replaces any earlier job.
+    """
     global _JOB, _player_ref
     with _state_lock:
         _JOB = {"folder": folder.name, "path": str(folder), "model": model,
@@ -736,6 +798,9 @@ def _publish() -> None:
 
 def _update(status: str | None = None, file: str | None = None,
             file_state: str | None = None, **fields) -> None:
+    """Change the current job: its status, the state of one file, or other fields, then publish. Does
+    nothing when there is no job.
+    """
     with _state_lock:
         if not _JOB:
             return
@@ -748,6 +813,9 @@ def _update(status: str | None = None, file: str | None = None,
 
 
 def _log(player, msg: str) -> None:
+    """Print a message, add it to the job's steps while the job is running (the last 60 are kept, with
+    seconds since the start), publish, and write it to the activity log through the player.
+    """
     try:
         print(f"[DevAgent] {msg}")
     except UnicodeEncodeError:       # a console on a legacy code page
@@ -945,6 +1013,13 @@ def _safe_rel(folder: Path, rel: str) -> str | None:
 
 
 def _plan_changes(folder: Path, instruction: str, context: str) -> dict:
+    """Ask the planning model which files of an existing project to edit or create for a request, as
+    JSON: a spoken summary and a list of changes (path, "edit" or "create", what to do).
+
+    The prompt forbids deleting or renaming files, touching protected files and changing more than
+    `_MAX_CHANGES` files, and asks for the changes to be ordered so a file comes before everything
+    that imports or calls it.
+    """
     prompt = f"""You are a senior engineer changing an existing project.
 
 Project folder: {folder.name}
@@ -1035,6 +1110,11 @@ def _written_block(written: dict[str, str], rel: str) -> str:
 def _write_change(change: dict, plan: dict, instruction: str, context: str,
                   current: str, error: str = "",
                   written: dict[str, str] | None = None) -> str:
+    """Ask the writing model for the complete new content of one file in a change plan. The prompt has
+    the request, what to do in this file, the other planned changes, the rest of the project and the
+    file's current content, and on a retry the problem to fix. The reply is stripped of fences. It
+    must be the whole file, never fragments.
+    """
     rel, action = change["path"], change.get("action", "edit")
     other = "\n".join(f"  - [{c.get('action')}] {c['path']}: {c.get('what', '')}"
                       for c in plan["changes"] if c["path"] != rel)
@@ -1612,6 +1692,12 @@ def dev_agent(
     session_memory=None,
     speak=None,
 ) -> str:
+    """The coding tool the assistant calls.
+
+    `mode` is "status" (report the current job), "improve" (change the `folder`; any call that names
+    a folder and not "build" counts), or build, the default (a new project from `description`). Both
+    start background work and return a sentence at once.
+    """
     p            = parameters or {}
     description  = p.get("description", "").strip()
     mode         = str(p.get("mode") or "").strip().lower()

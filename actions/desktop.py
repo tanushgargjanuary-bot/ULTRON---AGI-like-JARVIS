@@ -1,4 +1,13 @@
 #desktop.py
+
+"""The desktop tool: the wallpaper, and tidying the Desktop folder, on Windows, macOS and Linux.
+
+The wallpaper can be set from a file or a web address and read back. The Desktop can be listed,
+sorted into folders, archived and summarised. `desktop_control` is the entry point, with an
+`action`. Programs and shortcuts (`_SKIP_EXTENSIONS`) are left where they are when sorting or
+archiving. Unlike the file tool's `organize_desktop`, nothing here registers an undo.
+"""
+
 import os
 import sys
 import json
@@ -119,6 +128,11 @@ def _new_temp_file(suffix: str) -> Path:
 
 
 def _apply_wallpaper(image_path: str) -> str:
+    """Set an image as the wallpaper. Accepts jpg, png, bmp and webp. On Windows png and webp are
+    converted to a temporary bmp when Pillow is available, macOS uses System Events, and Linux uses
+    the desktop's own setting. Says what is wrong when the file is missing or the format is not
+    supported.
+    """
     path = Path(image_path).expanduser().resolve()
     if not path.exists():
         return f"Image not found: {image_path}"
@@ -309,6 +323,9 @@ def set_wallpaper_from_url(url: str) -> str:
 
 
 def get_current_wallpaper() -> str:
+    """The current wallpaper's path: from the registry on Windows, System Events on macOS, `gsettings`
+    on GNOME. Other desktops are reported as not supported.
+    """
     try:
         if _OS == "Windows":
             import winreg
@@ -362,6 +379,13 @@ _SKIP_EXTENSIONS = {
 
 
 def organize_desktop(mode: str = "by_type") -> str:
+    """Sort the loose Desktop files into folders by type or, with `mode="by_date"`, by month
+    (`YYYY-MM`).
+
+    Folders, hidden files and the programs and shortcuts in `_SKIP_EXTENSIONS` are skipped, and so
+    is a file whose name already exists in the target folder. Reports how many moved, listing the
+    first eight. No undo is registered.
+    """
     desktop       = _get_desktop()
     skip_exts     = _SKIP_EXTENSIONS.get(_OS, set())
     moved, skipped = [], []
@@ -405,6 +429,8 @@ def organize_desktop(mode: str = "by_type") -> str:
 
 
 def list_desktop() -> str:
+    """List the Desktop's visible items: folders with their item counts, and files with their sizes.
+    """
     desktop = _get_desktop()
     items   = []
     for item in sorted(desktop.iterdir()):
@@ -430,6 +456,9 @@ def list_desktop() -> str:
 
 
 def clean_desktop() -> str:
+    """Move all loose Desktop files into a dated folder, `Desktop Archive <date>`, skipping programs
+    and shortcuts and names that already exist there. Returns how many were moved.
+    """
     desktop     = _get_desktop()
     skip_exts   = _SKIP_EXTENSIONS.get(_OS, set())
     today       = datetime.now().strftime("%Y-%m-%d")
@@ -451,6 +480,9 @@ def clean_desktop() -> str:
 
 
 def get_desktop_stats() -> str:
+    """Report the number of files and folders on the Desktop, the total size of the files, and the
+    path.
+    """
     desktop    = _get_desktop()
     files      = [i for i in desktop.iterdir() if i.is_file()]
     folders    = [i for i in desktop.iterdir() if i.is_dir()]

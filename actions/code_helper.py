@@ -1,3 +1,11 @@
+"""The coding helper tool: writes, edits, explains, runs, optimises and builds code, and debugs from a
+screenshot, using Gemini.
+
+`code_helper` takes an action. `build` writes a file, runs it and lets the model fix it for several
+attempts (`MAX_BUILD_ATTEMPTS`). Generated files go on the Desktop unless a path is given. Screen
+debugging sends a screenshot to Gemini, which describes what is wrong.
+"""
+
 import subprocess
 import sys
 import json
@@ -7,6 +15,9 @@ from pathlib import Path
 
 
 def get_base_dir():
+    """The folder the program runs from: next to the executable when frozen into one, otherwise the
+    project root (one level above `actions/`).
+    """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent
@@ -47,6 +58,9 @@ def _clean_code(text: str) -> str:
 
 
 def _resolve_save_path(output_path: str, language: str) -> Path:
+    """Where to save generated code: the given path (a relative one goes on the Desktop), or
+    `jarvis_code` with the extension for the language (`.py` by default) on the Desktop.
+    """
     ext_map = {
         "python": ".py", "py": ".py",
         "javascript": ".js", "js": ".js",
@@ -64,6 +78,9 @@ def _resolve_save_path(output_path: str, language: str) -> Path:
 
 
 def _read_file(file_path: str) -> tuple[str, str]:
+    """Read a text file and return (content, error): the content with an empty error, or an empty
+    content with a sentence saying what went wrong.
+    """
     if not file_path:
         return "", "No file path provided."
     p = Path(file_path)
@@ -98,6 +115,9 @@ def _has_error(output: str) -> bool:
 
 
 def _take_screenshot() -> Path | None:
+    """Take a screenshot with pyautogui, save it on the Desktop as `jarvis_debug_<time>.png`, and
+    return its path, or None when that fails.
+    """
     try:
         import pyautogui
         screenshot_path = Path.home() / "Desktop" / f"jarvis_debug_{int(time.time())}.png"
@@ -165,6 +185,9 @@ def _detect_intent(description: str, file_path: str, code: str) -> str:
     return "write"
 
 def _write(description: str, language: str, output_path: str, player=None) -> tuple[str, Path]:
+    """Ask Gemini for code that does what a description says (code only, commented, with error
+    handling), clean it, save it, and return (code, path).
+    """
     lang  = language or "python"
     model = _get_gemini()
 
@@ -189,6 +212,9 @@ Code:"""
 
 
 def _fix_code(code: str, error_output: str, description: str) -> str:
+    """Ask Gemini to correct code that failed, given the error output (the first 2000 characters) and
+    the original goal, and return the corrected code.
+    """
     model  = _get_gemini()
     prompt = f"""You are an expert debugger.
 The code below failed with the following error. Fix it.
@@ -209,6 +235,11 @@ Fixed code:"""
 
 
 def _run_file(path: Path, args: list, timeout: int) -> str:
+    """Run a script with the interpreter its extension needs (Python, Node, ts-node, bash, PowerShell,
+    Ruby, PHP), in its own folder with a time limit, and return its output and errors as text. Says
+    so when there is no interpreter for the extension, when it is not installed, and when the run
+    times out.
+    """
     interpreters = {
         ".py":  [sys.executable],
         ".js":  ["node"],
@@ -245,6 +276,12 @@ def _run_file(path: Path, args: list, timeout: int) -> str:
 
 
 def _build(description, language, output_path, args, timeout, speak=None, player=None) -> str:
+    """Write code for a description, run it, and have the model fix it until it runs cleanly, for at
+    most `MAX_BUILD_ATTEMPTS` rounds.
+
+    Speaks and returns a sentence saying how many attempts it took and where the code is saved, or
+    the last output when it still fails.
+    """
     if not description:
         return "Please describe what you want me to build, sir."
 
@@ -298,6 +335,7 @@ def _build(description, language, output_path, args, timeout, speak=None, player
     return f"{msg}\n\nLast code saved to: {path}"
 
 def _write_action(description, language, output_path, player) -> str:
+    """The "write" action: generate code and save it. Returns the path and a preview."""
     if not description:
         return "Please describe what you want me to write, sir."
     if player:
@@ -311,6 +349,9 @@ def _write_action(description, language, output_path, player) -> str:
 
 
 def _edit_action(file_path, instruction, player) -> str:
+    """The "edit" action: apply an instruction to a file with Gemini, which returns the complete
+    updated file, write it back to the file and return a preview. Needs a path and an instruction.
+    """
     if not file_path:
         return "Please provide a file path to edit, sir."
     if not instruction:
@@ -347,6 +388,9 @@ Updated code:"""
 
 
 def _explain_action(file_path, code, player) -> str:
+    """The "explain" action: explain code, given directly or read from a file (the first 4000
+    characters), in three to six sentences.
+    """
     if file_path and not code:
         code, err = _read_file(file_path)
         if err:
@@ -375,6 +419,7 @@ Explanation:"""
 
 
 def _run_action(file_path, args, timeout, player) -> str:
+    """The "run" action: run an existing file and return its output."""
     if not file_path:
         return "Please provide a file path to run, sir."
     p = Path(file_path)
@@ -386,6 +431,12 @@ def _run_action(file_path, args, timeout, player) -> str:
 
 
 def _optimize_action(file_path, code, language, output_path, player) -> str:
+    """The "optimize" action: have Gemini rewrite code, given directly or read from a file (the first
+    6000 characters), for speed, readability and best practice.
+
+    The result is saved over the file when one was named, otherwise to a new file. The reply gives
+    the line counts before and after and a preview.
+    """
 
     if file_path and not code:
         code, err = _read_file(file_path)
@@ -441,6 +492,12 @@ Optimized code:"""
     )
 
 
+# The "screen debug" action: take a screenshot and ask Gemini what error or problem it shows and how
+# to fix it, optionally with the related file (the first 4000 characters).
+#
+# The screenshot is deleted afterwards. When a file was named and the answer contains a code block,
+# that code is saved over the file. Says so when the screenshot cannot be taken or Gemini cannot be
+# reached.
 def _screen_debug_action(description, file_path, player, speak=None) -> str:
 
     if player:
