@@ -1,3 +1,24 @@
+=== 2026-11-29 · Antigravity CLI and cross-agent handoff ===
+
+The owner wants to move ULTRON work to Antigravity CLI and keep project context across agent/chat changes.
+
+DONE
+  - Add an always-on closeout instruction to AGENTS.md.
+  - Add the workspace skill .agents/skills/ultron-session-handoff/SKILL.md; it is also the /ultron-session-handoff command.
+  - Add docs/AGY_CLI.md with the short start/resume/review workflow.
+  - Extend docs/AGENT_MAINTENANCE.md with the mandatory end-of-task record procedure.
+  - Refresh the dated current handoff and next-action snapshot. Preserve older evidence as history.
+
+BASE EVIDENCE
+  - Main inspected: 51990d545e27354cea134a50d89f83f7f1f60b27.
+  - Full verification 46242605315, fast gate 46242605365, native build 46242605335, archive check 46242605320: all passed on that main commit.
+  - At audit: PR #21 and Dependabot PR #41 open. The docs/comment branch's latest fast run failed because docs/MAP.md was stale.
+
+NOT VERIFIED
+  - Antigravity CLI is not installed or configured by this change.
+  - RAM use is not measured.
+  - The next CI run on this documentation branch has not yet completed.
+
 === 2026-11-29 · build 1.2.38 · notes where the freeze watch code had none ===
 
 The owner asked: "is the code well commented?" I counted the notes on the freeze watch code and added the missing ones.
