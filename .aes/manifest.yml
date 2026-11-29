@@ -1,0 +1,103 @@
+schema_version: "1.0"
+repository:
+  id: "github:tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS"
+  profile: advanced
+  status: active
+  default_branch: main
+aes:
+  required_version: "1.0.0"
+  minimum_compatible_version: "1.0.0"
+context:
+  entrypoint:
+    - AGENTS.md
+    - docs/specifications/SYSTEM_OVERVIEW.md
+    - docs/NEXT_CHECKPOINTS.md
+    - WORKING-PHILOSOPHY.md
+    - DECISIONS.md
+    - GATEKEEPERS.md
+    - docs/AGENT_MAINTENANCE.md
+    - docs/AGY_CLI.md
+  architecture:
+    - ARCHITECTURE.md
+    - docs/AGENT_MAINTENANCE.md
+    - docs/specifications/SYSTEM_OVERVIEW.md
+  decisions:
+    - DECISIONS.md
+    - GATEKEEPERS.md
+  project_state:
+    - docs/specifications/SYSTEM_OVERVIEW.md
+    - docs/NEXT_CHECKPOINTS.md
+execution:
+  workspace_isolation: required
+  concurrent_tasks: 1
+  protected_paths:
+    - AGENTS.md
+    - DECISIONS.md
+    - GATEKEEPERS.md
+    - core/self_change.py
+    - providers/**
+    - plugins/**
+    - .github/workflows/**
+    - schema/**
+    - native/**
+    - packaging/**
+    - config/**
+    - OwnerFiles/**
+  forbidden_actions:
+    - bypass_proof_gate
+    - autonomous_self_modification_without_owner_approval
+    - modify_self_change_referee_without_owner_approval
+    - change_release_channel_without_owner_approval
+    - install_or_remove_startup_persistence_without_owner_approval
+    - access_or_expose_provider_credentials
+    - destructive_archive_or_tag_changes
+    - branch_deletion_without_owner_approval
+    - owner_device_sensor_checks_without_consent
+    - push_to_default_branch_without_owner_approval
+    - merge_without_owner_approval
+integration:
+  mode: proposal_only
+  require_ci: true
+  require_independent_review: true
+  require_human_approval:
+    - self_modification
+    - release_or_update
+    - provider_or_credential_changes
+    - permissions_or_startup_persistence
+    - archive_or_tag_deletion
+    - branch_deletion
+    - owner_device_sensor_checks
+    - external_data_collection
+    - production_deployment
+rubrics:
+  required:
+    - R01
+    - R02
+    - R03
+    - R04
+    - R05
+    - R06
+    - R07
+    - R08
+    - R09
+    - R10
+    - R11
+    - R12
+    - R13
+    - R14
+    - R15
+    - R16
+    - R17
+    - R18
+    - R19
+    - R20
+    - R21
+    - R22
+    - R23
+    - R24
+    - R25
+    - R26
+    - R27
+    - R28
+    - R29
+    - R30
