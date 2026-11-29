@@ -177,3 +177,22 @@ The owner's standing permission (`DECISIONS.md`, 2026-11-26): the agent merges t
    - **An older merge with others on top** (#43, under #44): the code and the test revert cleanly, but four files conflict, because the other pieces' entries sit beside this one: `CHANGELOG.md`, `log.txt`, `docs/engineering/SESSION_LOG.md`, and the generated `docs/MAP.md`. Run `git revert -m 1 --no-commit <merge commit>`, keep the other pieces' lines and delete the entry of the piece you are undoing in each of the three notes, run `python scripts/map.py --write`, and commit. In the rehearsal that ended with the fast gate at 6 of 6 and the related tests green.
 5. **To reverse one piece** of a merged pull request, run `git revert --no-commit <that piece's commits, newest first>`. When the shared notes conflict, keep the other pieces' lines. Regenerate the map with `python scripts/map.py --write`.
 6. **Never undo a merge** with `git reset --hard` or a force-push of `main`. That deletes history other people may already have.
+
+## 10. Mandatory end-of-task handoff for every agent
+
+The chat is not the project record. Before sending the final reply, every agent must complete the closeout below for each meaningful engineering task, whether the task is complete, blocked, or only partly done. This applies to Antigravity CLI, Antigravity App, Codex, the built-in ULTRON agent, and other coding agents.
+
+1. **Inspect the final work.** Read `git status --short`, the current branch and HEAD, and the full diff, including staged and untracked files. Preserve unrelated work.
+2. **Record the session.** Add a dated entry to `docs/engineering/SESSION_LOG.md` and a concise newest-first entry to `log.txt`. State the request, changes, evidence, assumptions, unverified items, and next action. Review-only or blocked work still gets a record when it changes project understanding or next actions. Do not add filler entries for ordinary chat questions that involved no repository work.
+3. **Update current state when it changed.** Refresh `docs/specifications/SYSTEM_OVERVIEW.md` and `docs/NEXT_CHECKPOINTS.md` after medium/large work, milestones, new blockers, branch/PR/CI changes, test-baseline changes, owner decisions, or changed next actions. Mark snapshots with the date and exact commit inspected. Never imply a moving branch SHA is current without reading it again.
+4. **Update affected supporting docs only.** Follow section 3 for architecture, decisions, gatekeepers, topic guides, README, index, generated map, security, and release notes. Do not rewrite unrelated documents just to make them look fresh.
+5. **Preserve unfinished work.** For an incomplete task, record what is done, what remains, the exact files/branch/commit, tests passed/failed/not run, blockers, the first next command or action, and any owner decision still needed. Never mark partial work complete.
+6. **Keep the handoff with the work.** Commit implementation and required records together in the same coherent change/PR. Do not open a second documentation PR just for the same task. If commit or push is unavailable, keep the records in the working tree and state what remains unpublished. Never imply another agent can see unpushed local files.
+7. **Verify the record.** Check links and paths, regenerate generated files where required, and tie every test/CI claim to the exact command or run. Re-read the handoff as the next agent would.
+8. **Close with a small owner summary.** State what changed, what was tested, what remains unverified, and the next action. The summary does not replace the repository records.
+
+### Resume without the previous chat
+
+A new agent starts at `docs/specifications/SYSTEM_OVERVIEW.md`, then reads `docs/NEXT_CHECKPOINTS.md`, `AGENTS.md`, `WORKING-PHILOSOPHY.md`, `DECISIONS.md`, and the newest entries in `docs/engineering/SESSION_LOG.md`. It then runs `python scripts/agent_workspace.py`, checks live GitHub refs/PRs/Actions, and inspects the actual diff before acting. The handoff is a map, not permission to merge, delete, spend, download, change a referee file, or add product scope.
+
+Antigravity CLI automatically discovers the root `AGENTS.md` and the workspace skill at `.agents/skills/ultron-session-handoff/SKILL.md`. Use `/ultron-session-handoff` as the manual fallback. See [docs/AGY_CLI.md](AGY_CLI.md).

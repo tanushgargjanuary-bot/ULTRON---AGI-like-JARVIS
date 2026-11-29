@@ -1466,3 +1466,13 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Retro** (step 9 of `WORKING-PHILOSOPHY.md`, section 3). I wrote docstrings on the functions that mattered and left the short private ones, and two Rust functions I had reshaped, bare. I found it only because the owner asked. Kind of fix: a rule for me, written in this log only: before I commit new code I list the functions it adds that have no docstring. It is not in the playbook, and no check enforces it. The counting script is read-only and is not kept in the repository. A check would be a new step in CI, which needs the owner's yes.
 
 **Not checked.** Whether the notes are the right ones: a program can count them and cannot judge them.
+
+## 2026-11-29 — Antigravity CLI and cross-agent handoff
+
+**Asked for.** The owner wants to work on ULTRON through Antigravity CLI to reduce the memory cost of full GUI apps, and wants any agent to resume as if the chat had not changed.
+
+**What changed.** Added the always-on instruction in `AGENTS.md`, the workspace skill at `.agents/skills/ultron-session-handoff/SKILL.md` (manual CLI command `/ultron-session-handoff`), and the owner guide `docs/AGY_CLI.md`. Extended the mandatory maintenance procedure. Refreshed the dated next-action snapshot and added a current operating snapshot to the canonical handoff; preserved older state notes as history.
+
+**Evidence at start of this task.** Main commit inspected: `51990d545e27354cea134a50d89f83f7f1f60b27`. Full Linux/Windows verify, fast gate, Windows Rust build and archive check passed on that commit (runs `46242605315`, `46242605365`, `46242605335`, `46242605320`). Existing open PRs: #21 and #41. The documentation/comment branch had two fast-gate failures because `docs/MAP.md` was stale.
+
+**Limits.** This is a rules-and-documentation integration. It does not install Antigravity CLI, clone the repository to the owner's PC, measure RAM use, or prove that the owner has the CLI command available. Recheck exact branch/PR/CI state after this change is pushed.
