@@ -13,6 +13,8 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 | [`../GLOSSARY.md`](../GLOSSARY.md) | Everyone | The words we use, each defined once, in plain words |
 | [`../AGENTS.md`](../AGENTS.md) | Coding agents | Hard coding, threading, plugin, and safety rules |
 | [`AGENT_WORKSPACE.md`](AGENT_WORKSPACE.md) | Agents resuming work | How to inspect commits, branch differences, and local edits |
+| [`AGY_CLI.md`](AGY_CLI.md) | Owner using Antigravity CLI | Start ULTRON in the terminal, resume from repository memory, and review changes |
+| [`.agents/skills/ultron-session-handoff/SKILL.md`](../.agents/skills/ultron-session-handoff/SKILL.md) | Coding agents | Mandatory task closeout; available as `/ultron-session-handoff` in Antigravity CLI |
 | [`AGENT_PLAYBOOK.md`](AGENT_PLAYBOOK.md) | Coding agents | Safe task planning, implementation, testing, and reporting |
 | [`AGENT_MAINTENANCE.md`](AGENT_MAINTENANCE.md) | Every agent | Mandatory documentation, durable handoffs, safe cleanup, and structure rules |
 | [`AGENT_NOTION.md`](AGENT_NOTION.md) | Every agent | How to write a Notion page another agent can use in ten seconds |
