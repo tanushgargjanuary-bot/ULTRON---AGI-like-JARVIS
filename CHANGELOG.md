@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Builds 1.2.37 and 1.2.38 (`packaging/version.txt` says 1.2.38) have no section in this file. What changed in them is recorded in `docs/engineering/SESSION_LOG.md` (entries 1.2.37 and 1.2.38) and in `log.txt`.
 
+### Notes added where the freeze watch code had none, 2026-11-29
+
+**Asked for.** The owner asked: "is the code well commented?" I counted the notes on what the freeze watch added (pull request #49). Four Python functions had no docstring and five Rust functions had no doc comment: the server's start and session functions, which I had reshaped, and three small ones I added.
+
+**What changed.** Docstrings and doc comments, and one comment line in `ui.py` (why the window's first stamp is set). The fourth Python function, a five-line inner function in `core/native_core.py`, is left bare: the docstring of the function around it says what it is.
+
+**Checked.** A script compared the code before and after, without its comments: the same (Python by syntax tree, Rust by its lines). The script was itself tried on a planted change of one character of code, and it turned red.
+
+**Effect.** None on the program.
+
+**Older code, not touched.** Fewer than half of the functions in the app code have a docstring (46 of every 100), and 61 of every 100 of the long ones (15 lines or more). The biggest gap is `ui.py`: 91 long functions with no docstring. 16 modules have no note at the top, not counting the four `__init__.py` files; `main.py` and `ui.py` are two. Measured on 2026-11-29 by reading every Python file. Listed here, not changed.
+
+**To get it back.** Revert the merge of this pull request.
+
 ### Replies are written for a ten-year-old (the owner's rule), 2026-11-28
 
 **Asked for.** The owner wrote: "Summarise like im 10, and always ask question in very simple language in minimal words possible. It should be the topmost priority when writing a response to me." He also said code can be written as before, with the best habits of elite coders.

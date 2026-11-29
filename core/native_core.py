@@ -61,6 +61,7 @@ _HEADER = "ultron-core started ---"     # the line `crash.child_log` writes at e
 
 
 def _chosen_path() -> Path:
+    """The file to look at: the one `ULTRON_NATIVE_CORE` names, else the place a build puts it."""
     override = os.environ.get(_ENVIRONMENT, "").strip()
     return Path(override) if override else ROOT / RELATIVE_PATH
 
