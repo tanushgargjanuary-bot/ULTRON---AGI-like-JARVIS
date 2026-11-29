@@ -58,6 +58,11 @@ class Candidate:
 
 @dataclass
 class Decision:
+    """What the chooser decided: the candidate it picked (or None), whether to ask the user instead,
+    why, how many options it explored and pruned, the runner-up and the margin between them.
+    `question` words the clarifying question.
+    """
+
     chosen: Candidate | None
     ask: bool
     reason: str

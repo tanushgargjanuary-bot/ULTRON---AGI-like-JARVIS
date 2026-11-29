@@ -100,12 +100,16 @@ class Proposal:
         return max(0, CONFIRMATIONS - len(self.confirmations))
 
     def as_dict(self) -> dict:
+        """The proposal as a dict, for saving."""
         return {"id": self.id, "kind": self.kind, "reason": self.reason,
                 "author": self.author, "before": self.before, "after": self.after,
                 "confirmations": self.confirmations, "created": self.created}
 
     @classmethod
     def from_dict(cls, data: dict) -> "Proposal":
+        """Rebuild a proposal from a saved dict. `id`, `kind`, `before` and `after` are required; the
+        rest have defaults.
+        """
         return cls(id=data["id"], kind=data["kind"], reason=data.get("reason", ""),
                    author=data.get("author", ""), before=data["before"],
                    after=data["after"], confirmations=data.get("confirmations", []),
@@ -313,6 +317,10 @@ def confirm(proposal_id: str, channel: str) -> str:
 
 
 def reject(proposal_id: str, why: str = "") -> str:
+    """Drop a pending proposal by id and say so. Raises `KeyError` when there is no such proposal,
+    because "dropped" for something that was never there reads as a success. Nothing about the live
+    prompt changes.
+    """
     proposal_id = _checked_id(proposal_id)
     path = _proposal_dir() / f"{proposal_id}.json"
     if not path.exists():

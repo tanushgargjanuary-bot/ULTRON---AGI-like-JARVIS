@@ -52,6 +52,7 @@ class AudioRingReader:
         return frames
 
     def close(self):
+        """Unmap the shared-memory view and close the handle, whichever are open."""
         if getattr(self, "view", None):
             self.kernel32.UnmapViewOfFile(ctypes.c_void_p(self.view))
             self.view = None

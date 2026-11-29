@@ -85,6 +85,10 @@ class RoutedLLM:
 
     @property
     def caps(self) -> dict:
+        """The capabilities shared by all routes, with `vision` taken from the client of the active
+        conversation route when that client reports one. When no conversation route can be chosen
+        the shared set is returned and a note is left in `core.failures`.
+        """
         base = dict(self._caps)
         # Use active conversation route's vision capability if available
         try:
@@ -102,6 +106,9 @@ class RoutedLLM:
         return base
 
     def select(self, purpose: Purpose | str = Purpose.CONVERSATION):
+        """Choose the route for a purpose and return it with its client, logging the choice. Raises
+        `Refusal` when the chosen provider has no active client.
+        """
         route = self.table.choose(purpose)
         client = self._clients.get(route.provider.lower())
         if client is None:
@@ -113,6 +120,7 @@ class RoutedLLM:
 
     @property
     def model(self) -> str:
+        """The conversation route as text ("provider/model"), or "unrouted" when there is none."""
         try:
             route = self.table.route_for(Purpose.CONVERSATION)
             return route.describe() if route else "unrouted"
@@ -121,6 +129,9 @@ class RoutedLLM:
 
     @property
     def base(self) -> str:
+        """The `base` (address) of the conversation route's client, or an empty string when there is
+        none.
+        """
         try:
             route = self.table.route_for(Purpose.CONVERSATION)
             client = self._clients.get(route.provider.lower()) if route else None

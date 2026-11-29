@@ -100,6 +100,10 @@ def _clear_bytecode(roots: tuple[Path, ...]) -> None:
 
 @dataclass
 class Generation:
+    """One generation of the leaf code (actions, plugins and modules) that is staged and swapped
+    between sessions: its number, signature, and what it holds.
+    """
+
     number: int
     signature: str | None
     actions: object

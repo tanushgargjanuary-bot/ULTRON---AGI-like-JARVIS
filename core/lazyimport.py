@@ -122,6 +122,9 @@ class LazyModule:
         object.__setattr__(self, "_module", None)
 
     def _resolve(self) -> Any:
+        """Import the real module on first use and keep it, run the optional configure hook on it, and
+        return it.
+        """
         module = object.__getattribute__(self, "_module")
         if module is None:
             module = importlib.import_module(object.__getattribute__(self, "_name"))

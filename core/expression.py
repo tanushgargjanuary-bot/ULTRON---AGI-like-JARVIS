@@ -87,6 +87,9 @@ class Expression:
         ).capped()
 
     def scaled(self, k: float) -> "Expression":
+        """The expression with every channel multiplied by `k` and then capped to the allowed range, so
+        it can be faded in or out.
+        """
         k = float(k)
         return Expression(
             smile=self.smile * k,
@@ -106,6 +109,9 @@ class Expression:
                 self.lid_widen, self.lip_press, self.asym)
 
     def as_dict(self) -> dict[str, float]:
+        """The seven channels (smile, brow raise, brow furrow, squint, lid widen, lip press, asymmetry)
+        as a dict.
+        """
         return {
             "smile": self.smile, "brow_raise": self.brow_raise,
             "brow_furrow": self.brow_furrow, "squint": self.squint,
@@ -115,6 +121,9 @@ class Expression:
 
 
 def _clamp(value: float, low: float = -1.0, high: float = 1.0) -> float:
+    """`value` as a float limited to `low` to `high`; 0.0 for anything that is not a number, NaN
+    included.
+    """
     try:
         v = float(value)
     except (TypeError, ValueError):
@@ -200,6 +209,9 @@ _PROBLEM_WORDS = (
 )
 
 def looks_like_problem(text: str) -> bool:
+    """True when the text contains a word from `_PROBLEM_WORDS`, a rough test that it describes a
+    problem.
+    """
     lowered = str(text or "").lower()
     if not lowered:
         return False

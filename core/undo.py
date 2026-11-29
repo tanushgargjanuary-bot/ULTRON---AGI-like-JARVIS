@@ -48,6 +48,10 @@ MAX_DEPTH = 10
 
 @dataclass
 class _Entry:
+    """One undoable action: a sentence to speak back to the user, the function that undoes it
+    (returning a short result), and when it was recorded.
+    """
+
     label:   str                    # human sentence, spoken back to the user
     undo:    Callable[[], str]      # returns a short result string
     at:      float = field(default_factory=time.monotonic)

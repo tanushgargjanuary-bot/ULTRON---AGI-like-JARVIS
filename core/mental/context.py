@@ -49,6 +49,10 @@ class Context:
     log: list = field(default_factory=list)
 
     def remember(self, key: str, text: str, tier: int = WARM, value: float = 1.0) -> "Context":
+        """Store a piece of text under `key` with a tier and a value, stamped by a logical clock that
+        advances on each call. Replaces any piece with that key. Returns the context so calls can be
+        chained.
+        """
         self.clock += 1
         self.pieces[str(key)] = Piece(str(key), str(text), int(tier), float(value),
                                       self.clock)

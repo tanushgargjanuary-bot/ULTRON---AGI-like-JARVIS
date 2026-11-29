@@ -65,6 +65,9 @@ def introduction() -> str:
 
 
 def as_facts() -> dict:
+    """The assistant's identity as a dict for the model: its name, how it is addressed, the names it
+    answers to, the upstream project and its licence.
+    """
     return {
         "name": NAME,
         "address": ADDRESS,

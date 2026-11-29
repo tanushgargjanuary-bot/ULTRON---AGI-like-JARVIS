@@ -70,6 +70,9 @@ def _entry(entry) -> tuple[str, str]:
 
 
 def _reminders(folder: Path | None = None) -> list[str]:
+    """The names of the reminder scripts in the reminders folder (file names without `.py`), sorted.
+    Empty when the folder is missing or unreadable.
+    """
     folder = folder or reminder_dir()
     try:
         if not folder.is_dir():
@@ -196,6 +199,9 @@ def should_run(now: datetime, hour: str = DEFAULT_HOUR,
 
 
 def load_last_run(path: Path | None = None) -> str:
+    """The date of the last digest as saved in the state file, or an empty string when there is no
+    readable file.
+    """
     path = path or state_path()
     try:
         data = json.loads(path.read_text(encoding="utf-8"))

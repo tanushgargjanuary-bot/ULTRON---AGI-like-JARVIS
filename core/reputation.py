@@ -182,6 +182,9 @@ class Reputation:
             }
 
     def restore(self, data: dict) -> None:
+        """Replace the records with those from saved data. Anything that is not a dict is ignored, and
+        a missing value falls back to the prior.
+        """
         if not isinstance(data, dict):
             return
         with self._lock:

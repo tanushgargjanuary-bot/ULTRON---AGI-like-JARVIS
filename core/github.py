@@ -68,6 +68,9 @@ class GitHub:
         return {"ok": True, "note": note, "data": data}
 
     def whoami(self) -> dict:
+        """Look up the account the token belongs to. Like every method here it returns a dict with
+        `ok`, `note` and `data`; without a token `ok` is False and the note says how to add one.
+        """
         if not self.secret:
             return {"ok": False, "note": ("No GitHub token is set, so I cannot see your "
                                           "account. Add `github_token` in config to use "
@@ -76,6 +79,10 @@ class GitHub:
         return self._get(f"{API}/user", "user")
 
     def repo(self, full_name: str) -> dict:
+        """Summarise one repository given as `owner/name`: description, stars, forks, open issues,
+        language, default branch, last update, archived flag and address. A bad name or a failed
+        call comes back with `ok` False and a note.
+        """
         name = str(full_name or "").strip().strip("/")
         if "/" not in name:
             return {"ok": False, "note": "Give the repository as owner/name, for example "
@@ -124,6 +131,9 @@ class GitHub:
                        "url": row.get("html_url") or ""} for row in items]}}
 
     def notifications(self, limit: int = 10, only_unread: bool = True) -> dict:
+        """List the user's notifications, unread only by default, between 1 and 50 of them: repository,
+        title, type, reason and time. Needs a token with the notifications permission.
+        """
         if not self.secret:
             return {"ok": False, "note": "Notifications need a token with the "
                                          "notifications permission.", "data": None}
@@ -145,6 +155,9 @@ class GitHub:
                       for row in rows if isinstance(row, dict)]}}
 
     def checks(self, full_name: str, limit: int = 5) -> dict:
+        """List the latest workflow runs of a repository (1 to 20): name, branch, status, conclusion
+        and link.
+        """
         name = str(full_name or "").strip().strip("/")
         if "/" not in name:
             return {"ok": False, "note": "Give the repository as owner/name.", "data": None}
@@ -162,6 +175,9 @@ class GitHub:
                       "url": row.get("html_url", "")} for row in runs]}}
 
     def pulls(self, full_name: str, limit: int = 10) -> dict:
+        """List a repository's open pull requests (1 to 30): number, title, author, draft flag and last
+        update, with how many were returned.
+        """
         name = str(full_name or "").strip().strip("/")
         if "/" not in name:
             return {"ok": False, "note": "Give the repository as owner/name.", "data": None}

@@ -133,6 +133,7 @@ class SidecarFeed:
     started_at: float = 0.0
 
     def poll(self) -> list[Completion]:
+        """Read the events added since the last poll and return the completions among them."""
         events, self.offset = read_new_events(self.events_path, self.offset)
         out = []
         for record in events:
@@ -146,6 +147,8 @@ class SidecarFeed:
         return self.process.poll() is None
 
     def stop(self) -> None:
+        """Stop the sidecar process if it is alive: ask it to end, wait five seconds, then kill it.
+        """
         if self.alive:
             self.process.terminate()
             try:

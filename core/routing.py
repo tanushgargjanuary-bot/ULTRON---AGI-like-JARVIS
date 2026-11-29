@@ -38,6 +38,10 @@ from typing import Callable, Iterable, Optional
 
 
 class Purpose(str, Enum):
+    """What a request is for. Each purpose has its own route, so conversation, evolution and repair
+    work, and the independent critic can use different providers.
+    """
+
     CONVERSATION = "conversation"
     EVOLUTION = "evolution"
     CRITIC = "critic"
@@ -64,6 +68,10 @@ class Provider:
 
 @dataclass(frozen=True)
 class Route:
+    """A provider and, optionally, a model on it. `describe` gives the "provider/model" form used in
+    messages.
+    """
+
     provider: str
     model: str = ""
 
@@ -73,6 +81,8 @@ class Route:
 
 @dataclass(frozen=True)
 class Fallback:
+    """A route to try after the preferred one, with a short reason for having it."""
+
     route: Route
     reason: str = ""
 
@@ -97,12 +107,17 @@ class QuotaGroup:
     day: str = ""
 
     def roll(self, today: str) -> None:
+        """Start a new day: zero the counts when `today` differs from the day they were counted on.
+        """
         if self.day != today:
             self.day = today
             self.used_requests = 0
             self.used_tokens = 0
 
     def exhausted(self, now: float) -> bool:
+        """True when the group is paused for now (a rate-limit pause is still running) or has used its
+        daily request or token allowance. A limit of None means no limit.
+        """
         if self.blocked_until > now:
             return True
         if self.requests_per_day is not None and self.used_requests >= self.requests_per_day:
@@ -124,6 +139,9 @@ class QuotaLedger:
 
     def configure(self, name: str, requests_per_day: Optional[int] = None,
                   tokens_per_day: Optional[int] = None) -> QuotaGroup:
+        """Set a group's daily request and token limits (None for no limit), creating the group if
+        needed, and return it. Counts already recorded are kept.
+        """
         with self._lock:
             group = self._groups.get(name) or QuotaGroup(name=name)
             group.requests_per_day = requests_per_day
@@ -132,6 +150,9 @@ class QuotaLedger:
             return group
 
     def record(self, group: str, requests: int = 1, tokens: int = 0) -> None:
+        """Add usage to a group, creating it if needed and starting a new day first when the date
+        changed. Negative amounts count as zero.
+        """
         with self._lock:
             entry = self._groups.setdefault(group, QuotaGroup(name=group))
             entry.roll(self._today())
@@ -145,6 +166,7 @@ class QuotaLedger:
             entry.blocked_until = self._clock() + max(0.0, float(seconds))
 
     def available(self, group: str) -> bool:
+        """True when the group is not exhausted. A group nobody configured or used is available."""
         with self._lock:
             entry = self._groups.get(group)
             if entry is None:
@@ -153,6 +175,9 @@ class QuotaLedger:
             return not entry.exhausted(self._clock())
 
     def snapshot(self) -> dict[str, dict]:
+        """A copy of every group's usage and limits for display: requests and tokens used, the daily
+        limits, and the seconds left in a pause (`blocked_for`).
+        """
         with self._lock:
             out = {}
             for name, group in self._groups.items():
@@ -172,6 +197,14 @@ class QuotaLedger:
 # ─────────────────────────────────────────────────────────────────────────────
 @dataclass
 class RoutingTable:
+    """Which route answers which purpose, and what to try when it cannot.
+
+    Holds the configured providers, one route per purpose, the fallback ladder and the quota ledger.
+    Three switches say whether a fallback may cost money, share the data, or run on this machine.
+    All are off unless the user allows them, so a fallback that would do one of those is never taken
+    silently.
+    """
+
     providers: dict[str, Provider] = field(default_factory=dict)
     routes: dict[str, Route] = field(default_factory=dict)
     fallbacks: list[Fallback] = field(default_factory=list)
@@ -189,6 +222,9 @@ class RoutingTable:
         return self.providers.get(str(name or "").strip().lower())
 
     def set_route(self, purpose: Purpose | str, provider: str, model: str = "") -> Route:
+        """Point a purpose at a configured provider and, optionally, a model. Raises `Refusal` when the
+        provider is not one the user configured.
+        """
         provider_name = str(provider or "").strip()
         found = self.provider(provider_name)
         if found is None:
@@ -232,6 +268,12 @@ class RoutingTable:
         return allowed
 
     def choose(self, purpose: Purpose | str) -> Route:
+        """The route to use now for a purpose: the first candidate.
+
+        Raises `Refusal`, with a sentence fit to be spoken, when nothing is available: every route
+        is exhausted, or the only fallbacks left would cost money, share the data or run here
+        without permission.
+        """
         options = self.candidates(purpose)
         if not options:
             raise Refusal(
@@ -242,6 +284,9 @@ class RoutingTable:
         return options[0]
 
     def record_use(self, route: Route, requests: int = 1, tokens: int = 0) -> None:
+        """Count a request and its tokens against the quota group of the route's provider. A provider
+        that is not configured is ignored.
+        """
         provider = self.provider(route.provider)
         if provider is not None:
             self.ledger.record(provider.quota_group, requests, tokens)
@@ -258,6 +303,10 @@ class RoutingTable:
 # ─────────────────────────────────────────────────────────────────────────────
 @dataclass(frozen=True)
 class SwitchRequest:
+    """A parsed spoken instruction to switch providers ("use Groq", "go local for now"): which provider
+    and model, for which purpose, whether to stay local only, and the original words.
+    """
+
     provider: str = ""
     model: str = ""
     purpose: Purpose | None = None
@@ -265,6 +314,9 @@ class SwitchRequest:
     raw: str = ""
 
     def describe(self) -> str:
+        """Say the request in a few words: "local only", or the provider and model, then "for
+        <purpose>" when one was named.
+        """
         if self.local_only:
             return "local only"
         target = self.provider or ""
@@ -316,6 +368,10 @@ def _match_provider(text: str, providers: Iterable[Provider]) -> Optional[str]:
 
 
 def _match_model(text: str, models: Iterable[str]) -> Optional[str]:
+    """Find which of the given model names the text mentions, preferring the longest match. Names are
+    compared normalised, and a space in a name matches a space, dash or underscore in the text.
+    Returns None when none matches.
+    """
     best: Optional[str] = None
     best_len = 0
     for model in models:

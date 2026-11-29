@@ -223,11 +223,15 @@ class VisemeStream:
         self._carry = 0.0
 
     def reset(self) -> None:
+        """Empty the queue and return the mouth to rest."""
         self._q.clear()
         self._cur = ("REST", 1.0)
         self._carry = 0.0
 
     def feed_text(self, text: str) -> None:
+        """Turn text into mouth shapes and queue them, keeping at most 600 so a stalled turn cannot
+        build an unbounded backlog.
+        """
         for item in text_to_visemes(text):
             self._q.append(item)
         # Never let a stalled turn pile up an unbounded backlog.

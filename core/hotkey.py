@@ -115,6 +115,8 @@ class PushToTalk:
         return self._scope
 
     def stop(self) -> None:
+        """Stop the key-watching thread (waiting up to a second for it) and release the held state.
+        """
         self._stop.set()
         t, self._thread = self._thread, None
         if t is not None and t.is_alive():
@@ -138,6 +140,9 @@ class PushToTalk:
             return False
 
     def _set_held(self, held: bool) -> None:
+        """Record whether the chord is held and tell `on_change` when that changes. A failure in the
+        callback is noted, not raised.
+        """
         if held == self._held:
             return
         self._held = held
@@ -147,6 +152,12 @@ class PushToTalk:
             failures.note("hotkey._set_held", error)
 
     def _poll_loop(self) -> None:
+        """Windows: poll the chord's keys several times a second with `GetAsyncKeyState`. Reports held
+        once all are down for the debounce time, and released as soon as one is up.
+
+        If the poll fails (driver or session teardown) it stops, releases the key and falls back to
+        the windowed scope.
+        """
         import ctypes
         user32 = ctypes.windll.user32
         codes = [_VK[k] for k in self._chord]

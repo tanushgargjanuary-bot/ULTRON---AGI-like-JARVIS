@@ -625,6 +625,14 @@ class HoloAvatar:
 
     def _paint_wire(self, p: QPainter, xs, ys, norms, verts,
                     primary: QColor, bg: QColor, amp: float) -> None:
+        """Draw the face's wireframe. Each edge gets an opacity from how much it faces the viewer, plus
+        a scan band that moves down the face, and edges are drawn in opacity buckets, one batch of
+        lines per bucket.
+
+        With `shaded` on, back-facing edges are hidden so the wire reads as structure lines over
+        skin. Edges below the minimum opacity are skipped. Sorting by bucket once is faster than
+        masking for each bucket.
+        """
         nz = norms[:, 2]
         fres = np.abs(1.0 - np.abs(nz)) ** 1.5
         if self.shaded:

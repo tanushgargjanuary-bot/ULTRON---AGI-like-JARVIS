@@ -94,6 +94,8 @@ UNKNOWN = "unknown"
 
 @dataclass(frozen=True)
 class App:
+    """One launchable application: its name, what to start, and where it was found."""
+
     name: str
     target: str
     source: str = "index"
@@ -101,6 +103,12 @@ class App:
 
 @dataclass(frozen=True)
 class Resolution:
+    """The answer to "which app does the user mean?": a status, the capability asked for, the target
+    and name chosen, the other candidates, a reason and a confidence.
+
+    `ok` says whether it was resolved, and `as_facts` turns it into facts for the model.
+    """
+
     status: str
     capability: str = ""
     target: str = ""
@@ -114,6 +122,9 @@ class Resolution:
         return self.status == RESOLVED
 
     def as_facts(self) -> dict:
+        """The result as a small dict for the model: the status, what was requested, what it resolved
+        to, up to four candidate names, and the reason when there is one.
+        """
         facts = {"status": self.status, "requested": self.capability}
         if self.target:
             facts["resolved_to"] = self.name or self.target
@@ -130,6 +141,11 @@ class Resolution:
 # ─────────────────────────────────────────────────────────────────────────────
 @dataclass
 class Backends:
+    """The four things the resolver needs from the operating system, as plain functions so tests can
+    replace them: the program registered for a URL scheme, the installed applications, the labels of
+    running ones, and whether a path is a folder.
+    """
+
     scheme_handler: Callable[[str], Optional[str]] = lambda scheme: None
     installed: Callable[[], list[App]] = list
     running_labels: Callable[[], list[str]] = list
@@ -173,6 +189,10 @@ def is_category_word(spoken: str) -> bool:
 
 
 def _score(query_tokens: set[str], app: App, spoken: str) -> float:
+    """How well an app's name matches what was said. An exact match after normalising scores 10.
+    Otherwise it is the number of shared words, plus 1.5 when every word of the request is in the
+    name. Prefixes earn nothing, on purpose.
+    """
     name = _normalise(app.name)
     if name == _normalise(spoken):
         return 10.0
@@ -191,6 +211,9 @@ def _score(query_tokens: set[str], app: App, spoken: str) -> float:
 
 
 def _candidates(spoken: str, index: list[App]) -> list[tuple[float, App]]:
+    """The apps that match a spoken name, best first. The query is the spoken words plus the words of
+    the capability they imply (a browser, say). Apps that score 0 are dropped.
+    """
     query = set(_tokens(spoken))
     capability = capability_for(spoken)
     if capability in CAPABILITY_TOKENS:
@@ -257,6 +280,9 @@ INDEX_TTL = 120.0
 
 
 def _installed_cached(backends: Backends) -> list[App]:
+    """The installed-app list, cached for `INDEX_TTL` seconds under a lock so it is not rebuilt on
+    every request. A failing backend gives an empty list, which is cached too.
+    """
     global _index_cache
     now = _index_clock()
     with _lock:
@@ -447,6 +473,10 @@ def _handler_from(line: str) -> Optional[str]:
     return text
 
 def _windows_backends() -> Backends:
+    """The Windows backends: URL scheme handlers from the registry (the current user first, then the
+    machine), installed apps from the Start Menu folders, and the labels of running programs (at
+    most 200, not counting this one).
+    """
     def scheme_handler(scheme: str) -> Optional[str]:
         try:
             import winreg
@@ -497,6 +527,9 @@ def _windows_backends() -> Backends:
 
 
 def _posix_backends() -> Backends:
+    """The Linux and macOS backends: scheme handlers from `xdg-mime` or `gio`, installed apps from
+    `.desktop` entries and `.app` bundles, and no list of running programs.
+    """
     def scheme_handler(scheme: str) -> Optional[str]:
         import subprocess
 
@@ -535,6 +568,9 @@ def _posix_backends() -> Backends:
 
 
 def default_backends() -> Backends:
+    """The backends for the system that is running: Windows, or Linux and macOS, or an empty set for
+    anything else.
+    """
     system = platform.system()
     if system == "Windows":
         return _windows_backends()

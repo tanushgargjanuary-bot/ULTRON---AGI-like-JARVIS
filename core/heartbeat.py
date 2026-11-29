@@ -89,6 +89,10 @@ class HeartbeatEmitter:
         return True
 
     async def _loop(self) -> None:
+        """Beat once per interval until stopped. The start and the end of an outage are noted in
+        `core.failures`, never every tick: the trail keeps 200 entries, and a dead pipe at 5 seconds
+        would fill it in 17 minutes.
+        """
         while self._running:
             ok = await self._beat()
             # Note the START of an outage and its END, never every tick: the failure

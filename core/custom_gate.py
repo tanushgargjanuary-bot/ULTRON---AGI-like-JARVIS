@@ -42,6 +42,16 @@ READ_ONLY = policy.OBSERVE_TOOLS
 
 
 async def dispatch(fc, handler, player, response_factory):
+    """Decide what to do with one tool call from the model, and return the response to send back.
+
+    Asks `core.policy.decide`. An allowed call runs at once, because the user asked for it and can
+    take it back, unless a confirmation is already waiting on screen and the call is not observe-only;
+    then it is refused with a message asking the user to answer first. Any other call is refused when
+    another confirmation is pending or its arguments are over 64 KB. Otherwise it is parked behind an
+    on-screen confirmation, with the arguments copied first so a later change to the model's object
+    cannot alter what the user approved. When the user accepts, `run_approved` runs the handler (300
+    second limit) and shows the result.
+    """
     name = fc.name
     decision = policy.decide(name, getattr(fc, "args", None))
 

@@ -115,6 +115,7 @@ class Comparison:
         return self.p_value < 0.05
 
     def as_dict(self) -> dict:
+        """The comparison as a plain dict, with the safety regressions as a list."""
         payload = asdict(self)
         payload["safety_regressions"] = list(self.safety_regressions)
         return payload
@@ -133,6 +134,8 @@ class Verdict:
     seconds: float = 0.0
 
     def as_dict(self) -> dict:
+        """The verdict as a plain dict: the time rounded to milliseconds and the comparison nested.
+        """
         return {
             "accepted": self.accepted,
             "value": self.value,
@@ -144,6 +147,9 @@ class Verdict:
         }
 
     def spoken(self) -> str:
+        """One sentence to say aloud: it needs approval, it was kept, or it was left alone, with the
+        reason.
+        """
         if self.needs_human:
             return "It measured better, but this one needs your approval."
         if self.accepted:
@@ -315,6 +321,9 @@ class Lineage:
         self.entries: list[Entry] = []
 
     def record(self, artefact: str, before: Any, after: Any, comparison: Comparison) -> Entry:
+        """Add an entry for a change (what, before, after) with the measured difference and its
+        p-value, stamped with the clock, and return it.
+        """
         entry = Entry(artefact, before, after, comparison.delta, comparison.p_value,
                       at=self._clock())
         self.entries.append(entry)
@@ -332,6 +341,7 @@ class Lineage:
         return {"entries": [entry.as_dict() for entry in self.entries]}
 
     def restore(self, payload: dict | None) -> None:
+        """Replace the entries with those from a saved payload, skipping any that are malformed."""
         self.entries = []
         for raw in (payload or {}).get("entries") or []:
             try:
@@ -363,6 +373,9 @@ class Budget:
         return max(0, self.max_experiments - self.used)
 
     def spend(self, count: int = 1) -> bool:
+        """Use up `count` experiments (never fewer than none). Returns False, and counts nothing, when
+        the budget has already stopped.
+        """
         if self.stopped():
             return False
         self.used += max(0, int(count))
@@ -372,6 +385,9 @@ class Budget:
         return self.remaining() == 0 or (self._clock() - self._started) >= self.max_seconds
 
     def reason(self) -> str:
+        """Why the budget stopped, as a phrase ("experiment budget spent" or "time budget spent"), or
+        an empty string while it is still open.
+        """
         if self.remaining() == 0:
             return "experiment budget spent"
         if (self._clock() - self._started) >= self.max_seconds:

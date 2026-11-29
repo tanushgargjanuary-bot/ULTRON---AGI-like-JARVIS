@@ -250,6 +250,10 @@ def scan_running_servers() -> list[LocalModelInfo]:
     return detected[:_MAX_MODELS_PER_SCAN]
 
 def _parse_manifest_entry(manifest_file: Path, base_dir: Path) -> tuple[str, int]:
+    """Read one Ollama manifest file and return the model's name (`name:tag`) and the size in bytes of
+    its model layers. The name comes from the file's path under the manifests folder, without the
+    registry's `library` part.
+    """
     rel = manifest_file.relative_to(base_dir)
     parts = rel.parts
     if len(parts) >= 3:
@@ -271,6 +275,12 @@ def _parse_manifest_entry(manifest_file: Path, base_dir: Path) -> tuple[str, int
 
 
 def _scan_ollama_manifests(seen: set[str]) -> list[LocalModelInfo]:
+    """List the models Ollama has downloaded by reading its manifest folder
+    (`~/.ollama/models/manifests`), without starting Ollama.
+
+    Skips symlinks, files outside the folder and names already seen, and stops at
+    `_MAX_MODELS_PER_SCAN`. Each model is marked as not running, with an estimated size class.
+    """
     detected = []
     base_dir = Path.home() / ".ollama" / "models" / "manifests"
     if not base_dir.is_dir():
@@ -309,6 +319,9 @@ def _scan_ollama_manifests(seen: set[str]) -> list[LocalModelInfo]:
 
 
 def _scan_gguf_folder(folder: Path, pid: str, base_url: str, seen: set[str]) -> list[LocalModelInfo]:
+    """List the `.gguf` model files under a folder for the given provider. Skips symlinks, files
+    outside the folder and names already seen, and stops at `_MAX_MODELS_PER_SCAN`.
+    """
     detected = []
     if not folder.is_dir():
         return detected

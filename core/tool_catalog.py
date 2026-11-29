@@ -76,6 +76,10 @@ CATEGORY_TITLES = {
 
 @dataclass(frozen=True)
 class Entry:
+    """One tool in the catalog: its name, kind (inline, action, plugin or bridge), category, one-line
+    summary, whether it is available, and why not.
+    """
+
     name: str
     kind: str                 # inline | action | plugin | bridge
     category: str
@@ -89,6 +93,9 @@ class Entry:
         return self.name.split(":", 1)[1] if self.name.startswith("bridge:") else self.name
 
     def line(self) -> str:
+        """The entry as one line for a list: "ok" or "--" for availability, the label, the kind
+        ("external" for a bridge) and the summary, with the reason added when it is unavailable.
+        """
         mark = "ok " if self.available else "-- "
         kind = "external" if self.kind == "bridge" else self.kind
         text = f"{mark}{self.label} [{kind}] — {self.summary}"
@@ -163,6 +170,9 @@ def _action_entries(actions_dir: Path | None = None) -> list[Entry]:
 
 
 def _plugin_entries(plugins_dir: Path | None = None) -> list[Entry]:
+    """Catalog entries for the plugins in `plugins/` (or the folder given). Valid plugins are
+    available; broken ones carry their error as the reason. Empty when the folder is missing.
+    """
     from core.plugin_loader import discover_plugins
 
     folder = plugins_dir or (ROOT / "plugins")
@@ -181,6 +191,9 @@ def _plugin_entries(plugins_dir: Path | None = None) -> list[Entry]:
 
 
 def _bridge_entries() -> list[Entry]:
+    """Catalog entries for the external bridges, from their probes: available when the program
+    answered, otherwise the probe's detail is the reason.
+    """
     from core import bridges
 
     entries = []

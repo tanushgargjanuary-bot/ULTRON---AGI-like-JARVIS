@@ -57,6 +57,10 @@ def _opt_text(value) -> Optional[str]:
 
 @dataclass
 class PluginRecord:
+    """One plugin file as the loader saw it: its name, description, parameter schema, `run` function
+    and file, whether it is valid, and the error when it is not.
+    """
+
     name: str
     description: str = ""
     parameters: dict = field(default_factory=lambda: dict(_DEFAULT_PARAMS))
@@ -79,6 +83,15 @@ class PluginRecord:
 
 
 class PluginRegistry:
+    """The plugins that were found. Valid ones are kept by name, which is what the model is offered,
+    and every record, valid or not, is kept for listing in the window.
+
+    `get_tool_declarations` is what the model is told, `run` calls one plugin, `settings_schemas`
+    collects what plugins declare for the settings panel, and `list_for_ui` feeds the plugin
+    manager. `logger` receives everything for the console transcript, and `notify` reaches the
+    activity log.
+    """
+
     def __init__(self, plugins: dict[str, PluginRecord], logger: Callable[[str], None],
                  notify: Callable[[str], None] | None = None):
         self._plugins = plugins          # name -> PluginRecord, VALID entries only

@@ -70,6 +70,9 @@ def _available(module: str) -> bool:
 
 
 def _pip(package: str, log: Callable | None = None) -> bool:
+    """Install one package with pip in the running interpreter, quietly. Returns True on success. On
+    failure it logs the first 140 characters of pip's error.
+    """
     if log:
         log(f"SYS: pip install {package} …")
     result = subprocess.run(
