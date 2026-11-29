@@ -428,6 +428,9 @@ def _prepare_powershell_command(command: str) -> str:
 
 
 def _terminate_tree(proc):
+    """Kill a process and everything it started: through `psutil` when it is installed, `taskkill /T`
+    on Windows, or the process group elsewhere. If that fails it kills just the process.
+    """
     try:
         if HAS_PSUTIL:
             parent = psutil.Process(proc.pid)

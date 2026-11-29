@@ -42,12 +42,21 @@ REPAIRABLE_TOOLS = frozenset(
 
 @dataclass(frozen=True)
 class ContractCase:
+    """One reviewed regression contract: the arguments a tool was called with, and the arguments it
+    should have been called with.
+    """
+
     arguments: dict[str, Any]
     expected: dict[str, Any]
 
 
 @dataclass(frozen=True)
 class TestedCandidate:
+    """An adapter that passed its contract tests and waits to be activated: the tool, the source and
+    its hash, the version it was based on, how many checks passed, the context it was tested in, the
+    hash of the contracts, and when the review expires.
+    """
+
     tool: str
     source: str
     source_sha256: str
@@ -59,6 +68,13 @@ class TestedCandidate:
 
 
 def check_candidate(source: str, cases: list[ContractCase]) -> int:
+    """Run a candidate adapter against 1 to 16 reviewed contracts and return how many checks passed
+    (three per contract).
+
+    For each contract the adapter's output on the original arguments must equal the reviewed
+    expected arguments, it must leave the expected arguments unchanged (idempotence), and an
+    unrelated extra field must come through untouched. Raises `AdapterError` on any failure.
+    """
     if not 1 <= len(cases) <= 16:
         raise AdapterError("Provide 1–16 user-reviewed regression contracts")
     program = AdapterProgram(source)
@@ -122,6 +138,10 @@ class HotRepairManager:
         )
 
     def _load(self):
+        """Read the active-adapters file (at most 256 KB) and keep only valid entries: tools that may
+        be repaired, each with a valid current version and a valid or missing previous one. Anything
+        unreadable gives an empty dict.
+        """
         try:
             with self.pointer.open(encoding="utf-8") as stream:
                 text = stream.read(262145)
@@ -145,6 +165,10 @@ class HotRepairManager:
             return {}
 
     def _save(self):
+        """Write the active adapters and the scoped catalog to the pointer file atomically (temporary
+        file, flush, fsync, replace), and adopt the new catalog only after that. The temporary file
+        is removed whatever happens.
+        """
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(
@@ -186,6 +210,9 @@ class HotRepairManager:
 
     @staticmethod
     def contracts_hash(cases):
+        """A fingerprint of a list of contracts (each input and expected output), used to see whether
+        they changed between testing and activation.
+        """
         return fingerprint(
             [
                 {"input": fingerprint(c.arguments), "expected": fingerprint(c.expected)}
@@ -194,6 +221,10 @@ class HotRepairManager:
         )
 
     def decision(self, tool, arguments):
+        """What to do with a call: block it when a failed save has disabled the tool's repair (a review
+        is required), do nothing when no adapter is active, otherwise the judgment of the active
+        adapter for these arguments in this context.
+        """
         with self.lock:
             if tool in self._disabled:
                 return RepairDecision(
@@ -212,6 +243,13 @@ class HotRepairManager:
             return [dict(event) for event in self.events]
 
     def review_cases(self, tool, cases, *, expected_context=None):
+        """Check the reviewed contracts for a tool before testing them. There must be 1 to 16; the
+        workspace and schema must be unchanged since the incident (`expected_context`); a workspace
+        must be selected when the repair is scoped; at least one argument must differ; each expected
+        output must be valid for the tool's schema and pass the workspace safeguards; and the
+        context must not change during the review. Returns the context key, and raises
+        `AdapterError` otherwise.
+        """
         if not 1 <= len(cases) <= 16:
             raise AdapterError("Provide 1–16 reviewed contracts")
         context = self.context_key(tool)
@@ -248,6 +286,10 @@ class HotRepairManager:
         *,
         expected_context: str | None = None,
     ) -> TestedCandidate:
+        """Test a candidate adapter source for a tool against the reviewed contracts and return a
+        `TestedCandidate`, valid for `DEFAULT_LIFETIME`. Only tools in `REPAIRABLE_TOOLS` are
+        eligible, and the context must not change while testing.
+        """
         if tool not in REPAIRABLE_TOOLS:
             raise AdapterError("This feature is not eligible for live argument repair")
         context = self.review_cases(tool, cases, expected_context=expected_context)
@@ -266,6 +308,15 @@ class HotRepairManager:
             time.time() + DEFAULT_LIFETIME,
         )
 
+    # Make a tested candidate the active adapter for its tool.
+    #
+    # Before anything is written it checks again that the source and the contracts are unchanged
+    # since testing, that the context is the same, that the review has not expired, and that the
+    # contracts still pass and are valid for the schema and the workspace. Under the lock it also
+    # checks that the tool's current version has not moved, so a stale candidate is refused. The
+    # source is written and flushed to its own versioned file, the pointer file is saved (the
+    # previous state is restored if that fails), a 5-call canary is set, and the previous entry is
+    # kept for rollback. Returns the new version id.
     def activate(self, candidate: TestedCandidate, cases: list[ContractCase]) -> str:
         if candidate.tool not in REPAIRABLE_TOOLS:
             raise AdapterError("Unsupported live-repair target")
@@ -345,6 +396,15 @@ class HotRepairManager:
             return version
 
     def rollback(self, tool: str, *, expected_version: str | None = None) -> bool:
+        """Go back to the previous adapter version of a tool, or switch the adapter off when there is
+        none. With `expected_version` it does nothing unless that is the current version. Returns
+        False when no adapter is active or the version does not match.
+
+        The previous version's source must pass its integrity hash and metadata check. Otherwise the
+        adapter is disabled without running a tool, and an `AdapterError` is raised after saving. If
+        the save fails, the old state is restored and the tool is marked disabled. The circuit
+        breaker is told about the rollback.
+        """
         with self.lock:
             old = self.active.get(tool)
             if old is None or (
@@ -444,6 +504,14 @@ class HotRepairManager:
     def apply(
         self, tool: str, arguments: dict[str, Any]
     ) -> tuple[dict[str, Any], str | None]:
+        """Apply the active adapter to a tool call's arguments and return (arguments, version), or the
+        arguments unchanged with None when no repair applies.
+
+        Every use checks the stored source against its hash (also after a restart), runs it, and
+        requires the output to equal the reviewed one for this input and to be valid for the tool's
+        schema. Any failure rolls the repair back and raises `AdapterError`, so the tool never runs
+        with unreviewed arguments. A blocked tool also raises `AdapterError`.
+        """
         with self.lock:
             decision = self.decision(tool, arguments)
             self.note(tool, decision)
@@ -486,6 +554,9 @@ class HotRepairManager:
                 ) from exc
 
     def _load_catalog(self):
+        """Read the scoped catalog (the per-workspace adapters, from the same file, up to 2 MB) and
+        keep only valid entries for repairable tools. Empty on any problem.
+        """
         try:
             with self.pointer.open(encoding="utf-8") as stream:
                 data = json.loads(stream.read(2097153))
@@ -508,6 +579,10 @@ class HotRepairManager:
             return {}
 
     def sync_workspace_scope(self, tool):
+        """Make active the adapter saved for the current workspace of a tool, when there is one that
+        has not expired and passes its integrity check. Does nothing for a disabled tool, and raises
+        `AdapterError` when the saved source fails its hash.
+        """
         with self.lock:
             if tool in self._disabled:
                 return
@@ -527,6 +602,13 @@ class HotRepairManager:
             self.active[tool] = json.loads(json.dumps(entry))
 
     def shadow_evaluate(self, tool, candidate_source, replay_inputs):
+        """Try a candidate adapter on up to 32 replayed inputs without activating it.
+
+        For each case it reports whether the output is valid for the schema, whether it is safe for
+        the workspace, whether it differs from the original input and from what the current adapter
+        gives, and its latency. It adds the totals and the mean latency. It never promotes the
+        candidate (`promoted` is False).
+        """
         candidate = AdapterProgram(candidate_source)
         cases = []
         for arguments in replay_inputs[:32]:

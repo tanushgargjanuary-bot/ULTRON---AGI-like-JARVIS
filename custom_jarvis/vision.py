@@ -19,6 +19,11 @@ from PIL import Image
 
 @dataclass(frozen=True)
 class VisionConfig:
+    """The settings for describing images with a vision model: the base URL, model and key, and
+    `allow_uploads`, which has to be switched on explicitly because the image leaves the computer.
+    `from_env` reads them from the environment.
+    """
+
     base_url: str = ""
     model: str = ""
     api_key: str = ""
@@ -26,6 +31,10 @@ class VisionConfig:
 
     @classmethod
     def from_env(cls) -> VisionConfig:
+        """Read the settings from `JARVIS_VISION_BASE_URL`, `JARVIS_VISION_MODEL`,
+        `JARVIS_VISION_API_KEY` and `JARVIS_VISION_ALLOW_UPLOADS` (uploads are on only when that one
+        is "1").
+        """
         return cls(
             os.getenv("JARVIS_VISION_BASE_URL", ""),
             os.getenv("JARVIS_VISION_MODEL", ""),
@@ -39,9 +48,18 @@ class VisionConfig:
 
 
 class VisionClient:
+    """Describes an image by asking a configured vision model a question about it."""
+
     def __init__(self, config: VisionConfig) -> None:
         self.config = config
 
+    # Ask the vision model a question about an image file and return its text answer.
+    #
+    # Refuses unless a provider and model are configured and image uploads are explicitly enabled.
+    # The address must have no credentials, query or fragment, must be HTTPS (plain HTTP only for
+    # localhost) and must have a host. The image can be at most 8 MB and 20 megapixels, and the
+    # question at most 4,000 characters. Raises `ValueError` otherwise, and when the answer is not
+    # text.
     def describe(self, path: Path, question: str) -> str:
         config = self.config
         if not config.configured or not config.allow_uploads:

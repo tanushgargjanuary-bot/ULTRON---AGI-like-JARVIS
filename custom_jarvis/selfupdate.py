@@ -74,6 +74,10 @@ def _update_note(restart_required: bool, leaf_files: list[str]) -> str:
 
 
 def _run(args: list[str], cwd: Path, secret: str = "") -> tuple[int, str, str]:
+    """Run a command in a folder without a shell, with a time limit and no input, and return (exit
+    code, output, error). A command that cannot run gives code 2 and the error text. A secret is
+    replaced by `***` in both outputs.
+    """
     try:
         done = subprocess.run(args, cwd=str(cwd), capture_output=True, text=True,
                               timeout=TIMEOUT, shell=False, stdin=subprocess.DEVNULL)
@@ -202,6 +206,9 @@ class Updater:
                 "data_files": data_files, "reloaded": reloaded, "note": note}
 
     def restart_marker(self) -> dict:
+        """The restart marker, which is what an update leaves for the next start, or an empty dict when
+        there is none or it is unreadable.
+        """
         try:
             return json.loads(self.marker.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -221,6 +228,7 @@ class Updater:
         return deferred
 
     def clear_marker(self) -> None:
+        """Delete the restart marker, ignoring a failure."""
         try:
             self.marker.unlink()
         except OSError:

@@ -62,6 +62,9 @@ class KnowledgeStore:
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
+        """Open the SQLite database for one transaction: committed on success, rolled back on an error,
+        and always closed.
+        """
         db = sqlite3.connect(self.path, timeout=5)
         db.row_factory = sqlite3.Row
         try:
@@ -71,6 +74,10 @@ class KnowledgeStore:
             db.close()
 
     def observe(self, tool: str, success: bool, verified: bool, seconds: float) -> None:
+        """Record one attempt of a tool: count the attempt, whether it succeeded and was verified, and
+        add the seconds it took. The tool name is cut to 100 characters and negative seconds count
+        as 0.
+        """
         with self._connect() as db:
             db.execute(
                 """INSERT INTO stats VALUES (?,1,?,?,?) ON CONFLICT(tool) DO UPDATE SET
@@ -80,12 +87,17 @@ class KnowledgeStore:
             )
 
     def statistics(self) -> list[dict[str, Any]]:
+        """The attempt statistics of every tool, ordered by tool name."""
         with self._connect() as db:
             return [
                 dict(row) for row in db.execute("SELECT * FROM stats ORDER BY tool")
             ]
 
     def propose(self, title: str, instructions: str) -> str:
+        """Store a proposed procedure (a title and instructions) for the user to review, and return its
+        id. Raises `ValueError` for an empty title or instructions, a title over 200 characters, or
+        instructions over 12,000.
+        """
         if not title.strip() or not instructions.strip():
             raise ValueError("A procedure needs a title and instructions")
         if len(title) > 200 or len(instructions) > 12000:
@@ -99,6 +111,9 @@ class KnowledgeStore:
         return identity
 
     def review(self, identity: str, approve: bool) -> None:
+        """Approve or reject a proposed procedure. Only one that exists and is still proposed can be
+        reviewed; otherwise `ValueError`.
+        """
         with self._connect() as db:
             changed = db.execute(
                 "UPDATE procedures SET status=? WHERE id=? AND status='proposed'",
@@ -108,6 +123,7 @@ class KnowledgeStore:
                 raise ValueError("Only an existing proposed procedure can be reviewed")
 
     def procedures(self, status: str = "approved") -> list[dict[str, Any]]:
+        """The procedures with a status (approved by default), newest first, at most 200."""
         with self._connect() as db:
             return [
                 dict(row)
@@ -118,6 +134,10 @@ class KnowledgeStore:
             ]
 
     def checkpoint(self, identity: str, state: str, payload: dict[str, Any]) -> None:
+        """Save a recovery checkpoint (a state and a JSON payload of at most 2 MB) under an id,
+        replacing an earlier one with that id. Only the 50 most recent are kept, because checkpoints
+        are recovery aids and not archives and the disk must not grow without bound.
+        """
         encoded = json.dumps(payload, ensure_ascii=False, default=str)
         if len(encoded.encode("utf-8")) > 2 * 1024 * 1024:
             raise ValueError("Checkpoint exceeds 2 MB limit")
@@ -133,6 +153,7 @@ class KnowledgeStore:
             )
 
     def checkpoints(self) -> list[dict[str, Any]]:
+        """The 50 most recent checkpoints, newest first."""
         with self._connect() as db:
             return [
                 dict(row)
@@ -142,6 +163,9 @@ class KnowledgeStore:
             ]
 
     def forget(self) -> None:
+        """Delete everything learned: statistics, procedures, checkpoints, failure fingerprints, model
+        competence, the budget ledger and the incident graph.
+        """
         with self._connect() as db:
             for table in (
                 "stats",
@@ -158,6 +182,11 @@ class KnowledgeStore:
     def record_fingerprint(
         self, fingerprint, tool, context_key, error_code, normalized_error
     ):
+        """Record that a failure with this fingerprint was seen (the tool, the context, the error code
+        and the normalised error, cut to 1000 characters), counting repeats, and return its row. The
+        stored adapter source and contracts are left out of the row until a fix has been bound to
+        it.
+        """
         with self._connect() as db:
             db.execute(
                 "INSERT INTO failure_fingerprints(fingerprint,tool,context_key,error_code,normalized_error,last_seen) VALUES (?,?,?,?,?,?) ON CONFLICT(fingerprint) DO UPDATE SET occurrences=occurrences+1,last_seen=excluded.last_seen",
@@ -181,6 +210,7 @@ class KnowledgeStore:
             return row
 
     def get_fingerprint(self, fingerprint):
+        """The stored row of a failure fingerprint, or None."""
         with self._connect() as db:
             row = db.execute(
                 "SELECT * FROM failure_fingerprints WHERE fingerprint=?", (fingerprint,)
@@ -188,6 +218,10 @@ class KnowledgeStore:
             return dict(row) if row else None
 
     def bind_fingerprint_solution(self, fingerprint, adapter_source, contracts_json):
+        """Attach a reviewed adapter (source up to 8 KB) and its contracts (up to 128 KB) to a failure
+        fingerprint that was already recorded, and count the resolution. Raises `ValueError` over
+        the limits or for an unknown fingerprint.
+        """
         if len(adapter_source.encode()) > 8192 or len(contracts_json.encode()) > 131072:
             raise ValueError("Fingerprint solution exceeds limits")
         with self._connect() as db:
@@ -203,6 +237,10 @@ class KnowledgeStore:
     def record_model_outcome(
         self, model, task_class, verified, latency_ms, ambiguous=False
     ):
+        """Record one result of a model on a class of task: that it was tried, whether it was verified
+        as a success, whether a failure was ambiguous, and its latency, adding to the running
+        totals.
+        """
         with self._connect() as db:
             db.execute(
                 "INSERT INTO model_competence VALUES (?,?,1,?,?,?,?) ON CONFLICT(model,task_class) DO UPDATE SET attempts=attempts+1,verified_successes=verified_successes+excluded.verified_successes,ambiguous_failures=ambiguous_failures+excluded.ambiguous_failures,total_latency_ms=total_latency_ms+excluded.total_latency_ms,updated=excluded.updated",
@@ -217,6 +255,7 @@ class KnowledgeStore:
             )
 
     def competence(self):
+        """Every model's recorded results, ordered by task class and model."""
         with self._connect() as db:
             return [
                 dict(row)
@@ -226,6 +265,14 @@ class KnowledgeStore:
             ]
 
     def rank_models_for_task(self, candidates, task_class):
+        """Order candidate models for a task class by their record, without breaking the user's order
+        for models with little evidence.
+
+        The score is (verified successes + 1) / (attempts + 2), less a penalty for ambiguous
+        failures. Only models with at least 3 attempts are re-ordered, and only among the slots they
+        already occupy, so a sparse candidate stays where the user put it. Sorting only the
+        well-evidenced slots also avoids a comparison that is not transitive.
+        """
         with self._connect() as db:
             rows = {
                 row["model"]: dict(row)
@@ -255,6 +302,9 @@ class KnowledgeStore:
     def record_budget_usage(
         self, session_id, completion_calls=0, repair_calls=0, wall_seconds=0.0
     ):
+        """Add a session's completion calls, repair calls and wall-clock seconds to its ledger row and
+        return the row. Raises `ValueError` for a negative amount.
+        """
         if min(completion_calls, repair_calls, wall_seconds) < 0:
             raise ValueError("Budget usage cannot be negative")
         with self._connect() as db:
@@ -278,6 +328,9 @@ class KnowledgeStore:
         root_cause_step_id,
         classification,
     ):
+        """Record an incident in the causal graph: which step of which task failed with which error,
+        the step that was the root cause, and a classification. Only the 500 most recent are kept.
+        """
         with self._connect() as db:
             db.execute(
                 "INSERT OR REPLACE INTO incident_graph VALUES (?,?,?,?,?,?,?,?)",

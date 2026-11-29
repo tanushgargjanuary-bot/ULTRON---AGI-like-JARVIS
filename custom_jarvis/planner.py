@@ -73,6 +73,9 @@ class PlanStep:
     approval_recorded: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
+        """The step as a plain dict, including its status, output, error, attempts, timing,
+        verification and evidence.
+        """
         return {
             "step_id": self.step_id,
             "description": self.description,
@@ -107,6 +110,7 @@ class Plan:
     success: bool = False
 
     def get_current_step(self) -> Optional[PlanStep]:
+        """The step the plan is on, or None when it is past the end."""
         if 0 <= self.current_step_index < len(self.steps):
             return self.steps[self.current_step_index]
         return None
@@ -115,6 +119,9 @@ class Plan:
         self.steps.append(step)
 
     def to_dict(self) -> Dict[str, Any]:
+        """The plan as a plain dict: the goal, the intent, the steps, the current step index, and
+        whether it is completed and succeeded.
+        """
         return {
             "goal": self.goal,
             "intent": self.intent.to_dict(),
@@ -146,6 +153,10 @@ class PlanExecutionResult:
         return self.final_message
 
     def to_dict(self) -> Dict[str, Any]:
+        """The result as a plain dict: the plan, the steps executed, the final message, the duration,
+        the log and the goal verification. It says how many steps were verified, with a note that
+        only each tool's own postcondition is checked and not the overall goal.
+        """
         return {
             "goal": self.goal,
             "intent": self.intent.to_dict(),
@@ -321,6 +332,10 @@ class AutonomousPlanner:
         plan_only=False,
         prepared_steps=None,
     ):
+        """Plan and run a goal, and report how long it took to the governor, when there is one. It
+        counts as aborted when nothing came back, or when it failed and was not a plan-only request.
+        `_execute` does the work.
+        """
         started = time.monotonic()
         result = None
         try:

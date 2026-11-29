@@ -32,6 +32,10 @@ ApprovalCallback = Callable[[str, dict[str, Any]], bool]
 
 
 class ControlledRegistry:
+    """A tool registry that asks before it acts: it wraps another registry so that tools outside the
+    read-only set (`READ_ONLY`) pass an approval check before they run.
+    """
+
     READ_ONLY = frozenset(
         {
             "read_file",
@@ -58,6 +62,9 @@ class ControlledRegistry:
 
     @staticmethod
     def blocked(message: str, code: str) -> ToolResult:
+        """A failed `ToolResult` that says why a call was blocked, marked `requires_user_action`, with
+        an error code.
+        """
         return ToolResult(
             False,
             error=message,
@@ -95,6 +102,10 @@ class ControlledRegistry:
 
 
 class HistoryRecord(TypedDict):
+    """One line of the run history: when it ended (UTC), the goal, whether it succeeded and how long it
+    took.
+    """
+
     time: str
     goal: str
     success: bool
@@ -131,6 +142,10 @@ class History:
         return [row for row in data[-self.limit :] if isinstance(row, dict)]
 
     def append(self, goal: str, success: bool, duration: float) -> None:
+        """Add a run to the history (the goal cut to 500 characters), keep only the last `limit`
+        entries, and save atomically: a temporary file in the same folder, closed before it replaces
+        the real one because Windows will not replace an open file.
+        """
         with self.lock:
             rows = self._read()
             record: HistoryRecord = {
