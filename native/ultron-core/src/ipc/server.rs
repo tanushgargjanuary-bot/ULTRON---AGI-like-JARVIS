@@ -61,8 +61,8 @@ impl Options {
     }
 }
 
-/// Reads a number of seconds from the command line. Refuses anything that is not above 0 and at most a day, so a
-/// typo cannot make the helper wait for days, or call every moment a silence.
+/// Reads a number of seconds from the command line. It must be above 0 and at most a day: 0 would call every moment
+/// a silence, and anything over a day is a typo, not a plan.
 fn seconds(text: &str) -> Result<Duration> {
     let value: f64 = text.parse().with_context(|| format!("{text:?} is not a number of seconds"))?;
     ensure!(
@@ -73,7 +73,8 @@ fn seconds(text: &str) -> Result<Duration> {
 }
 
 /// Serves sessions on the named pipe. With `once` it serves the first session and ends, or ends when nobody connects
-/// within `wait_for_first`. Without it, it serves one session after another until it is stopped.
+/// within `wait_for_first`. Without it, every connection gets its own session and it goes on waiting for more, until
+/// it is stopped.
 pub async fn start_ipc_server(options: Options) -> Result<()> {
     tracing::info!("[IPC] Initializing Named Pipe server on {}", PIPE_NAME);
     let mut is_first = true;

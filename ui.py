@@ -5205,7 +5205,7 @@ class MainWindow(QMainWindow):
         from memory.config_manager import get_native_watch_enabled as _gnwe
         self._update_watch_btn(_gnwe())
 
-        # A first stamp, so the window is not called silent before its first tick (see `window_silence`).
+        # A first stamp: until the timer's first tick, `window_silence` counts from here and not from nothing.
         self._pulse_at = time.monotonic()
         self._clock_tmr = QTimer(self)
         self._clock_tmr.timeout.connect(self._tick_clock)
