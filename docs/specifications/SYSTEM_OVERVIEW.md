@@ -1,6 +1,20 @@
 # ULTRON — canonical project handoff
 
-**Last full repository audit:** 2026-11-20 — a review pass on branch `arena/850afbc9-ultron-agi-like-jarvis`, cut from `main` at `cf02c0e`, followed on 2026-11-21 by a second review whose twelve findings were all fixed, and then by the self-change work that was left (the button, the boot guard, the referee file `core/self_change.py`). See "Review pass 2026-11-20 and its follow-ups 2026-11-21" below for where the changes are. On 2026-11-22 that branch was merged as PR #22 (`df115bb`), and a follow-up branch, `arena/8c75f708-ultron-agi-like-jarvis`, added the way new Mark releases are followed (section 10).
+> **Current operating snapshot — 2026-11-29.** The live state was checked against GitHub before this handoff change. This snapshot is evidence from the listed base commit, not a promise that branch refs are unchanged; every new agent must re-read live GitHub state before acting.
+>
+> - Repository: `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`; permanent integration branch: `main`.
+> - Main commit inspected: `51990d545e27354cea134a50d89f83f7f1f60b27`.
+> - Exact-main checks passed: [full Linux/Windows verify 46242605315](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605315), [fast branch checks 46242605365](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605365), [Windows Rust build 46242605335](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605335), and [archive check 46242605320](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605320). These prove the code at that SHA on hosted runners, not the owner's PC.
+> - Current open PRs at audit: [#21 computer-awareness and written skills](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/21) (2 commits, 22 files; based on `252a299`, then 105 commits behind main) and [#41 Dependabot dependency ceilings](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/41) (owner decision; do not merge automatically).
+> - Live branch names observed: `main`, `arena/8c75f708-ultron-agi-like-jarvis`, `arena/850afbc9-ultron-agi-like-jarvis`, `dependabot/pip/python-all-28a362de89`, and `feat/computer-use-skills`. The `arena/8c75f708-ultron-agi-like-jarvis` branch was 9 commits ahead of main. Its two latest fast-gate runs failed at the generated-map freshness step; latest observed failure: [46247247149](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46247247149). Recheck the branch head and full diff before continuing it.
+> - Main branch protection was enabled for non-admins and required `fast offline gate`, `linux — suite and instruments`, and `windows — the machine the claims are about`. Re-read protection rather than assuming it remains unchanged.
+> - Twelve protected archive tags remain. The `arena/850...` ref is the merged PR #22 branch and is retained as a branch ref; do not delete it without the guarded archive process.
+> - Owner-machine checks (real audio, camera, display, GPU, provider credentials and interactive workflows) remain separate from hosted CI. A hosted pass does not close them.
+> - **Cross-agent continuity:** root `AGENTS.md` now requires the end-of-task handoff. Antigravity CLI reads it automatically. Workspace skill: `.agents/skills/ultron-session-handoff/SKILL.md`; manual command: `/ultron-session-handoff`. Start with [docs/AGY_CLI.md](../AGY_CLI.md). Repository records—not prior chat history—are the durable memory.
+>
+> **Historical material below:** detailed status narratives and evidence are retained for audit. Their dated branch counts, open-PR lists, and “current main” labels are historical after this snapshot. Use `docs/NEXT_CHECKPOINTS.md` for ordered actions and recheck live refs.
+
+**Historical detailed audit record begins:** 2026-11-20 — a review pass on branch `arena/850afbc9-ultron-agi-like-jarvis`, cut from `main` at `cf02c0e`, followed on 2026-11-21 by a second review whose twelve findings were all fixed, and then by the self-change work that was left (the button, the boot guard, the referee file `core/self_change.py`). See "Review pass 2026-11-20 and its follow-ups 2026-11-21" below for where the changes are. On 2026-11-22 that branch was merged as PR #22 (`df115bb`), and a follow-up branch, `arena/8c75f708-ultron-agi-like-jarvis`, added the way new Mark releases are followed (section 10).
 
 - **Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
 - **Visibility:** Public
@@ -16,11 +30,11 @@
 - **License:** CC BY-NC 4.0. Attribution to FatihMakes / 0101e5 is required. Commercial use is not permitted; see `LICENSE`.
 
 
-This file is the durable handoff. A new chat or agent must be able to continue from the repository without access to earlier conversations. Read this page first, then follow the linked source-of-truth documents. Do not infer that every planned capability is complete because the test gates and main integration are complete.
+This file is the durable handoff. A new chat or agent must be able to continue from the repository without access to earlier conversations. Read the current operating snapshot at the top, then follow the linked source-of-truth documents. Do not infer that every planned capability is complete because the test gates and main integration are complete.
 
-## 1. Current status
+## 1. Historical status snapshot — 2026-11-20 (superseded)
 
-This snapshot was read from GitHub on 2026-11-20. The current source of truth is `main` at `cf02c0ec75fef95068ce89832175c242b0c9f834`. The last green full `verify` run on it is for `252a299` (2026-11-13). The last application/test baseline recorded with counts below is `b80919314f391e15ddd86e2860c2e4d66057b15b` (2026-11-10), which predates the failing runs. The facts about the 2026-11-12 state that follow are kept where they are still true.
+The following detailed status was read from GitHub on 2026-11-20. It is retained as history, not as live repository state. The current snapshot and next actions are at the top of this file and in `docs/NEXT_CHECKPOINTS.md`.
 
 - PR #15 was promoted to `main`; PR #16 was closed without merging, but its final web-app tree was included in the promoted candidate.
 - Documentation PR #17 and fast-test PR #18 are merged. PR #18 was squash-merged as `eeacaf2ae2224edd91074a3853ae0ecff47c41a7`.
