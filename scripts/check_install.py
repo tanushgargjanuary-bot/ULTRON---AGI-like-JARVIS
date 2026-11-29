@@ -54,6 +54,10 @@ def still_to_install(report: dict) -> list[str]:
 
 
 def main() -> int:
+    """Check that `requirements.txt` is fully installed here: a pip dry run with a report, then `pip
+    check`. Prints what pip would still install, or that the installed packages disagree with each
+    other. Returns 0 only when everything that applies is installed and the packages agree.
+    """
     requirements = ROOT / "requirements.txt"
     with tempfile.TemporaryDirectory() as folder:
         report_path = Path(folder) / "report.json"

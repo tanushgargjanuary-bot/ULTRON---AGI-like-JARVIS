@@ -51,6 +51,10 @@ def verdict_for(row: dict) -> str:
 
 
 def run(area: str, script: str, description: str, workdir: Path) -> dict:
+    """Run one capability verifier script in a subprocess (30 minute limit) with a JSON report, echo
+    its PASS, FAIL and SKIP lines, and return its counts and checks. A timeout, or a crash that
+    leaves no report, counts as one failure.
+    """
     report = workdir / f"{area}.json"
     command = [sys.executable, str(SCRIPTS / script), "--json", str(report)]
     print(f"\n── {area}: {description}")
@@ -82,6 +86,9 @@ def run(area: str, script: str, description: str, workdir: Path) -> dict:
 
 
 def main(argv=None) -> int:
+    """Run every capability verifier (`--only` picks some), print a verdict table, and write the
+    combined report (`--report`). Returns 1 when any check failed.
+    """
     parser = argparse.ArgumentParser(description="run every capability verifier")
     parser.add_argument("--only", default="", help="comma-separated areas")
     parser.add_argument("--report", default=str(ROOT / "verification" / "capabilities.json"))

@@ -78,6 +78,10 @@ _SECRET_HINTS = ("key", "token", "secret", "password", "credential", "auth")
 
 @dataclass
 class Found:
+    """One file found in the install folder: its path relative to the folder, size, modified time,
+    kind, a fingerprint (a SHA-256, or the size and time for a big or unreadable file), and a note.
+    """
+
     rel: str
     size: int
     mtime: float
@@ -92,12 +96,17 @@ class Found:
 
 @dataclass
 class Scan:
+    """The result of scanning a folder: the folder, the files found and how many folders were skipped.
+    `by_kind` counts the files by kind.
+    """
+
     root: str
     files: list[Found] = field(default_factory=list)
     skipped_dirs: int = 0
 
     @property
     def by_kind(self) -> dict[str, int]:
+        """How many files of each kind were found."""
         counts: dict[str, int] = {}
         for item in self.files:
             counts[item.kind] = counts.get(item.kind, 0) + 1
@@ -136,6 +145,9 @@ def classify(rel: str) -> str:
 
 
 def _fingerprint(path: Path, size: int, mtime: float) -> str:
+    """A fingerprint for change tracking: the SHA-256 of the contents, or `size:<n>:mtime:<t>` for a
+    file over `MAX_HASH_BYTES` or one that cannot be read.
+    """
     if size > MAX_HASH_BYTES:
         return f"size:{size}:mtime:{int(mtime)}"
     digest = hashlib.sha256()
@@ -149,6 +161,9 @@ def _fingerprint(path: Path, size: int, mtime: float) -> str:
 
 
 def scan(root: Path) -> Scan:
+    """Walk an install folder and list its files with their kind and fingerprint. Skips the excluded
+    folders and the tool's own state file, and never follows a symlink out of the folder.
+    """
     result = Scan(root=str(root))
     root = root.resolve()
     for current, dirs, files in os.walk(root):
@@ -186,6 +201,9 @@ def load_state(path: Path) -> dict:
 
 
 def save_state(path: Path, snapshot: dict) -> None:
+    """Save the snapshot of fingerprints, which is what change tracking compares against, as JSON. A
+    failure to write is ignored.
+    """
     try:
         path.write_text(json.dumps(snapshot, indent=2, sort_keys=True), encoding="utf-8")
     except OSError:
@@ -193,6 +211,9 @@ def save_state(path: Path, snapshot: dict) -> None:
 
 
 def compare(previous: dict, current: dict) -> dict:
+    """Compare two snapshots (path to fingerprint) and return the new, changed and gone paths, each
+    sorted.
+    """
     added = sorted(k for k in current if k not in previous)
     changed = sorted(k for k in current if k in previous and current[k] != previous[k])
     gone = sorted(k for k in previous if k not in current)
@@ -275,6 +296,11 @@ def build_bundle(result: Scan, target: Path, include_secrets: bool = False) -> d
 
 
 def _report_text(result: Scan, manifest: dict) -> str:
+    """The plain-text report of a collection: the source and the time, the files scanned by kind, the
+    data and config files bundled (with any credentials found), the files skipped and why, and notes
+    (no conversation transcript is stored by default, credential values are blanked unless
+    `--include-secrets` was given, and nothing was uploaded).
+    """
     lines = [
         "ULTRON DATA COLLECTION REPORT",
         f"source: {result.root}",
@@ -333,6 +359,12 @@ def _print_scan(result: Scan, changes: dict | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line: scan an install folder (`DEFAULT_TARGET` by default) and report what is new since
+    last time. `--bundle` writes a ZIP of the data files with credentials blanked
+    (`--include-secrets` keeps them), `--watch` keeps running and prints files as they appear
+    (`--interval` seconds apart), and `--json` gives machine-readable output. Returns 2 when the
+    path is not a folder.
+    """
     parser = argparse.ArgumentParser(
         description="Find data files in an install folder and report what is new.")
     parser.add_argument("--path", default=DEFAULT_TARGET,

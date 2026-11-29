@@ -52,6 +52,11 @@ class _Counter(http.server.ThreadingHTTPServer):
         self.lock = threading.Lock()
 
     def get_request(self):
+        """Accept a connection, turn on `TCP_NODELAY`, and count it. Without that the measurement is
+        about the server and not the client: a keep-alive socket on loopback falls into the Nagle
+        and delayed-ACK trap and every request waits 40 ms. The first version of this script
+        reported "pooled is slower" because of it.
+        """
         request, address = super().get_request()
         # Without this the measurement is about the server, not the client: a
         # keep-alive socket on loopback falls into the Nagle + delayed-ACK trap
@@ -68,9 +73,14 @@ class _Counter(http.server.ThreadingHTTPServer):
 
 
 class _Handler(http.server.BaseHTTPRequestHandler):
+    """A tiny HTTP/1.1 keep-alive handler that answers GET and POST with `{"ok": true}`, so that a
+    pooled socket can be reused.
+    """
+
     protocol_version = "HTTP/1.1"      # keep-alive, so a pooled socket can be reused
 
     def do_GET(self):                   # noqa: N802 - the name is fixed by http.server
+        """Answer with `{"ok": true}`."""
         body = b'{"ok": true}'
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -79,6 +89,7 @@ class _Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):                  # noqa: N802
+        """Read and discard the request body, then answer with `{"ok": true}`."""
         length = int(self.headers.get("Content-Length") or 0)
         if length:
             self.rfile.read(length)
@@ -94,6 +105,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
 
 def run_per_call(url: str, rounds: int) -> tuple[int, float]:
+    """Make `rounds` requests, each with a new `httpx` client (one connection each), and return the
+    number of rounds and the median time in milliseconds.
+    """
     import httpx
     times = []
     for _ in range(rounds):
@@ -105,6 +119,9 @@ def run_per_call(url: str, rounds: int) -> tuple[int, float]:
 
 
 def run_pooled(url: str, rounds: int) -> tuple[int, float, dict]:
+    """Make `rounds` requests through the shared pool in `providers.connections` and return the
+    connections created, the median time in milliseconds and the pool's counters.
+    """
     from providers import connections
     connections.reset_for_tests()
     times = []
@@ -119,6 +136,10 @@ def run_pooled(url: str, rounds: int) -> tuple[int, float, dict]:
 
 
 def main() -> int:
+    """Measure connections per call against pooling on a local keep-alive server, and print how many
+    connections were removed and the saving per request. Loopback has no TLS and no distance, so the
+    result is a floor.
+    """
     parser = argparse.ArgumentParser(description="connections per call, measured")
     parser.add_argument("--rounds", type=int, default=10)
     args = parser.parse_args()

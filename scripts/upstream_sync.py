@@ -101,6 +101,12 @@ class Unreadable(ValueError):
 
 @dataclass
 class FileChange:
+    """One file that differs between the copy's base and upstream's head: its path, the kind of change,
+    the ledger's decision for it (or "held"), the reason, the line counts before and after, whether
+    upstream restructured it, and the signals found in its new lines (excluded features, risky
+    calls, brand names, a new tool name, new code nothing imports).
+    """
+
     path: str
     kind: str
     decision: str = "held"          # the ledger's word for this file, or "held" when it has none
@@ -117,6 +123,10 @@ class FileChange:
 
 @dataclass
 class Context:
+    """What describing a file needs: the clone of upstream, Ultron's root folder, the pin, the ledger,
+    the exclusions and upstream's new head.
+    """
+
     clone: Path
     root: Path
     pin: dict
@@ -128,6 +138,9 @@ class Context:
 # ------------------------------------------------------------------ the three data files
 
 def read_json(path: Path) -> dict:
+    """Read a JSON file that must hold one object. Raises `CannotRun`, and not a traceback, when it
+    cannot be read or is not an object.
+    """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
@@ -138,6 +151,9 @@ def read_json(path: Path) -> dict:
 
 
 def need(data: object, where: str, *keys: str) -> None:
+    """Check that `data` is a JSON object holding all of `keys`. Raises `CannotRun` naming `where` and
+    what is missing.
+    """
     if not isinstance(data, dict):
         raise CannotRun(f"{where} must be a JSON object")
     missing = [key for key in keys if key not in data]
@@ -146,6 +162,10 @@ def need(data: object, where: str, *keys: str) -> None:
 
 
 def check_pin(pin: dict) -> dict:
+    """Check the pin file: the upstream (repository id, name, address), the reviewed drop (sha,
+    version, licence and requirements hashes) and the base sha, and that both shas are full commit
+    ids. Returns it, or raises `CannotRun`.
+    """
     need(pin, "PIN.json", "upstream", "base_sha", "reviewed")
     need(pin["upstream"], "PIN.json upstream", "repo_id", "name", "url")
     need(pin["reviewed"], "PIN.json reviewed", "sha", "version", "licence_sha256", "requirements_sha256")
@@ -156,6 +176,10 @@ def check_pin(pin: dict) -> dict:
 
 
 def check_ledger(ledger: dict) -> dict:
+    """Check the ledger: a list of entries, each with a non-empty list of path patterns, a disposition
+    from `DISPOSITIONS`, a reason (a decision without one is not a record), and a full commit id in
+    `reconciled` when it has one. Returns it, or raises `CannotRun`.
+    """
     need(ledger, "LEDGER.json", "entries")
     if not isinstance(ledger["entries"], list):
         raise CannotRun("LEDGER.json entries must be a list")
@@ -175,6 +199,10 @@ def check_ledger(ledger: dict) -> dict:
 
 
 def check_exclusions(data: dict) -> dict:
+    """Check the exclusions. Each needs a unique id, a name, a rule, a guard of a known kind, and a
+    non-empty list of needles that are valid regular expressions (with none, nothing could notice
+    the feature coming back). Returns them, or raises `CannotRun`.
+    """
     need(data, "EXCLUSIONS.json", "exclusions")
     if not isinstance(data["exclusions"], list):
         raise CannotRun("EXCLUSIONS.json exclusions must be a list")
@@ -201,6 +229,7 @@ def check_exclusions(data: dict) -> dict:
 
 
 def load_data(folder: Path) -> tuple[dict, dict, dict]:
+    """Read and check the three data files in a folder and return (pin, ledger, exclusions)."""
     pin = check_pin(read_json(folder / "PIN.json"))
     ledger = check_ledger(read_json(folder / "LEDGER.json"))
     exclusions = check_exclusions(read_json(folder / "EXCLUSIONS.json"))
@@ -210,6 +239,9 @@ def load_data(folder: Path) -> tuple[dict, dict, dict]:
 # ------------------------------------------------------------------ git, and where upstream comes from
 
 def run(command: list[str], cwd: Path, timeout: int = 120) -> subprocess.CompletedProcess:
+    """Run a fixed git argument list, never a shell string, in a folder with a time limit and return
+    the finished process. A command that cannot run or that times out raises `CannotRun`.
+    """
     try:
         # S603: every command here is a fixed git argument list, never a shell string
         return subprocess.run(command, cwd=cwd, capture_output=True, timeout=timeout, check=False)  # noqa: S603
@@ -222,6 +254,9 @@ def text_of(raw: bytes) -> str:
 
 
 def git(clone: Path, *args: str) -> bytes:
+    """Run `git` in a clone and return its output bytes. Raises `CannotRun` with the start of git's
+    error when it fails.
+    """
     done = run(["git", *args], clone)
     if done.returncode != 0:
         raise CannotRun(f"git {' '.join(args)} failed: {text_of(done.stderr)[:300]}")
@@ -249,6 +284,9 @@ def has_commit(clone: Path, sha: str) -> bool:
 
 
 def fetch_upstream(source: str, folder: Path) -> Path:
+    """Clone upstream (a GitHub address or a folder) into a subfolder of a temporary folder, without
+    line-ending conversion, and return its path. Raises `CannotRun` when that fails.
+    """
     target = folder / "upstream"
     done = run(["git", "-c", "core.autocrlf=false", "clone", "--quiet", "--", source, str(target)], folder, 300)
     if done.returncode != 0:
@@ -288,6 +326,9 @@ def choose_source(args: argparse.Namespace, pin: dict) -> tuple[str, dict, list[
 
 
 def rename_notes(found: dict, pin: dict) -> list[str]:
+    """A note for when GitHub says the upstream repository now has another name. That is how a new Mark
+    is published: the same repository under a new name.
+    """
     if found and found.get("name") != pin["upstream"]["name"]:
         return [f"The upstream repository was renamed: {pin['upstream']['name']} is now {found.get('name')}. "
                 "That is how a new Mark is published (the same repository under a new name)."]
@@ -305,6 +346,7 @@ def is_text(data: bytes) -> bool:
 
 
 def count_lines(data: bytes | None) -> int:
+    """The number of lines in some bytes (0 for none), counting a last line that has no newline."""
     if not data:
         return 0
     return data.count(b"\n") + (0 if data.endswith(b"\n") else 1)
@@ -343,6 +385,9 @@ def merge_conflicts(ours: bytes, base: bytes, theirs: bytes) -> int:
 
 
 def mergeable(ours: bytes, base: bytes, theirs: bytes) -> bool:
+    """True when a three-way text merge of our file, the base and upstream's file has no conflict.
+    Content that is not text is never mergeable.
+    """
     if not (is_text(ours) and is_text(base) and is_text(theirs)):
         return False
     return merge_conflicts(ours, base, theirs) == 0
@@ -390,6 +435,11 @@ def excluded_ids(added: str, exclusions: dict) -> list[str]:
 
 
 def add_signals(change: FileChange, base: bytes | None, theirs: bytes, ours: bytes | None, exclusions: dict) -> None:
+    """Fill in what the new lines of a file tell: its line counts, whether upstream restructured it
+    (Ultron changed it and it lost over half its lines, starting from 100 or more), the exclusions
+    its added lines mention and, for Python, the risky calls, the brand names, and a tool name in
+    `actions/` and `plugins/`.
+    """
     change.lines_before = count_lines(base)
     change.lines_after = count_lines(theirs)
     changed_here = ours is not None and base is not None and ours != base
@@ -405,6 +455,10 @@ def add_signals(change: FileChange, base: bytes | None, theirs: bytes, ours: byt
 
 
 def describe_file(context: Context, path: str) -> FileChange:
+    """Describe one changed file as a `FileChange`: its ledger decision, the kind of change from the
+    base, upstream's and Ultron's versions, and for text its signals. The base is the ledger's
+    reconciled commit for the file when it has one, otherwise the pinned base.
+    """
     decision = ledger_decision(context.ledger, path)
     base_rev = (decision or {}).get("reconciled") or context.pin["base_sha"]
     raw_base = blob(context.clone, base_rev, path)
@@ -456,6 +510,9 @@ def imported_names(source: str, package: str = "") -> set[str]:
 
 
 def longest_known(name: str, known: dict[str, Path]) -> str | None:
+    """The longest dotted prefix of a module name that is a known module (`a.b.c` tries `a.b.c`, `a.b`
+    and `a`), or None.
+    """
     parts = name.split(".")
     while parts:
         candidate = ".".join(parts)
@@ -530,6 +587,9 @@ def requirement_lines(data: bytes | None) -> set[str]:
 
 
 def requirement_changes(clone: Path, before_rev: str, now: bytes | None) -> str:
+    """Describe how `requirements.txt` changed: the lines added or changed and those removed or changed
+    from (up to six each), or "only comments or ordering".
+    """
     before = requirement_lines(blob(clone, before_rev, "requirements.txt"))
     after = requirement_lines(now)
     added, removed = sorted(after - before), sorted(before - after)
@@ -567,6 +627,9 @@ def terms_gates(clone: Path, pin: dict, new_sha: str, full: bool, scope: str) ->
 
 
 def steering_gates(changes: list[FileChange]) -> list[str]:
+    """A stop-and-ask gate for when upstream changed a file that steers agents, models or the rules
+    here (the `STEERING` patterns). A person reads those; they are never applied automatically.
+    """
     hit = [item.path for item in changes if item.kind not in QUIET
            and any(fnmatch.fnmatchcase(item.path, pattern) for pattern in STEERING)]
     if not hit:
@@ -625,6 +688,7 @@ def scope_for(clone: Path, pin: dict, full: bool) -> tuple[str, list[str]]:
 
 
 def summarise(changes: list[FileChange]) -> dict:
+    """Count the changes by kind, in the order of `KINDS`, leaving out the kinds that have none."""
     counts: dict[str, int] = {}
     for item in changes:
         counts[item.kind] = counts.get(item.kind, 0) + 1
@@ -632,6 +696,13 @@ def summarise(changes: list[FileChange]) -> dict:
 
 
 def survey(clone: Path, pin: dict, ledger: dict, exclusions: dict, root: Path, full: bool) -> dict:
+    """Compare upstream's head with the pinned drop and describe everything that differs.
+
+    Raises `CannotRun` when the pinned base, or a reconciled commit, is no longer in upstream (the
+    history was rewritten). When upstream has not moved and `full` is off it returns early with
+    `moved` false. Otherwise the report has the changed files, the gates (reasons to stop and ask),
+    notes (paths left out for odd names, Python files that could not be read) and the commit count.
+    """
     new_sha = text_of(git(clone, "rev-parse", "HEAD"))
     if not has_commit(clone, pin["base_sha"]):
         raise CannotRun("the pinned base commit is no longer in upstream (history rewritten?); re-pin by hand")
@@ -689,6 +760,9 @@ def of_kind(report: dict, *kinds: str) -> list[dict]:
 
 
 def headline(report: dict) -> list[str]:
+    """The first lines of the report: the version change (or "everything since the copy" for a full
+    comparison), whether upstream moved, how many commits and files, and upstream's head and date.
+    """
     old, new = report["reviewed_version"], report["version"]
     if report["full"]:
         title = f"{code(new)}, everything since the copy"
@@ -713,6 +787,9 @@ def kinds_table(report: dict) -> list[str]:
 
 
 def decision_lists(report: dict) -> list[str]:
+    """Lines for the changes that need a decision: collisions, name clashes, deleted but edited files,
+    and clean merges the ledger has not decided yet, each with a count and the names.
+    """
     lines = []
     for kind in ("COLLIDES", "NAME_CLASH", "DELETED_EDITED", "MERGES"):
         rows = [item for item in of_kind(report, kind) if item["decision"] == "held"]
@@ -722,6 +799,9 @@ def decision_lists(report: dict) -> list[str]:
 
 
 def decided_lines(report: dict) -> list[str]:
+    """Lines for what the ledger has already decided, grouped by decision and leaving out the quiet
+    kinds, each with a count and the names.
+    """
     groups: dict[str, list[str]] = {}
     for row in report["files"]:
         if row["decision"] != "held" and row["kind"] not in QUIET:
@@ -730,6 +810,7 @@ def decided_lines(report: dict) -> list[str]:
 
 
 def new_by_folder(report: dict) -> list[str]:
+    """A line giving the lines of new code by top folder, biggest first."""
     folders: dict[str, int] = {}
     for item in of_kind(report, "NEW"):
         folders[top_folder(item["path"])] = folders.get(top_folder(item["path"]), 0) + item["lines_after"]
@@ -740,6 +821,9 @@ def new_by_folder(report: dict) -> list[str]:
 
 
 def held_lines(report: dict) -> list[str]:
+    """A line saying how many changed files have no ledger decision yet, so are held and not copied,
+    with the biggest folders.
+    """
     rows = [row for row in report["files"] if row["decision"] == "held" and row["kind"] not in QUIET]
     if not rows:
         return []
@@ -752,6 +836,9 @@ def held_lines(report: dict) -> list[str]:
 
 
 def exclusion_lines(report: dict, exclusions: dict) -> list[str]:
+    """Lines for each exclusion (a feature that must stay out) that upstream's new or changed lines
+    mention, with the files.
+    """
     lines = []
     for item in exclusions["exclusions"]:
         hits = [row["path"] for row in report["files"] if item["id"] in row["excluded"]]
@@ -762,6 +849,10 @@ def exclusion_lines(report: dict, exclusions: dict) -> list[str]:
 
 
 def signal_lines(report: dict) -> list[str]:
+    """Lines for the things worth knowing: new tools, files upstream restructured, new code nothing
+    imports, each kind of risky code, and the number of added strings that say JARVIS or MARK
+    (Ultron's name is Ultron).
+    """
     files = report["files"]
     lines = []
     tools = [f"{code(row['path'])} (tool {row['tool']})" for row in files if row["tool"]]
@@ -784,6 +875,13 @@ def signal_lines(report: dict) -> list[str]:
 
 
 def render(report: dict, exclusions: dict) -> str:
+    """Turn a report into the Markdown text of the issue.
+
+    It says "No." when upstream has not moved. Otherwise it gives the headline and the sections Stop
+    and ask, What changed, Needs a decision, Already decided, New code, Touches what you excluded,
+    Worth knowing and Notes, and ends with the reminder that nothing was applied. It is cut to
+    `ISSUE_LIMIT` characters, which is what an issue can hold.
+    """
     if not report["moved"]:
         return (f"**No.** Upstream has not moved past the drop last reviewed ({code(report['reviewed_version'])}, "
                 f"`{short(report['reviewed_sha'])}`).\n")
@@ -807,6 +905,10 @@ def render(report: dict, exclusions: dict) -> str:
 # ------------------------------------------------------------------ the command line
 
 def command_check(args: argparse.Namespace) -> int:
+    """The `check` command: load the data, clone upstream, survey it, print the report and optionally
+    write the Markdown and JSON copies. Returns the exit code: same, moved, or moved with a stop
+    gate.
+    """
     pin, ledger, exclusions = load_data(args.data)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         source, found, notes = choose_source(args, pin)
@@ -824,6 +926,10 @@ def command_check(args: argparse.Namespace) -> int:
 
 
 def command_pin(args: argparse.Namespace) -> int:
+    """The `pin` command: print the `reviewed` block of `PIN.json` for upstream's current head (sha,
+    date, version, and the hashes of its licence and requirements) for a person to paste in after
+    reviewing it. It changes nothing.
+    """
     pin = check_pin(read_json(args.data / "PIN.json"))
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         source, _found, _notes = choose_source(args, pin)
@@ -840,6 +946,9 @@ COMMANDS = {"check": command_check, "pin": command_pin}
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """Read the command line: the commands `check` and `pin` with `--upstream`, `--no-api`, `--data`
+    and `--root`, and for `check` also `--full`, `--markdown` and `--json`.
+    """
     parser = argparse.ArgumentParser(description="Compare upstream Mark with Ultron. Read-only.")
     commands = parser.add_subparsers(dest="command", required=True)
     for name, text in (("check", "report what moved upstream"), ("pin", "print the PIN.json block for upstream's head")):
@@ -856,6 +965,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the chosen command and return its exit code. A `CannotRun` is printed as one line on
+    standard error and gives `EXIT_ERROR`.
+    """
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = parse_args(argv)

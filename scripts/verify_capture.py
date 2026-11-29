@@ -33,6 +33,7 @@ results: list[dict] = []
 
 
 def record(area: str, name: str, status: str, detail: str = "", **extra) -> None:
+    """Record one check's result under an area, with a detail, and print it."""
     entry = {"area": area, "check": name, "status": status, "detail": detail}
     entry.update(extra)
     results.append(entry)
@@ -40,6 +41,7 @@ def record(area: str, name: str, status: str, detail: str = "", **extra) -> None
 
 
 def finish(report_path: str = "", extra: str = "") -> int:
+    """Print the totals, optionally write the report as JSON, and return 1 when any check failed."""
     failed = [r for r in results if r["status"] == "FAIL"]
     passed = [r for r in results if r["status"] == "PASS"]
     skipped = [r for r in results if r["status"] == "SKIP"]

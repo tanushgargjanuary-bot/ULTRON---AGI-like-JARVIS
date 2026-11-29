@@ -119,6 +119,7 @@ def default_base(root: Path) -> str:
 
 
 def ensure_ruff(root: Path) -> None:
+    """Check that ruff can be run, or raise `CannotRun` saying how to install it."""
     done = _run([sys.executable, "-m", "ruff", "--version"], root)
     if done.returncode != 0:
         raise CannotRun("ruff is not installed for this Python (pip install -r requirements-dev.txt)")
@@ -202,6 +203,10 @@ def _base_counts(base: str, rows: list[tuple[str, str, str]], select: str, root:
 
 
 def check(base: str | None, select: str, root: Path) -> int:
+    """Compare the ruff findings in the changed Python files with the same files at the base, and fail
+    only for rules that got worse. Findings that were already there are not counted. Returns 0 when
+    nothing got worse or no Python file changed, and 1 otherwise.
+    """
     ensure_ruff(root)
     base = base or default_base(root)
     rows = [row for row in changed_python_files(base, root) if (root / row[2]).is_file()]
@@ -224,6 +229,9 @@ def check(base: str | None, select: str, root: Path) -> int:
 
 
 def main(argv: list[str] | None = None, root: Path = ROOT) -> int:
+    """Command line: `--base` (by default where this branch left main) and `--select` (the ruff rules).
+    When it cannot run it returns 2 and says it has NOT passed.
+    """
     parser = argparse.ArgumentParser(description="Fail when a change adds ruff findings.")
     parser.add_argument("--base", help="commit to compare with (default: where this branch left main)")
     parser.add_argument("--select", default=DEFAULT_SELECT, help="ruff rules (default: %(default)s)")

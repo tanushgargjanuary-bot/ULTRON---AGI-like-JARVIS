@@ -57,6 +57,9 @@ APPS = [
 
 
 def bench_fuzzy() -> dict:
+    """Measure the fuzzy app-name matcher: how often its top match is the right app for each misheard
+    phrase (`MISHEARD`), and the time per query against about 600 candidates.
+    """
     from core.fuzzy import FuzzyIndex
 
     index = FuzzyIndex(APPS)
@@ -81,6 +84,10 @@ def bench_fuzzy() -> dict:
 
 
 def bench_knapsack() -> dict:
+    """Compare the exact and greedy knapsack solvers on 200 random cases (with a fixed seed): the mean
+    and worst ratio of the greedy value to the exact one (the guarantee is 0.5), the median time of
+    each, and whether a 40-block dispatch took the exact path.
+    """
     from core.knapsack import Item, solve, solve_exact, solve_greedy
 
     rng = random.Random(20261106)
@@ -118,6 +125,9 @@ def bench_knapsack() -> dict:
 
 
 def bench_branchbound() -> dict:
+    """Measure how much of a random option tree (2 to 8 roots with up to 4 children each, 200 trials)
+    branch and bound explores and prunes, as percentages.
+    """
     from core.branchbound import Candidate, decide
 
     rng = random.Random(7)
@@ -143,6 +153,9 @@ def bench_branchbound() -> dict:
 
 
 def bench_reputation() -> dict:
+    """Show how the reputation lower bound grows with consecutive successes (1 to 200), and how it
+    ranks a steady tool, a lucky one and a flaky one.
+    """
     from core.reputation import Reputation
 
     rep = Reputation()
@@ -168,6 +181,10 @@ def bench_reputation() -> dict:
 
 
 def bench_bandit() -> dict:
+    """Compare the regret of the UCB1 and Thompson bandits with choosing arms at random, over 2000
+    rounds against three arms with known success rates (0.85, 0.55 and 0.15), averaged over five
+    seeds.
+    """
     from core.bandit import UCB1, Thompson
 
     truths = {"good": 0.85, "ok": 0.55, "bad": 0.15}
@@ -195,6 +212,9 @@ def bench_bandit() -> dict:
 
 
 def bench_audio() -> dict:
+    """Measure the speech-versus-noise classifier on synthetic frames (voiced tones at four loudness
+    levels, noise, and silence): the fraction classified correctly and the time per 30 ms frame.
+    """
     import numpy as np
 
     from core.audio_features import features
@@ -239,6 +259,9 @@ BENCHES = {
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the benchmarks (`--only` picks some) and print the results, or print JSON with `--json`.
+    Offline: no network and no microphone.
+    """
     parser = argparse.ArgumentParser(prog="bench_algorithms.py", description=__doc__.splitlines()[0])
     parser.add_argument("--only", nargs="+", choices=sorted(BENCHES), help="run these only")
     parser.add_argument("--json", action="store_true")

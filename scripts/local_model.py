@@ -237,6 +237,10 @@ def ollama_present() -> bool:
 
 
 def _print_state(url: str) -> tuple[str, str]:
+    """Print what is known about local models on this machine: memory, graphics memory, whether Ollama
+    is on the PATH, whether the server answers, the installed models, and the recommended model with
+    the reason. Returns that recommendation.
+    """
     memory, graphics = total_memory_gb(), graphics_memory_gb()
     model, why = recommend(memory, graphics)
 
@@ -312,6 +316,10 @@ def _do_write(url: str, model: str, config: str, confirmed: bool) -> int:
 
 
 def main(argv=None) -> int:
+    """Command line: set up and check a local model. The command is `check` (the default), `pull`,
+    `test`, `bench` or `write`, with `--url`, `--model`, `--config` and `--yes`. It always prints
+    the state first.
+    """
     parser = argparse.ArgumentParser(description="Set up and check a local model.")
     parser.add_argument("command", nargs="?", default="check",
                         choices=["check", "pull", "test", "bench", "write"])

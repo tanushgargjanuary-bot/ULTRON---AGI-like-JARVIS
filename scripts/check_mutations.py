@@ -138,6 +138,9 @@ MUTATIONS += [
 
 
 def run_test(directory, names):
+    """Run the named judgment tests with `unittest` in a copy of the tree, with a one-minute limit, and
+    return the finished process.
+    """
     environment = dict(
         os.environ,
         PYTHONPATH=os.pathsep.join((str(directory), str(directory / "tests"))),
@@ -162,6 +165,11 @@ def run_test(directory, names):
 
 
 def main():
+    """Check that the judgment tests catch real mistakes. The tests run once as a baseline, which must
+    pass. Then, in a throwaway copy of the tree, each seeded defect in `MUTATIONS` is applied (each
+    edit must match exactly once and still parse) and the test that should catch it is run. Returns
+    0 when every defect was detected.
+    """
     baseline = run_test(ROOT, [row[3] for row in MUTATIONS])
     if baseline.returncode:
         raise RuntimeError(
