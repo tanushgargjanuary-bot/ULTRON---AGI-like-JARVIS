@@ -11,6 +11,9 @@ passed a syntax check and did nothing when used.
 
 **Mandatory documentation and repository maintenance:** before medium or large work, read [`docs/AGENT_MAINTENANCE.md`](docs/AGENT_MAINTENANCE.md). Classify the task, review every relevant documentation surface, update the current handoff, and perform the safe cleanup/structure review before declaring the task complete. This is a required part of the work, not an optional final suggestion.
 
+
+**Mandatory end-of-task handoff:** before the final reply for any meaningful repository task, follow the workspace skill at [.agents/skills/ultron-session-handoff/SKILL.md](.agents/skills/ultron-session-handoff/SKILL.md). This is not optional and does not depend on the owner reminding you. Record work in the repository, not only in chat. The skill is also available as `/ultron-session-handoff` in Antigravity CLI. Use [docs/AGY_CLI.md](docs/AGY_CLI.md) for the terminal workflow. Do not rewrite unrelated documents; follow the impact-based procedure in docs/AGENT_MAINTENANCE.md.
+
 **Read [`WORKING-PHILOSOPHY.md`](WORKING-PHILOSOPHY.md) first.** It holds the one rule
 this project runs on, how work is done, what is never allowed, and the checklist before a
 push. This file is the rule book for the code; that page is the thinking underneath it.
