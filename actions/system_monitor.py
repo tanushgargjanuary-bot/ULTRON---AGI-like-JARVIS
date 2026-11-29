@@ -70,6 +70,7 @@ def _nvml_gpu() -> float:
 
 
 def _get_gpu_usage() -> float:
+    """GPU load in percent through `pynvml` when it is installed, otherwise through `_nvml_gpu`."""
     # pynvml — subprocess-free, works everywhere if installed
     try:
         import pynvml  # type: ignore
@@ -83,6 +84,9 @@ def _get_gpu_usage() -> float:
 
 
 def _get_cpu_temp() -> float:
+    """CPU temperature in degrees Celsius from the sensors `psutil` reports, preferring the usual CPU
+    ones, else on Windows from WMI. -1.0 when it cannot be read.
+    """
     # psutil — works on Linux; occasionally Windows with proper drivers
     try:
         temps = psutil.sensors_temperatures()
@@ -154,6 +158,14 @@ class SystemMonitor:
         self._last_alert[key] = time.monotonic()
 
     def check(self) -> str | None:
+        """Take one reading of CPU, RAM, temperature and GPU and return alert text for the model, or
+        None.
+
+        A CPU alert needs a streak of high readings (`_CPU_STREAK`) so a spike does not raise one,
+        and every kind of alert is rate-limited by `_can_alert`. Each alert is a `[SYSTEM_ALERT]`
+        line that tells the model to warn the user in their own language. When the readings cannot
+        be taken it returns None.
+        """
         try:
             cpu  = psutil.cpu_percent(interval=None)
             ram  = psutil.virtual_memory().percent

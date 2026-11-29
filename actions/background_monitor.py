@@ -51,6 +51,10 @@ def _save(monitors: dict) -> None:
 # ── Public API ─────────────────────────────────────────────────────────────────
 
 def add_monitor(topic: str) -> str:
+    """Start watching a topic: store it with the date and empty check fields. Refuses an empty topic,
+    crypto and financial topics, and one that is already watched. A failure to save is reported and
+    nothing is watched.
+    """
     topic = topic.strip()
     if not topic:
         return "Please specify a topic to monitor."
@@ -75,6 +79,9 @@ def add_monitor(topic: str) -> str:
 
 
 def remove_monitor(topic: str) -> str:
+    """Stop watching a topic: by its exact name first, then by a partial match. A failure to save is
+    reported and the topic stays.
+    """
     topic = topic.strip().lower()
     monitors = _load()
     # exact slug match first

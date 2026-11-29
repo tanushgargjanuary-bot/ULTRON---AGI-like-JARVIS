@@ -55,6 +55,10 @@ def _expand(query: set[str]) -> set[str]:
 
 
 def _score(query: set[str], text: str) -> int:
+    """How well a text matches the words of a request: 3 points for each shared word, after splitting
+    identifiers at underscores and ignoring generic words (file, document, help, need, want, make,
+    please), so a weak match is not presented as a fit.
+    """
     words = _terms(text)
     # Tool and skill identifiers use underscores; let ordinary user wording
     # match those names without requiring users to know the internal spelling.

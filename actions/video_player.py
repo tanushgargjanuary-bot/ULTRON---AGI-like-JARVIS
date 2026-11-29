@@ -171,6 +171,14 @@ def _search_page(query: str) -> str:
 
 def video_player(parameters: dict = None, response=None, player=None,
                  session_memory=None) -> str:
+    """The video tool the assistant calls. `action` is `play` (the default), `stop` (also `close` or
+    `hide`) or one of the sound actions, and `source` is a path, an address or a search phrase.
+    Without a window to show it on, it says there is no display.
+
+    Stopping cancels an open that has not finished, so a video the user already gave up on never
+    appears. The reply is a status line and not a finished sentence, because the model writes the
+    words, in the user's own language.
+    """
     params = parameters if isinstance(parameters, dict) else {}
     raw_action = params.get("action")
     raw_source = params.get("source")

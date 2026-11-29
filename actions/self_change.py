@@ -52,6 +52,10 @@ def _say(lines: list[str]) -> str:
 
 
 def _propose(parameters: dict) -> str:
+    """Stage a change to the program's own source: a file path inside the project and a reason (both
+    required), with new text or a find and replace. Nothing is written. The reply describes the
+    proposal, shows up to 20 lines of the diff, and says to rehearse it next.
+    """
     path = str(parameters.get("path") or "").strip()
     reason = str(parameters.get("reason") or "").strip()
     if not path:
@@ -78,6 +82,12 @@ def _propose(parameters: dict) -> str:
 
 
 def _rehearse(parameters: dict) -> str:
+    """Run the full test harness on a staged change in a temporary copy of the tree, and report the
+    result with the tail of the output when it fails.
+
+    It is always the full harness. A model cannot ask for a lighter check. Nothing in the project is
+    written.
+    """
     proposal_id = str(parameters.get("change") or parameters.get("proposal") or "").strip()
     if not proposal_id:
         return "Which change? Ask for 'pending' and I will name them."
@@ -212,6 +222,9 @@ def _revert(parameters: dict) -> str:
 
 
 def _pending(_parameters=None) -> str:
+    """List the staged changes with their id, path, stage, whether they were rehearsed, and reason, or
+    say none is waiting.
+    """
     rows = self_change.pending()
     if not rows:
         return "No change to my own source is waiting. Nothing has been staged."
@@ -239,6 +252,12 @@ def _history(_parameters=None) -> str:
 
 
 def _rules(_parameters=None) -> str:
+    """State the rules of self-change: five stages and no other door (propose, rehearse, confirm,
+    apply, revert); the full harness for every source rehearsal; two confirmations in two places,
+    one of which the assistant can neither press nor claim; the referee files are off limits; a code
+    change runs after the process starts again, and a start that does not stay up is followed by one
+    that puts the old file back; every applied change keeps the bytes it replaced.
+    """
     return _say([
         "Five stages, in order, and no other door: propose, rehearse, confirm, apply, "
         "revert.",

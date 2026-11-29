@@ -151,6 +151,10 @@ def _launch_windows(app_name: str, allow_search: bool = True) -> bool:
 
 
 def _launch_macos(app_name: str, allow_search: bool = True) -> bool:
+    """Open an app on macOS: `open -a` with the name and with `.app` added, then a program of that name
+    on the PATH, and finally a desktop search when `allow_search` is true. Returns True when
+    something started.
+    """
     for candidate in (app_name, f"{app_name}.app"):
         try:
             result = subprocess.run(
@@ -181,6 +185,11 @@ _LINUX_TERMINALS = [
 
 
 def _launch_linux(app_name: str, allow_search: bool = True) -> bool:
+    """Open an app on Linux. For "terminal" it uses the first terminal emulator the system has
+    (`_LINUX_TERMINALS`). Otherwise it tries a program of that name on the PATH (also with spaces
+    turned into dashes or underscores), then the other ways below, and finally a desktop search when
+    `allow_search` is true. Returns True when something started.
+    """
     # "terminal" means whichever one this distribution actually ships.
     if app_name in ("x-terminal-emulator", "gnome-terminal", "terminal"):
         for term in _LINUX_TERMINALS:

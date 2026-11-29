@@ -109,6 +109,10 @@ def _course_hint(course: str, unit: int) -> str:
 
 
 def _map(_parameters=None) -> str:
+    """Show how much of the syllabus runs as code: the topics implemented for each course, the number
+    of citations and modules, and whether every citation checked out against the code and the
+    syllabus (the first five problems otherwise).
+    """
     rows = registry.coverage()
     problems = registry.verify()
     lines = ["The syllabus, as machinery rather than notes:"]
@@ -130,6 +134,10 @@ def _map(_parameters=None) -> str:
 
 
 def _prove(parameters: dict) -> str:
+    """Prove a goal from facts and rules with the logic engine. `facts` are tuples, `rules` are dicts
+    with `if` and `then`, and `goal` is the thing to prove. Returns the engine's answer with a
+    course hint.
+    """
     facts = _load(parameters.get("facts"), [])
     rules = _load(parameters.get("rules"), [])
     goal = _load(parameters.get("goal"), [])
@@ -150,6 +158,9 @@ def _prove(parameters: dict) -> str:
 
 
 def _plan(parameters: dict) -> str:
+    """Put steps in a workable order given what each one needs. When that is impossible, such as a
+    cycle, it says why. Returns the order and the reason, with a course hint.
+    """
     steps = [str(step) for step in _load(parameters.get("steps"), [])]
     if not steps:
         return "Give me the steps, in any order, and what each one needs."
@@ -164,6 +175,9 @@ def _plan(parameters: dict) -> str:
 
 
 def _route(parameters: dict) -> str:
+    """Find the cheapest route between two nodes of a weighted graph given as `edges` (node to a list
+    of [neighbour, cost]). Returns the path and its cost, or why there is no route.
+    """
     edges = _load(parameters.get("edges"), {})
     start = str(parameters.get("start") or "").strip()
     goal = str(parameters.get("goal_node") or parameters.get("goal") or "").strip()
@@ -181,6 +195,9 @@ def _route(parameters: dict) -> str:
 
 
 def _budget(parameters: dict) -> str:
+    """Plan a job of a given size under a deadline (worked out from the size when none is given): what
+    shape of work fits, and whether the answer is exact or approximate. Needs a size above zero.
+    """
     try:
         size = int(parameters.get("size") or 0)
     except (TypeError, ValueError):
@@ -195,6 +212,9 @@ def _budget(parameters: dict) -> str:
 
 
 def _check(parameters: dict) -> str:
+    """Check a list of records (objects that each have an id) for integrity faults. Lists up to ten
+    with their kind, key and detail, or says the records are sound.
+    """
     rows = _load(parameters.get("records"), [])
     if not isinstance(rows, list) or not rows:
         return "Give me the records as a list of objects, each with an id."
@@ -208,6 +228,10 @@ def _check(parameters: dict) -> str:
 
 
 def _why(parameters: dict) -> str:
+    """List where the program's logic is cited to the syllabus: for one course or for all, up to 25
+    lines of course, unit, topic and function. Says which courses it holds logic for when the course
+    is unknown.
+    """
     course = str(parameters.get("course") or "").strip()
     rows = registry.by_course(course) if course else registry.catalogue()
     if not rows:

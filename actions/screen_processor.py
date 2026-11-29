@@ -69,6 +69,9 @@ def _load_config() -> dict:
 
 
 def _save_config_key(key: str, value) -> None:
+    """Save one setting through `config_manager.patch_settings`, which holds the settings lock from
+    read to write, so this save cannot erase another's. A failure is printed, not raised.
+    """
     try:
         from memory import config_manager
         # The public setter holds the settings lock from read to write; the
@@ -88,6 +91,9 @@ _JPEG_Q    = 82
 
 
 def _compress(img_bytes: bytes, source_format: str = "PNG") -> tuple[bytes, str]:
+    """Shrink an image to the size and JPEG quality the vision calls use and return (bytes, mime type).
+    Without Pillow, or on a failure, it returns the original bytes.
+    """
     if not _PIL:
         return img_bytes, f"image/{source_format.lower()}"
 
@@ -103,6 +109,9 @@ def _compress(img_bytes: bytes, source_format: str = "PNG") -> tuple[bytes, str]
 
 
 def _capture_screen() -> tuple[bytes, str]:
+    """Capture the first real monitor (or the combined screen when there is only one) with `mss` and
+    return it compressed as (bytes, mime type). Raises `RuntimeError` when `mss` is missing.
+    """
 
     if not _MSS:
         raise RuntimeError("mss is not installed. Run: pip install mss")
@@ -129,6 +138,9 @@ def _cv2_backend() -> int:
 
 
 def _probe_camera(index: int, backend: int, warmup: int = 5) -> bool:
+    """Try one camera index with a backend: open it, read some warm-up frames, and return True when a
+    frame comes back that is not nearly black (mean brightness above 8).
+    """
 
     if not _CV2:
         return False
@@ -146,6 +158,9 @@ def _probe_camera(index: int, backend: int, warmup: int = 5) -> bool:
 
 
 def _detect_camera_index() -> int:
+    """Find a working camera by probing the indexes 0 to 5, save the first that works as `camera_index`
+    and return it. Defaults to 0, also saved, when none works.
+    """
 
     backend = _cv2_backend()
     print("[Vision] 🔍 Auto-detecting camera...")
@@ -169,6 +184,10 @@ def _get_camera_index() -> int:
 
 
 def _capture_camera() -> tuple[bytes, str]:
+    """Take one photo from the saved camera index: open it, skip ten warm-up frames, read a frame and
+    return it as a compressed JPEG (bytes, mime type). Raises `RuntimeError` when OpenCV is missing,
+    the camera cannot be opened, or no frame comes back.
+    """
     if not _CV2:
         raise RuntimeError("OpenCV (cv2) is not installed. Run: pip install opencv-python")
 
