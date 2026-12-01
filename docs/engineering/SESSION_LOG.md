@@ -1512,6 +1512,19 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 **Not verified.** Full `scripts/verify.py` and `scripts/proof_gate.py` were not run for this docs-only change. The routing path was read, not exercised in a live pipeline session. Owner-machine checks (audio, camera, display, GPU, provider keys) remain open.
 
+## 2026-12-01 — baseline integration pass
+
+**Asked for.** Establish a usable ULTRON baseline quickly; defer lower-priority work but document every skipped or blocked item.
+
+**Integrated.** PR #56 (reminder scheduler wording) was already merged before this pass. PR #58 merged as `45302d1`, adding typed route switching, voice/typed route-switch event handling, vision capability synchronization, and spoken routing refusals. Post-merge fast, Linux and Windows checks were still running when this entry was written; see the live Actions results before claiming a verified release.
+
+**Documented.** Opened PR #60 to refresh the canonical system handoff and next-action list against live GitHub state. The docs branch records the current main SHA, branch protection, PR dispositions, and remaining owner-machine verification.
+
+**Deferred / blocked.** PR #59 (unified undo) is blocked: its path-based undo can follow a symlink swapped after the write and redirect restoration/deletion. It also has static-analysis findings and a CodeFactor failure. PR #21 (read-only situation awareness and skill-doc loading) passed its required checks on its old head, but GitHub rejected the merge after #58 with conflicts; rebase and rerun checks. PR #41 dependency ceiling changes remain deferred pending compatibility review and owner decision. No branch protection, safety gate, or confirmation rule was weakened.
+
+**Not tested here.** No local checkout or owner machine was available in this pass. No direct microphone/camera/UI/desktop-control/provider-key smoke test was performed. Hosted CI results are recorded separately and do not prove those workflows.
+---
+
 ## 2026-12-01 — PR #21 merged up to main; branch tidy without losing work
 
 **Asked for.** Handle the surplus of long-lived branches without discarding the work agents have in them.
