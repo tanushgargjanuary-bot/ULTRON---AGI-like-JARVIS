@@ -91,6 +91,8 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(row["usage_units"]["thoughts_tokens"], 2)
         self.assertEqual(row["usage_units"]["unclassified_prompt_tokens"], 2)
 
+        missing_ledger = QuotaLedger(today=lambda: "2026-12-01")
+        live._get_quota_ledger = lambda: missing_ledger
         missing = SimpleNamespace(
             prompt_token_count=10,
             response_token_count=4,
@@ -99,9 +101,9 @@ class RoutingRuntimeTests(unittest.TestCase):
             prompt_tokens_details=None,
         )
         live._record_gemini_usage(missing)
-        row = ledger.snapshot()["gemini_live"]
-        self.assertEqual(row["used_requests"], 2)
-        self.assertEqual(row["used_tokens"], 44)
+        row = missing_ledger.snapshot()["gemini_live"]
+        self.assertEqual(row["used_requests"], 1)
+        self.assertEqual(row["used_tokens"], 14)
         self.assertNotIn("unclassified_prompt_tokens", row["usage_units"])
         self.assertEqual(row["usage_units"]["prompt_breakdown_available"], 0)
 
