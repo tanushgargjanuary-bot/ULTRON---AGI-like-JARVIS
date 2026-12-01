@@ -141,7 +141,7 @@ class RoutingRuntimeTests(unittest.TestCase):
             _live_model="gemini-live-test",
             ui=SimpleNamespace(write_log=logs.append),
             plugin_say=spoken.append,
-            _announce_cost_warning=JarvisLive._announce_cost_warning,
+            _announce_cost_warning=lambda warning: JarvisLive._announce_cost_warning(host, warning),
         )
         usage = SimpleNamespace(
             prompt_token_count=20,
