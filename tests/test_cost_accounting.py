@@ -106,6 +106,14 @@ class CostMeterTests(unittest.TestCase):
         self.assertFalse(result["priced"])
         self.assertEqual(meter.summary()["configured_rates"], 0)
 
+    def test_missing_model_id_is_counted_as_unpriced(self):
+        self.write_pricing()
+        meter = self.meter()
+        result = meter.record("Groq", "", 12, 8)
+        self.assertFalse(result["priced"])
+        self.assertEqual(meter.summary()["unpriced_requests"], 1)
+        self.assertIn("Groq/unknown-model", meter.summary()["by_model"])
+
     def test_ledger_survives_restart_with_model_breakdown(self):
         self.write_pricing()
         first = self.meter()
