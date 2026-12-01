@@ -44,6 +44,11 @@ PLUGIN = {
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point for the Custom JARVIS service: submit an `operation` with a
+    `payload_json` object string (at most 64 KiB) and return the service's answer as JSON text. A
+    payload that is not such an object, or a service that cannot start, is reported in words and
+    nothing runs.
+    """
     parameters = parameters or {}
     try:
         raw = parameters.get("payload_json", "{}")

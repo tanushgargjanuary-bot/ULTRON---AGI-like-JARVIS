@@ -32,6 +32,9 @@ import requests
 _SENT_END = re.compile(r'(?<=[.!?])\s+|(?<=\n)\s*\n')
 
 def get_base_dir() -> Path:
+    """The folder the program runs from: next to the executable when frozen into one, otherwise the
+    project root (one level above `core/`).
+    """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent

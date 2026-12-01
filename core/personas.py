@@ -25,6 +25,10 @@ class AnimationStyle:
 
 @dataclass(frozen=True)
 class Persona:
+    """One assistant persona: its id, name, the audience it is for, its voice, default theme, animation
+    style and behaviour text.
+    """
+
     id: str
     name: str
     audience_label: str

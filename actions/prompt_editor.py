@@ -69,6 +69,10 @@ def _preview_block() -> list[str]:
 
 
 def _show() -> str:
+    """Show the whole instruction the assistant runs on: the prompt file, then the minds that are added
+    after it when a session starts, the number of characters in the file, and the last change with
+    its reason. The tool list and the limits block are filled in at session start.
+    """
     lines = _preview_block()
     # The file is what a person edits, but it is not the whole of what the model is
     # given: the minds are added after it, at session start. Showing the file alone
@@ -89,6 +93,12 @@ def _show() -> str:
 
 
 def _stage(parameters: dict) -> str:
+    """Stage a change to the assistant's own instruction: either the whole new text, or one passage to
+    find and what replaces it. A reason is required and is recorded beside it.
+
+    Nothing is applied. The reply says so, describes the proposal, and says it needs `CONFIRMATIONS`
+    confirmations in two different places.
+    """
     reason = str(parameters.get("reason") or "").strip()
     if not reason:
         return ("I will not stage a change to my own instruction without a reason "
@@ -219,6 +229,9 @@ def _versions() -> str:
 
 
 def _revert(parameters: dict) -> str:
+    """Stage a return to an earlier version of the instruction. Going back is a change like any other
+    and needs the same confirmations.
+    """
     name = str(parameters.get("version") or "").strip()
     if not name:
         return ("Which version? Ask for 'versions' and I will list them. Going back "

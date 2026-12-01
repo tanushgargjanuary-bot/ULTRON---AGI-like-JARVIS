@@ -45,6 +45,9 @@ class IntentResult:
     requires_multi_step: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
+        """The classified intent as a plain dict: the intent, the confidence, the reasoning, the
+        suggested skills and whether it needs several steps.
+        """
         return {
             "intent": self.intent.value,
             "confidence": self.confidence,
@@ -64,6 +67,9 @@ class CorrectionDecision:
     new_tool_args: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
+        """The correction as a plain dict: the action, the explanation, and a new tool name and
+        arguments when it proposes them.
+        """
         return {
             "action": self.action,
             "explanation": self.explanation,
@@ -1292,6 +1298,12 @@ class JarvisBrain:
 
 
 def score_candidate_plan(steps, tool_stats, read_only_tools):
+    """Score a candidate plan from 0 to 1, higher being better, from four things: how reliably its
+    tools have worked (weight 0.4, from success counts smoothed with a prior), how reversible it is
+    (0.3: a shell command is 0.2, other tools that are not reads 0.5, reads and file writes 1.0),
+    how few approvals it needs (0.2) and how few steps it has (0.1). Returns the score with each
+    part.
+    """
     names = [s.get("tool_name", "") for s in steps]
     approvals = sum(name not in read_only_tools for name in names)
     reversibility = (
@@ -1321,6 +1333,14 @@ def score_candidate_plan(steps, tool_stats, read_only_tools):
 
 
 def detect_intent_ambiguity(goal, workspace):
+    """Decide, without a model, whether a request is too ambiguous to act on.
+
+    It is ambiguous when it asks to delete, overwrite, clean or reset with no file named, or when a
+    named file exists at more than one path in the workspace. The workspace is scanned read-only and
+    within bounds (links not followed, at most 10,000 files and 32 candidates). When the scan is cut
+    off it refuses to claim a file is unique and asks for the exact path. Returns the verdict, a
+    question to ask, and the candidates.
+    """
     from pathlib import Path
 
     destructive = bool(re.search(r"\b(delete|overwrite|clean|reset)\b", goal, re.I))

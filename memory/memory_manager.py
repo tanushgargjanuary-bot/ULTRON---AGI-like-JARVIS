@@ -26,6 +26,9 @@ from core.atomic_file import replace_with_retry
 
 
 def get_base_dir() -> Path:
+    """The folder the program runs from: next to the executable when frozen into one, otherwise the
+    project root (one level above `memory/`).
+    """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent
@@ -79,6 +82,9 @@ PROMPT_INDEX_CHARS = 420
 PROMPT_MAX_PER_CATEGORY = 6
 
 def _empty_memory() -> dict:
+    """A new, empty memory: one empty section each for identity, preferences, projects, relationships,
+    wishes and notes.
+    """
     return {
         "identity":      {},
         "preferences":   {},
@@ -142,6 +148,13 @@ def _quarantine_damaged(error) -> bool:
 
 
 def load_memory() -> dict:
+    """Read the long-term memory file and return it as a dict that always has all six sections.
+
+    A missing or empty file gives an empty memory. A file that cannot be read right now, or is
+    damaged and could not be set aside, gives an empty memory marked `_Unverified`, which must never
+    be saved over the real file. A damaged file that was moved aside (`_quarantine_damaged`) gives a
+    plain empty memory. A leading byte-order mark is accepted.
+    """
     if not MEMORY_PATH.exists():
         return _empty_memory()
     with _lock:
@@ -169,6 +182,9 @@ def load_memory() -> dict:
         return data
 
 def _all_entries(memory: dict) -> list[tuple]:
+    """Every stored entry of a memory dict as (category, key, entry), skipping sections that are not
+    dicts and items that are not entries with a `value`.
+    """
     entries = []
     for cat, items in memory.items():
         if not isinstance(items, dict):
@@ -655,6 +671,9 @@ def all_entries_for_ui() -> list[dict]:
     return rows
 
 def remember(key: str, value: str, category: str = "notes") -> str:
+    """Store a fact under a category (identity, preferences, projects, relationships, wishes or notes;
+    anything else goes to notes) and say so. When the write fails it says nothing was saved.
+    """
     valid = {"identity", "preferences", "projects", "relationships", "wishes", "notes"}
     if category not in valid:
         category = "notes"
@@ -666,6 +685,9 @@ def remember(key: str, value: str, category: str = "notes") -> str:
 
 
 def forget(key: str, category: str = "notes") -> str:
+    """Delete one stored fact by key and category (notes by default), under the write lock. Says what
+    was forgotten, that it was not found, or that nothing was changed because the save failed.
+    """
     with _write_lock:
         memory = load_memory()
         cat    = memory.get(category, {})

@@ -14,6 +14,9 @@ logger = logging.getLogger("UltronEvolution")
 
 @dataclass
 class RubricCriterion:
+    """One scoring criterion for a candidate design: what it is, its weight, and how it is measured.
+    """
+
     criterion: str
     weight: float
     measurement: str
@@ -21,6 +24,10 @@ class RubricCriterion:
 
 @dataclass
 class ArchitectureCandidate:
+    """One proposed design: its name, paradigm, the reason for it, the code proposal, a score per
+    criterion, and the composite score.
+    """
+
     name: str
     paradigm: str
     rationale: str

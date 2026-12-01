@@ -34,6 +34,7 @@ results: list[dict] = []
 
 
 def record(name: str, status: str, detail: str = "", **extra) -> None:
+    """Record one check's result (PASS, FAIL, SKIP or INFO) with a detail, and print it."""
     entry = {"check": name, "status": status, "detail": detail}
     entry.update(extra)
     results.append(entry)
@@ -243,6 +244,9 @@ def volume_round_trip():
 
 
 def brightness_round_trip():
+    """Lower the brightness by 10, put it back, and check that both readings came back. Skipped when
+    the machine does not report its brightness.
+    """
     try:
         from actions.computer_settings import brightness_get, brightness_set
     except Exception as exc:
@@ -344,6 +348,9 @@ CHECKS = [
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run every check (a machine that is not Windows skips the ones that need Windows), print the
+    totals, optionally write the report as JSON, and return 1 when any check failed.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", default="", help="write the report here")
     args = parser.parse_args(argv)

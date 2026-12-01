@@ -78,6 +78,9 @@ class _Base:
             return list(self._arms)
 
     def stats(self) -> dict[str, dict]:
+        """Each arm's pull count and mean reward, rounded. The count is a whole number unless
+        discounting made it fractional.
+        """
         with self._lock:
             pulls = {}
             for name, arm in self._arms.items():
@@ -149,6 +152,11 @@ class UCB1(_Base):
         self._c = float(c)
 
     def scores(self, blocked=()) -> list[tuple[str, float]]:
+        """Each eligible arm's UCB1 score (its mean reward plus an exploration bonus), best first.
+
+        An arm that was never pulled scores infinity, so it is tried first. The log input is never
+        allowed below 1, because discounted history can make the total fractional.
+        """
         with self._lock:
             arms = self._eligible(blocked)
             total = sum(arm.pulls for arm in arms)
@@ -169,6 +177,9 @@ class UCB1(_Base):
             return scored
 
     def choose(self, blocked=()):
+        """The arm to pull next: an untried one if there is any, otherwise the highest score. None when
+        every arm is blocked.
+        """
         with self._lock:
             arms = self._eligible(blocked)
             if not arms:
@@ -200,6 +211,9 @@ class Thompson(_Base):
         return (self._alpha.get(name, self._alpha0), self._beta.get(name, self._beta0))
 
     def update(self, name: str, reward: float, weight: float = 1.0) -> None:
+        """Record a reward (clamped to 0 to 1) with a weight (never negative) for an arm and update its
+        Beta distribution. Raises `ValueError` for a reward or weight that is not finite.
+        """
         reward = float(reward)
         weight = float(weight)
         if not math.isfinite(reward) or not math.isfinite(weight):
@@ -217,6 +231,9 @@ class Thompson(_Base):
             return self._params(str(name))
 
     def choose(self, blocked=()):
+        """The arm to pull next: an untried one if there is any, otherwise the arm with the highest
+        random draw from its Beta distribution. None when every arm is blocked.
+        """
         with self._lock:
             arms = self._eligible(blocked)
             if not arms:
@@ -247,6 +264,9 @@ class Contextual:
         self._bands: dict[str, object] = {}
 
     def bandit(self, context: str, arms=()):
+        """The bandit for one context, built from the factory on first use. Later calls add any new
+        arms to it.
+        """
         context = str(context)
         with self._lock:
             band = self._bands.get(context)

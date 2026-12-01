@@ -1,3 +1,7 @@
+"""The weather tool: opens a browser search for the weather in a city. It does not read the weather
+itself.
+"""
+
 import webbrowser
 from urllib.parse import quote_plus
 
@@ -7,6 +11,12 @@ def weather_action(
     player=None,
     session_memory=None,
 ) -> str:
+    """Open a Google search for "weather in <city> <time>" (the time defaults to today) in the browser,
+    and say so.
+
+    Needs a city, and reports a browser that would not open. The search is remembered in session
+    memory when that is available.
+    """
     city     = parameters.get("city")
     when     = parameters.get("time", "today")  
 

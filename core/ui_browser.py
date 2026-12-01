@@ -175,6 +175,9 @@ CLEAR_JS = r"""
 
 
 def _node_from_dict(payload: dict) -> Node:
+    """Rebuild an accessibility node, and its children, from the dict the page script returned. A node
+    marked sensitive keeps no value.
+    """
     children = tuple(_node_from_dict(child) for child in payload.get("children") or ())
     return Node(
         role=str(payload.get("role") or ""),
@@ -206,6 +209,9 @@ class BrowserAdapter:
         self.snapshot_id = ""
 
     def capabilities(self) -> set[str]:
+        """What this adapter can do: "dom", "headless" and "keyboard" once a page is attached, nothing
+        before.
+        """
         if self.page is None:
             return set()
         return {"dom", "headless", "keyboard"}
@@ -272,6 +278,9 @@ class BrowserAdapter:
             raise ui_error(code, f"page action failed: {message}") from exc
 
     def probe(self, entry) -> tuple[bool, bool] | None:
+        """Ask the page whether an element is still visible and enabled, as a (visible, enabled) pair.
+        Returns None when the entry has no reference, the element is gone, or the page script fails.
+        """
         ref = getattr(entry, "ref", "")
         if not ref:
             return None
@@ -298,6 +307,8 @@ class BrowserAdapter:
         return (bool(state.get("visible")), bool(state.get("enabled")))
 
     def clear_refs(self) -> None:
+        """Remove the reference marks the adapter put on page elements. A failure is noted, not raised.
+        """
         try:
             self.page.evaluate(CLEAR_JS)
         except Exception as error:  # noqa: BLE001, S110

@@ -44,6 +44,10 @@ def record(name: str, status: str, detail: str = "") -> None:
 
 
 def main(argv=None) -> int:
+    """Check the microphone and speaker: that `sounddevice` imports, how many input and output devices
+    there are and, when there is a microphone, a recording of `--record` seconds (optionally saved)
+    and, with `--play`, a test tone. With no microphone it says there is nothing to test.
+    """
     parser = argparse.ArgumentParser(description="microphone and speaker")
     parser.add_argument("--record", type=float, default=2.0)
     parser.add_argument("--play", action="store_true")
@@ -121,6 +125,7 @@ def main(argv=None) -> int:
 
 
 def finish(report: str = "", extra: str = "") -> int:
+    """Print the totals, optionally write the report as JSON, and return 1 when any check failed."""
     failed = [r for r in results if r["status"] == "FAIL"]
     passed = [r for r in results if r["status"] == "PASS"]
     print(f"\n  {len(passed)} passed, {len(failed)} failed"

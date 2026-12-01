@@ -98,6 +98,10 @@ class _Writer:
         self._waiting = 0                   # calls queued or being saved, not yet done
 
     def _ensure(self) -> threading.Thread:
+        """Make sure the writer thread is running, starting it if it never started or has died, and
+        return it. It is a daemon, so a disk that never answers cannot keep the program from
+        closing.
+        """
         with self._lock:
             if self._thread is None or not self._thread.is_alive():
                 # A daemon: a disk that never answers must not keep the program from closing.
@@ -107,6 +111,9 @@ class _Writer:
             return self._thread
 
     def _run(self) -> None:
+        """The writer thread: save queued records one at a time. An `Event` in the queue is set once
+        everything queued before it has been saved, which is how `settle` waits.
+        """
         while True:
             item = self._queue.get()
             if isinstance(item, threading.Event):
@@ -131,6 +138,10 @@ class _Writer:
         return True
 
     def settle(self, timeout: float) -> bool:
+        """Wait up to `timeout` seconds until everything queued has been saved. Returns True at once
+        when nothing is waiting, and also when called from the writer thread itself, which would
+        otherwise wait for itself.
+        """
         with self._lock:
             if self._waiting == 0:
                 return True                 # the usual case: nothing to wait for, no hop

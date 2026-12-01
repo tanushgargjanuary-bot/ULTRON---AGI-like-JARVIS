@@ -124,6 +124,11 @@ DEFAULT_CAPS: dict[str, Any] = {
 # The same promise the plugin system already makes: a new one is one file.
 @dataclass(frozen=True)
 class Field:
+    """One setting a provider asks for: its key, label, kind (text, secret, choice, path, bool or
+    number), default, choices, whether it is required, and a hint line shown under the input. The
+    settings panel draws its form from these, so adding a provider never touches `ui.py`.
+    """
+
     key: str
     label: str
     kind: str = "text"            # text | secret | choice | path | bool | number
@@ -155,11 +160,17 @@ class Field:
 # app where an exception ends the session.
 @dataclass
 class Transcription:
+    """A piece of transcribed speech, in the shape the receive loop in `main.py` reads from Gemini Live
+    (`.text`).
+    """
+
     text: str = ""
 
 
 @dataclass
 class FunctionCall:
+    """One tool call, in the shape the receive loop reads: an id, a name and a dict of arguments."""
+
     id: str = ""
     name: str = ""
     args: dict = field(default_factory=dict)
@@ -167,11 +178,21 @@ class FunctionCall:
 
 @dataclass
 class ToolCall:
+    """The tool calls of one response (`function_calls`), in the shape the receive loop reads."""
+
     function_calls: list[FunctionCall] = field(default_factory=list)
 
 
 @dataclass
 class ServerContent:
+    """The part of a response that carries the transcripts and the turn flags, in the shape the receive
+    loop reads: output and input transcription, `turn_complete` and `interrupted`.
+
+    Every attribute must exist on every message, because the loop tests them by plain truthiness. A
+    missing one would raise inside the loop, the one place in the app where an exception ends the
+    session.
+    """
+
     output_transcription: Optional[Transcription] = None
     input_transcription: Optional[Transcription] = None
     turn_complete: bool = False

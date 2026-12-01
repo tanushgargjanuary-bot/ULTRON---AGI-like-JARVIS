@@ -1,3 +1,10 @@
+"""The browser tool: opens, drives and reads web pages in a real browser through Playwright.
+
+One `_BrowserSession` per browser (Chrome, Edge, Firefox, Opera, Brave, Vivaldi, ...) runs its own
+event loop on its own thread. `_SessionRegistry` keeps the sessions and remembers which one is
+active. `browser_control` is the entry point the assistant calls with an `action`. Playwright is
+loaded on first use, so the app starts without it, and every action returns a string for the model.
+"""
 
 from __future__ import annotations
 
@@ -101,6 +108,7 @@ def _normalize_url(url: str) -> str:
 
 
 def _user_agent() -> str:
+    """The user-agent string to present: Chrome 124 on the operating system that is running."""
     if _OS == "Windows":
         return (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -121,6 +129,11 @@ def _user_agent() -> str:
 
 
 def _real_profile_dir(browser: str) -> str:
+    """The folder of the user's own profile for a browser (Chrome, Edge, Brave, Vivaldi, Opera, Opera
+    GX), for this operating system.
+
+    When none exists it makes a private fallback folder, says so, and returns that instead.
+    """
     home  = Path.home()
     local = os.environ.get("LOCALAPPDATA", "")
     roam  = os.environ.get("APPDATA", "")
@@ -175,6 +188,9 @@ def _real_profile_dir(browser: str) -> str:
     return str(fallback)
 
 def _firefox_profile_dir() -> Optional[str]:
+    """The folder of Firefox's default profile, read from `profiles.ini`. None when there is no ini
+    file or that folder is missing.
+    """
     home = Path.home()
 
     if _OS == "Windows":
@@ -214,6 +230,9 @@ def _firefox_profile_dir() -> Optional[str]:
     return None
 
 def _find_opera_windows() -> Optional[str]:
+    """Find `opera.exe` (Opera or Opera GX) on Windows: the usual install folders first, then the
+    registry's App Paths and StartMenuInternet entries, then the PATH. None when it is not found.
+    """
     local  = os.environ.get("LOCALAPPDATA", "")
     prog   = os.environ.get("PROGRAMFILES", "")
     prog86 = os.environ.get("PROGRAMFILES(X86)", "")
@@ -255,6 +274,9 @@ def _find_opera_windows() -> Optional[str]:
     return shutil.which("opera") or None
 
 def _find_exe_windows(prog_name: str) -> Optional[str]:
+    """Find a browser's executable on Windows through the registry (App Paths, then StartMenuInternet).
+    None when it is not found.
+    """
     try:
         import winreg
         paths_to_try = [
@@ -324,6 +346,13 @@ _ALIASES: dict[str, str] = {
 
 
 def _resolve_browser(name: str) -> dict | None:
+    """Work out how to launch a named browser here: the Playwright engine, the executable (or None) and
+    the channel.
+
+    The name goes through the alias table and then the per-system table; the executable is looked
+    for on the PATH, in the macOS `.app` bundles and, on Windows, in the registry. Returns None for
+    a name the table does not know.
+    """
     name   = _ALIASES.get(name.lower().strip(), name.lower().strip())
     os_map = _BROWSER_SPECS.get(_OS, {})
     spec   = os_map.get(name)
@@ -371,6 +400,9 @@ def _resolve_browser(name: str) -> dict | None:
 
 
 def _detect_default_browser() -> str:
+    """The name of the user's default browser, from the Windows registry, macOS launch services or
+    `xdg-settings`. "chrome" when it cannot tell.
+    """
     try:
         if _OS == "Windows":
             import winreg
@@ -547,6 +579,9 @@ class _BrowserSession:
         self.profile_kind: str = ""
 
     def start(self):
+        """Start the session's thread and wait up to 20 seconds for its event loop to be ready. Does
+        nothing when it is already running.
+        """
         if self._thread and self._thread.is_alive():
             return
         self._thread = threading.Thread(
@@ -572,6 +607,9 @@ class _BrowserSession:
         self._pw = await async_playwright().start()
 
     def run(self, coro, timeout: int = 60) -> str:
+        """Run a coroutine on the session's event loop from any thread and return its result (60 second
+        default limit). Raises `RuntimeError` when the session was never started.
+        """
         if not self._loop:
             raise RuntimeError(f"Session for '{self.browser_name}' not started.")
         future = asyncio.run_coroutine_threadsafe(coro, self._loop)
@@ -582,6 +620,7 @@ class _BrowserSession:
             asyncio.run_coroutine_threadsafe(self._async_close(), self._loop).result(10)
 
     async def _async_close(self):
+        """Close the browser context and stop Playwright, ignoring errors, and forget the page."""
         if self._context:
             try:
                 await self._context.close()
@@ -746,6 +785,14 @@ class _BrowserSession:
         return self._page
 
     async def go_to(self, url: str) -> str:
+        """Open a URL and report where the browser ended up.
+
+        Waits for the page's DOM (30 seconds). When the page is still blank it retries once in a new
+        tab. The result is the page's own address read back after navigation, so a redirect or a
+        login wall shows as what it is. If the browser was already running, its real profile is
+        locked and the window uses a separate one where the user is not signed in; the result says
+        so. A page that stays blank is reported as a failure.
+        """
 
         url      = _normalize_url(url)
         page     = await self._get_page()
@@ -807,6 +854,10 @@ class _BrowserSession:
         return await self.go_to(base + query.replace(" ", "+"))
 
     async def click(self, selector: str = None, text: str = None) -> str:
+        """Click an element by its visible text or by a CSS selector (8 seconds each). Text wins when
+        both are given. Says what was clicked, or fails when nothing matched or no element was
+        named.
+        """
         page = await self._get_page()
         try:
             if text:
@@ -827,6 +878,12 @@ class _BrowserSession:
 
     async def type_text(self, selector: str = None, text: str = "",
                         clear_first: bool = True) -> str:
+        """Type text into the element at a selector, or into the focused element, clearing it first by
+        default and pausing a little between keys.
+
+        Playwright raises when the field is not there, so reaching the end means the text went into
+        a real input, and the result says it is verified.
+        """
         page = await self._get_page()
         try:
             el = page.locator(selector).first if selector else page.locator(":focus")
@@ -840,6 +897,9 @@ class _BrowserSession:
             return f"Type error: {e}"
 
     async def scroll(self, direction: str = "down", amount: int = 500) -> str:
+        """Scroll the page with the mouse wheel: down by `amount` pixels, or up for any other
+        direction.
+        """
         page = await self._get_page()
         try:
             y = amount if direction == "down" else -amount
@@ -849,6 +909,7 @@ class _BrowserSession:
             return f"Scroll error: {e}"
 
     async def press(self, key: str) -> str:
+        """Press a key, given by its Playwright name such as "Enter"."""
         page = await self._get_page()
         try:
             await page.keyboard.press(key)
@@ -857,6 +918,7 @@ class _BrowserSession:
             return f"Key error: {e}"
 
     async def get_text(self) -> str:
+        """The visible text of the page body, cut to the first 4000 characters."""
         page = await self._get_page()
         try:
             text = await page.inner_text("body")
@@ -869,6 +931,9 @@ class _BrowserSession:
         return page.url
 
     async def fill_form(self, fields: dict) -> str:
+        """Fill several fields given as selector and value pairs, clearing each first, and report a
+        tick or a cross for each.
+        """
         page    = await self._get_page()
         results = []
         for selector, value in fields.items():
@@ -882,6 +947,10 @@ class _BrowserSession:
         return "Form filled: " + ", ".join(results)
 
     async def smart_click(self, description: str) -> str:
+        """Click something by its description. Tries the roles button, link, search box, text box, menu
+        item and tab by accessible name, then the visible text, the placeholder, and `alt`, `title`
+        or `aria-label` text. Says what matched, or that nothing was found.
+        """
         page = await self._get_page()
         for role in ("button", "link", "searchbox", "textbox", "menuitem", "tab"):
             try:
@@ -907,6 +976,9 @@ class _BrowserSession:
         return f"Could not find element: '{description}'"
 
     async def smart_type(self, description: str, text: str) -> str:
+        """Type into an input by its description. Tries the placeholder, the label, the text-box role
+        by name, any search box and a combo box. Says which one matched, or that no input was found.
+        """
         page = await self._get_page()
         candidates = [
             ("placeholder", page.get_by_placeholder(description, exact=False)),
@@ -928,6 +1000,7 @@ class _BrowserSession:
         return f"Could not find input: '{description}'"
 
     async def new_tab(self, url: str = "") -> str:
+        """Open a new tab and make it the active page, then go to `url` when one is given."""
         page = await self._get_page()
         ctx  = page.context
         new  = await ctx.new_page()
@@ -937,6 +1010,7 @@ class _BrowserSession:
         return "New tab opened."
 
     async def close_tab(self) -> str:
+        """Close the active tab and make the last remaining tab active, if there is one."""
         page = self._page
         if page and not page.is_closed():
             ctx   = page.context
@@ -947,6 +1021,9 @@ class _BrowserSession:
         return "No active tab to close."
 
     async def screenshot(self, path: str = None) -> str:
+        """Save a picture of the visible part of the page (not the whole scroll height) to `path`, by
+        default `jarvis_screenshot.png` on the Desktop.
+        """
         page = await self._get_page()
         try:
             save_path = path or str(Path.home() / "Desktop" / "jarvis_screenshot.png")
@@ -956,6 +1033,7 @@ class _BrowserSession:
             return f"Screenshot error: {e}"
 
     async def back(self) -> str:
+        """Go back one page in the tab's history (10 second limit) and report the new address."""
         page = await self._get_page()
         try:
             await page.go_back(timeout=10_000)
@@ -964,6 +1042,7 @@ class _BrowserSession:
             return f"Back error: {e}"
 
     async def forward(self) -> str:
+        """Go forward one page in the tab's history (10 second limit) and report the new address."""
         page = await self._get_page()
         try:
             await page.go_forward(timeout=10_000)
@@ -972,6 +1051,7 @@ class _BrowserSession:
             return f"Forward error: {e}"
 
     async def reload(self) -> str:
+        """Reload the page (15 second limit) and report its address."""
         page = await self._get_page()
         try:
             await page.reload(timeout=15_000)
@@ -1009,6 +1089,9 @@ class _SessionRegistry:
         return url
 
     def _get_or_create(self, browser_name: str) -> _BrowserSession:
+        """The session for a browser, starting one when there is none yet. Done under the lock so two
+        threads cannot start the same one.
+        """
         with self._lock:
             if browser_name not in self._sessions:
                 sess = _BrowserSession(browser_name)
@@ -1018,6 +1101,9 @@ class _SessionRegistry:
             return self._sessions[browser_name]
 
     def get(self, browser_name: str | None = None) -> _BrowserSession:
+        """The session for a browser name (aliases allowed). Without a name it uses the active browser,
+        else the system default. The browser becomes the active one.
+        """
         if not browser_name:
             browser_name = self._active_browser or _detect_default_browser()
         browser_name = _ALIASES.get(browser_name.lower().strip(), browser_name.lower().strip())
@@ -1026,12 +1112,14 @@ class _SessionRegistry:
         return sess
 
     def switch(self, browser_name: str) -> str:
+        """Make a browser the active one, starting it if needed."""
         browser_name = _ALIASES.get(browser_name.lower().strip(), browser_name.lower().strip())
         self._get_or_create(browser_name)
         self._active_browser = browser_name
         return f"Active browser → {browser_name}"
 
     def close_one(self, browser_name: str) -> str:
+        """Close one browser's session. If it was the active one, none is active afterwards."""
         with self._lock:
             sess = self._sessions.pop(browser_name, None)
         if sess:
@@ -1042,6 +1130,9 @@ class _SessionRegistry:
         return f"No active session for: {browser_name}"
 
     def close_all(self) -> str:
+        """Close every session and clear the active browser. A failure to close one does not stop the
+        rest. Returns the names that were closed.
+        """
         with self._lock:
             names    = list(self._sessions.keys())
             sessions = list(self._sessions.values())
@@ -1055,6 +1146,7 @@ class _SessionRegistry:
         return "All browsers closed: " + (", ".join(names) if names else "none")
 
     def list_sessions(self) -> str:
+        """List the open browsers and mark the active one."""
         with self._lock:
             if not self._sessions:
                 return "No active browser sessions."
@@ -1073,6 +1165,15 @@ def browser_control(
     player=None,
     session_memory=None,
 ) -> str:
+    """The browser tool the assistant calls. `parameters["action"]` says what to do and `browser` which
+    browser (the active one, else the default, when omitted).
+
+    `switch`, `list_browsers`, `close_all` and `close` act on the sessions. `go_to`, `search` and
+    `new_tab` may start a browser, with a time limit. The other actions (`click`, `type`, `scroll`,
+    `fill_form`, `smart_click`, `smart_type`, `get_text`, `get_url`, `press`, `close_tab`,
+    `screenshot`, `back`, `forward`, `reload`) drive the page of the active session. Always returns
+    a string, which is also logged to the player.
+    """
     params  = parameters or {}
     action  = str(params.get("action") or "").lower().strip()
     browser = params.get("browser", "").lower().strip() or None

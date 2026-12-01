@@ -61,6 +61,9 @@ class Cache:
         self._load()
 
     def _load(self) -> None:
+        """Load the saved rows from the cache file, keeping only dict values. A missing or unreadable
+        file leaves the cache empty.
+        """
         if not self.path or not self.path.exists():
             return
         try:
@@ -74,6 +77,11 @@ class Cache:
         return self._rows.get(key, {})
 
     def put(self, key: str, etag: str, body: Any) -> None:
+        """Store a response body with its ETag and the time. Keeps at most `CACHE_LIMIT` rows by
+        dropping the oldest, and writes the file atomically.
+
+        A write failure is ignored: a cache that cannot write is a slow cache, not a broken tool.
+        """
         if not self.path:
             return
         self._rows[key] = {"etag": etag, "body": body, "at": round(time.time(), 3)}

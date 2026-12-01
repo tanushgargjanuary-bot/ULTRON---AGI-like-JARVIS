@@ -170,6 +170,10 @@ class Shipper:
         return names
 
     def status(self) -> dict:
+        """The state of the repository for shipping: whether it is a git repository, the branch, the
+        changed files, how far ahead of and behind the remote it is, the remote, whether a token is
+        set, and `ready` when both a token and a repository exist.
+        """
         ahead = behind = 0
         code, out, _ = self.git("rev-list", "--left-right", "--count",
                                 f"{self.remote}/{self.branch()}...HEAD")

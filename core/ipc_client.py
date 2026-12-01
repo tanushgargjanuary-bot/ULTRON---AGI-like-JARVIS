@@ -112,6 +112,13 @@ class UltronIPCClient:
             self._release_transport("ipc_client.listen.close")
 
     async def _decode_frames(self):
+        """Read frames from the named pipe until it closes or a frame is wrong, and pass each payload
+        to the handlers registered for its channel.
+
+        A frame is a header (a magic byte, the channel, and a 4-byte length, little-endian) and then
+        that many bytes. A wrong magic byte, or a length over `MAX_PAYLOAD`, closes the session and
+        leaves a note in `core.failures`. A handler that raises is noted and the others still run.
+        """
         while self._connected and self._reader:
             try:
                 header = await self._reader.readexactly(HEADER_SIZE)

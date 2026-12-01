@@ -61,6 +61,11 @@ class HealthCenter:
         self._load()
 
     def _load(self) -> None:
+        """Read the saved health ledger (format version 1) and keep the issues and jobs whose id
+        matches their key. A missing file is fine. An unreadable one starts empty and says new
+        notices stay in memory only. Jobs that were queued or running when the app stopped are
+        marked interrupted, because threads do not survive a restart.
+        """
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or data.get("version") != 1:
@@ -97,6 +102,10 @@ class HealthCenter:
             self._persist_locked()
 
     def _persist_locked(self) -> bool:
+        """Write the ledger atomically (a temporary file, then a replace) and clear the storage error.
+        Returns False and records a storage error when it cannot be saved. The caller holds the
+        lock.
+        """
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             temp = self.path.with_name(self.path.name + ".tmp")
@@ -114,6 +123,9 @@ class HealthCenter:
             self._notifier = notifier if callable(notifier) else None
 
     def _notify(self, text: str) -> None:
+        """Send a notice to the registered callback, if there is one, outside the lock. A failing
+        callback is logged at debug level and ignored.
+        """
         with self._lock:
             callback = self._notifier
         if callback:
@@ -246,6 +258,8 @@ class HealthCenter:
         return self._set_issue_status(issue_id, "active")
 
     def _set_issue_status(self, issue_id: str, status: str) -> bool:
+        """Set an issue's status and update time, and save. Returns False when there is no such issue.
+        """
         with self._lock:
             row = self._issues.get(str(issue_id or "").strip())
             if row is None:
@@ -256,6 +270,9 @@ class HealthCenter:
             return True
 
     def issues(self, include_inactive: bool = False) -> list[dict]:
+        """Copies of the issues: the active ones, or all with `include_inactive`, active first and then
+        most recently seen first.
+        """
         with self._lock:
             rows = [dict(row) for row in self._issues.values()]
         if not include_inactive:
@@ -307,6 +324,9 @@ class HealthCenter:
                 self._jobs.pop(row.get("id"), None)
 
     def _update_job(self, job_id: str, **updates) -> dict:
+        """Update a job's fields and time, save, and return a copy of it ({} when there is no such
+        job).
+        """
         with self._lock:
             row = self._jobs.get(job_id)
             if row is None:
@@ -317,6 +337,14 @@ class HealthCenter:
             return dict(row)
 
     def _run_fix(self, job_id, path, reason, text, find, replace, player) -> None:
+        """The background worker for a repair proposal: stage the candidate and run the full
+        verification harness in a scratch copy, under the change lock, and record the result on the
+        job.
+
+        The result is ready for review (nothing applied; two confirmations in different channels are
+        still needed), verification failed (nothing changed), or failed with an error. It always
+        frees the repair slot, and reports the outcome to the activity log when there is a player.
+        """
         from core import self_change
         try:
             self._update_job(job_id, status="running", result="Staging candidate; running the full verification harness in a scratch copy.")
@@ -357,11 +385,13 @@ class HealthCenter:
                            type(error).__name__)
 
     def job(self, job_id: str) -> dict | None:
+        """A copy of one job by id, or None."""
         with self._lock:
             row = self._jobs.get(str(job_id or "").strip())
             return dict(row) if row else None
 
     def jobs(self) -> list[dict]:
+        """Copies of all jobs, newest first."""
         with self._lock:
             rows = [dict(row) for row in self._jobs.values()]
         return sorted(rows, key=lambda row: row.get("created", ""), reverse=True)
@@ -385,6 +415,7 @@ def get_health_center() -> HealthCenter:
 
 
 def reset_health_center_for_tests() -> None:
+    """Forget the shared health center so the next call builds a fresh one. For tests."""
     global _center
     with _center_lock:
         _center = None

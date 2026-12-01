@@ -60,6 +60,12 @@ _MP3 = "mp3_44100_128"
 
 
 class ElevenLabsTTS:
+    """Text to speech with ElevenLabs, streamed.
+
+    It asks for 24 kHz PCM, which goes straight to the speaker. A tier that refuses PCM is learned
+    once, and MP3 is used from then on; that is decoded here, so it needs PyAV.
+    """
+
     def __init__(self, cfg: dict):
         self.key = (cfg.get("api_key") or "").strip()
         self.voice_id = (cfg.get("voice_id") or "").strip()
@@ -77,6 +83,9 @@ class ElevenLabsTTS:
         return {"xi-api-key": self.key, "Content-Type": "application/json"}
 
     def _payload(self, text: str) -> dict:
+        """The request body: the text, the model and the voice settings (stability and similarity). No
+        language is sent, because the model detects it.
+        """
         return {
             "text": text,
             "model_id": self.model,
@@ -86,6 +95,9 @@ class ElevenLabsTTS:
         }
 
     async def _stream_once(self, cl, text: str, fmt: str) -> AsyncIterator[bytes]:
+        """POST one streaming request for the voice in a given output format and yield the audio bytes
+        as they arrive. Raises `_HttpError` with the status and body on an error status.
+        """
         url = f"{API}/text-to-speech/{self.voice_id}/stream"
         async with cl.stream("POST", url, headers=self._headers(),
                              params={"output_format": fmt},
@@ -98,6 +110,12 @@ class ElevenLabsTTS:
                     yield piece
 
     async def speak(self, text: str, voice: str = "") -> AsyncIterator[bytes]:
+        """Stream the speech for `text` as audio chunks. `voice` overrides the saved voice. Raises
+        `RuntimeError` when no key or voice is set, and on an HTTP error.
+
+        A refusal of the PCM format (400, 401 or 422) means the tier does not allow it, so that is
+        remembered and the request is repeated as MP3.
+        """
         import httpx
 
         if voice:
@@ -129,6 +147,10 @@ class ElevenLabsTTS:
                 yield piece
 
     async def _emit(self, cl, text: str, fmt: str) -> AsyncIterator[bytes]:
+        """Turn one streamed response into chunks the speaker can play. PCM passes straight through,
+        cut into 2400-byte pieces (50 ms) so an interrupt acts quickly. MP3 is collected, decoded
+        off the event loop and cut into chunks.
+        """
         if fmt == _PCM:
             # Already 24 kHz mono 16-bit — exactly what the speaker wants, so it
             # goes straight through, sliced only for the interrupt granularity.
@@ -161,6 +183,9 @@ class ElevenLabsTTS:
                     for v in (r.json().get("voices") or [])]
 
     def probe(self) -> tuple[bool, str]:
+        """Check that the key works by listing the voices. Says the key was refused (401), that a voice
+        still has to be chosen (naming a few), or that it is ready with the voice and model.
+        """
         if not self.key:
             return False, "No API key set."
         try:
@@ -181,6 +206,8 @@ class ElevenLabsTTS:
 
 # ─────────────────────────────────────────────────────────────────────────────
 class _HttpError(Exception):
+    """An HTTP error answer from the service, with its status code and body."""
+
     def __init__(self, status: int, body: str):
         super().__init__(f"{status}")
         self.status, self.body = status, body

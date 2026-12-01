@@ -14,6 +14,10 @@ from typing import Any
 
 @dataclass(frozen=True)
 class PreflightReport:
+    """The result of checking a plan before it runs: whether it is ready, the blockers and warnings
+    (each with a code and what to do), and the tools checked.
+    """
+
     ready: bool
     blockers: list[dict[str, str]]
     warnings: list[dict[str, str]]
@@ -24,8 +28,16 @@ class PreflightReport:
 
 
 class PreflightDoctor:
+    """Checks a plan before it runs."""
+
     @staticmethod
     def check_plan(steps, workspace, has_api_key):
+        """Check each step of a plan and return a `PreflightReport`.
+
+        Among other checks: a project inspection tool or screenshot analysis needs a workspace, the
+        workspace must still exist, and `git_inspect` needs Git on the PATH. Anything that would
+        fail is a blocker with a code and a remediation, and the rest are warnings.
+        """
         from custom_jarvis.addon_runtime import INSPECTION_TOOLS
         from custom_jarvis.vision import VisionConfig
 
@@ -94,6 +106,11 @@ _PREVIOUS = (
 
 
 def extract_step_dependencies(tool_args: Any, current_step_id: int) -> set[int]:
+    """Find which earlier steps a step's arguments depend on, from references to a numbered step and
+    from words that mean "the previous result", in any string inside the arguments. Returns step
+    numbers below the current one. Raises `ValueError` when the arguments are too large to scan
+    (over 10,000 items).
+    """
     found = set()
     pending = [tool_args]
     count = 0
@@ -121,6 +138,11 @@ def extract_step_dependencies(tool_args: Any, current_step_id: int) -> set[int]:
 def classify_step_failure(
     step_id, tool_name, error, metadata, prior_failures, dependencies
 ):
+    """Say whether a step's failure is a root cause or a symptom of an earlier one. It is a cascaded
+    symptom when it depends on a step that already failed, unless its error code is absolute
+    (desktop unavailable, denied, workspace boundary, permission denied or state drift). Returns the
+    step, its classification, the root-cause step and the error code.
+    """
     code = metadata.get("error_code", "TOOL_FAILED")
     upstream = sorted(d for d in dependencies if d in prior_failures)
     absolute = code in {
@@ -146,12 +168,19 @@ def classify_step_failure(
 
 
 class CausalGraphTracker:
+    """Tracks which failures in a plan caused which, so a cascade is reported as one root cause and not
+    as many failures. Each incident is also saved in the knowledge store when one is given.
+    """
+
     def __init__(self, knowledge=None, task_id=None):
         self.knowledge = knowledge
         self.task_id = task_id or uuid.uuid4().hex
         self.failures = {}
 
     def record(self, step, error, metadata):
+        """Classify a failed step against the failures so far, remember it, save the incident in the
+        knowledge store when there is one, and return the classification.
+        """
         node = classify_step_failure(
             step.step_id,
             step.tool_name,
@@ -175,6 +204,10 @@ class CausalGraphTracker:
 
 
 class StateDriftGuard:
+    """Remembers each file's digest as it was observed, so a later write can be refused when the file
+    changed in between. `enforce_drift_check` switches it off.
+    """
+
     def __init__(self):
         self.enforce_drift_check = True
         self.last_observed_window_title = None
@@ -182,11 +215,15 @@ class StateDriftGuard:
         self.lock = threading.RLock()
 
     def reset(self):
+        """Forget every observed file digest and the last window title."""
         with self.lock:
             self.observed_file_digests.clear()
             self.last_observed_window_title = None
 
     def observe_file(self, target, digest=None):
+        """Remember a file's digest (computed when not given) as the state a later write must still
+        find.
+        """
         from custom_jarvis.evidence import file_digest
 
         target = Path(target).resolve()
@@ -194,6 +231,10 @@ class StateDriftGuard:
             self.observed_file_digests[target] = digest or file_digest(target)
 
     def unchanged(self, target):
+        """True when the file still has the digest observed for it. A file never observed, or a guard
+        that is switched off, counts as unchanged. A file that is gone or unreadable counts as
+        changed.
+        """
         from custom_jarvis.evidence import file_digest
 
         target = Path(target).resolve()

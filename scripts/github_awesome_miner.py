@@ -71,6 +71,9 @@ CATEGORIES = {
 
 @dataclass
 class VideoRecord:
+    """One YouTube video: its id, title, address, description, duration, view count and upload date.
+    """
+
     id: str
     title: str
     url: str
@@ -82,6 +85,10 @@ class VideoRecord:
 
 @dataclass
 class RepoMention:
+    """One mention of a GitHub repository in a video: the repository, the video, and the line it was
+    mentioned in.
+    """
+
     owner: str
     repo: str
     full_name: str
@@ -94,6 +101,10 @@ class RepoMention:
 
 @dataclass
 class RepoRecord:
+    """A mentioned repository with how many times it was mentioned, its categories, and a score for how
+    useful it looks to Ultron.
+    """
+
     full_name: str
     owner: str
     repo: str
@@ -190,6 +201,11 @@ def classify_repo(name: str, context: str) -> Tuple[List[str], int, str]:
 
 
 class GithubAwesomeMiner:
+    """Finds the GitHub repositories mentioned in a YouTube channel's videos: lists the videos, reads
+    their descriptions in parallel, extracts the repository mentions and exports a catalogue. The
+    list of videos is cached on disk.
+    """
+
     def __init__(self, cache_dir: Path = DEFAULT_CACHE_DIR):
         self.cache_dir = cache_dir
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -289,6 +305,7 @@ class GithubAwesomeMiner:
         return populated
 
     def save_video_cache(self, videos: List[VideoRecord]) -> None:
+        """Write the videos to the cache file as JSON."""
         data = [asdict(v) for v in videos]
         self.videos_cache_file.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"[Miner] Cached {len(videos)} videos to {self.videos_cache_file}")
@@ -397,6 +414,9 @@ class GithubAwesomeMiner:
 
 
 def main() -> None:
+    """Mine the channel: list its videos (`--channel`, `--limit`), read their descriptions with
+    `--workers` threads, extract the repositories and write the catalogue to `--output-json`.
+    """
     parser = argparse.ArgumentParser(description="Mine GitHub repositories from @GithubAwesome YouTube channel")
     parser.add_argument("--channel", default="https://www.youtube.com/@GithubAwesome/videos",
                         help="Channel or playlist URL")

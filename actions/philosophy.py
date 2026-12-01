@@ -113,6 +113,10 @@ def _list(_parameters=None) -> str:
 
 
 def _show(_parameters=None) -> str:
+    """Say what mind the assistant has now (its blend of voices) and the block added to its
+    instructions when a session starts. The voices change how it answers, never what it is allowed
+    to do.
+    """
     return _say([
         f"My mind right now: {philosophy.shares()}.",
         "",
@@ -129,6 +133,10 @@ def _unknown(name: str) -> str:
 
 
 def _adopt(parameters: dict) -> str:
+    """Adopt one voice, by name, as the main mind with a weight (0.6 by default) and say what the blend
+    is now, with the voice's maxim. Lists the voices when the name is missing or unknown.
+    Permissions are unchanged.
+    """
     name = str(parameters.get("voice") or parameters.get("name") or "").strip()
     if not name:
         return "Which mind? I have: " + _cast_names() + "."
@@ -145,6 +153,10 @@ def _adopt(parameters: dict) -> str:
 
 
 def _blend(parameters: dict) -> str:
+    """Set the mix of voices from text such as "Rick 40, Stark 40, Jarvis 20", where each number is
+    that voice's share, and say what the blend is now. Explains the format when it finds no voice
+    and number.
+    """
     text = str(parameters.get("weights") or parameters.get("voice") or "").strip()
     if not text:
         return ("Say the mix, for example 'Rick 40, Stark 40, Jarvis 20'. Each "
@@ -159,6 +171,10 @@ def _blend(parameters: dict) -> str:
 
 
 def _abilities(parameters: dict) -> str:
+    """Say what each voice brings (the first part of each of its moves) or, for one named voice, its
+    full description. All of them are methods that use tools which already exist, through the same
+    gate.
+    """
     name = str(parameters.get("voice") or parameters.get("name") or "").strip()
     if not name:
         rows = []
@@ -184,6 +200,10 @@ def _reset(_parameters=None) -> str:
 
 
 def _rules(_parameters=None) -> str:
+    """State the rules of blending: the charter, the tie-break, the cap on voices (`MAX_VOICES`,
+    because the instruction is paid for on every request), the 40 percent limit on the adversary
+    voice, and that no voice adds a permission.
+    """
     return _say([
         philosophy.CHARTER,
         philosophy.TIE_BREAK,

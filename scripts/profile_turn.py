@@ -176,6 +176,11 @@ def build_stages() -> list[tuple[str, object]]:
 
 
 def main_profiled(rounds: int, top: int) -> int:
+    """Time each stage of the Python half of a turn (median and 95th percentile over `rounds`) and show
+    their sum. Then report the length of the system prompt in characters and as an estimated token
+    count, which is a cost the provider charges on every request, and print the top functions by
+    cumulative time from a profile.
+    """
     stages = build_stages()
 
     print(f"machine: {platform.platform()}  python {sys.version.split()[0]}")
@@ -236,6 +241,7 @@ def main_profiled(rounds: int, top: int) -> int:
 
 
 def cli() -> int:
+    """Command line: `--rounds` (200 by default) and `--top` (12 by default), run offscreen."""
     parser = argparse.ArgumentParser(description="profile the Python half of a turn")
     parser.add_argument("--rounds", type=int, default=200)
     parser.add_argument("--top", type=int, default=12)

@@ -22,6 +22,9 @@ from core.atomic_file import replace_with_retry
 from pathlib import Path
 
 def get_base_dir() -> Path:
+    """The folder the program runs from: next to the executable when frozen into one, otherwise the
+    project root (one level above `memory/`).
+    """
     if getattr(sys, "frozen", False):
         return Path(sys.executable).parent
     return Path(__file__).resolve().parent.parent
@@ -323,6 +326,9 @@ def get_turn_tuning() -> dict:
 
 
 def save_turn_tuning(values: dict) -> None:
+    """Save conversation-turn tuning values, merged over the ones already saved, in one settings
+    transaction.
+    """
     with _config_txn() as data:
         cur = data.get("turn_tuning")
         cur = dict(cur) if isinstance(cur, dict) else {}
@@ -781,6 +787,7 @@ def save_plugin_config(namespace: str, values: dict) -> None:
 
 
 def save_plugin_enabled(plugin_name: str, enabled: bool) -> None:
+    """Save whether one plugin is switched on, keeping the choices already saved for the others."""
     with _config_txn() as data:
         plugins_cfg = data.get("plugins_enabled")
         if not isinstance(plugins_cfg, dict):
@@ -899,6 +906,8 @@ def _patch_providers(**fields) -> None:
 
 
 def save_provider_mode(mode: str) -> None:
+    """Save the provider mode ("gemini" or "pipeline"). Anything else is saved as the Gemini mode.
+    """
     mode = (mode or "").strip().lower()
     _patch_providers(mode=mode if mode in (PROVIDER_MODE_GEMINI,
                                            PROVIDER_MODE_PIPELINE)

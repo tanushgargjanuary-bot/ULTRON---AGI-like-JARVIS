@@ -185,6 +185,10 @@ def _opt_text(value) -> Optional[str]:
 
 @dataclass
 class ActionRecord:
+    """One action file as the loader saw it: its name, description, parameter schema, handler and file,
+    whether it is valid, and the error when it is not.
+    """
+
     name: str
     description: str = ""
     parameters: dict = field(default_factory=lambda: dict(_DEFAULT_PARAMS))
@@ -206,6 +210,12 @@ class ActionRecord:
 
 
 class ActionRegistry:
+    """The actions that were found. Valid ones are kept by name, which is what the model is offered.
+
+    `get_tool_declarations` is what `main.py` calls when it builds the live session's configuration,
+    `run` calls one action, and `failures` reports the ones that did not load.
+    """
+
     def __init__(self, actions: dict[str, ActionRecord], logger: Callable[[str], None]):
         self._actions = actions          # name -> ActionRecord, VALID entries only
         self._all_records: list[ActionRecord] = []

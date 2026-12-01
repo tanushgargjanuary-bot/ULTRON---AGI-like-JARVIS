@@ -29,6 +29,9 @@ class GitError(RuntimeError):
 
 
 def _git(*args: str, cwd: Path | None = None, check: bool = True) -> str:
+    """Run git and return its output, stripped. Raises `GitError` with git's error text when it fails,
+    unless `check` is off.
+    """
     result = subprocess.run(
         ["git", *args], cwd=cwd, text=True, encoding="utf-8", errors="replace",
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
@@ -108,6 +111,9 @@ def _valid_commit(ref: str, root: Path) -> bool:
 
 
 def _print_entries(title: str, entries: list[tuple[str, str, str | None]]) -> None:
+    """Print a titled list of changed files with their status, showing a rename as `old -> new`, or
+    "none".
+    """
     print(f"\n{title} ({len(entries)}):")
     if not entries:
         print("  none")
@@ -126,6 +132,9 @@ def _commits(rev: str, root: Path) -> list[str]:
 
 
 def _bounded_patch(base: str, head: str, root: Path, max_lines: int) -> None:
+    """Print the committed branch changes against the base as a patch, file by file, stopping after
+    `max_lines` lines in all and saying so.
+    """
     span = _range(base, root)
     paths = _parse_name_status(_git("diff", "--name-status", "-z", f"{base}{span}{head}", cwd=root))
     if not paths:
@@ -156,6 +165,7 @@ def _bounded_patch(base: str, head: str, root: Path, max_lines: int) -> None:
 
 
 def _parser() -> argparse.ArgumentParser:
+    """The command-line parser: `--base`, `--patch`, `--max-lines` and `--ack`."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default="origin/main", help="local ref to compare with (default: origin/main)")
     parser.add_argument("--patch", action="store_true", help="print a bounded patch for committed branch changes")
@@ -166,6 +176,9 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _print_header(root: Path, branch: str, head: str, base: str) -> None:
+    """Print the report header: the repository, branch, HEAD, base, and the upstream branch (or that
+    none is configured).
+    """
     print("ULTRON AGENT WORKSPACE REPORT")
     print(f"Repository: {root}\nBranch: {branch}\nHEAD: {head[:12]}\nBase: {base}")
     try:
@@ -176,6 +189,9 @@ def _print_header(root: Path, branch: str, head: str, base: str) -> None:
 
 
 def _last_acknowledgement(state_file: Path) -> str | None:
+    """The HEAD recorded as reviewed last time, or None when there is no state file or it is
+    unreadable, with a warning in that case.
+    """
     if not state_file.exists():
         return None
     try:
@@ -220,6 +236,7 @@ def _print_incoming(base: str, root: Path) -> None:
 
 
 def _write_acknowledgement(state_file: Path, branch: str, head: str) -> None:
+    """Record HEAD as reviewed for this worktree only: the branch, the commit and the time."""
     state_file.parent.mkdir(parents=True, exist_ok=True)
     state_file.write_text(json.dumps({
         "branch": branch,
@@ -230,6 +247,14 @@ def _write_acknowledgement(state_file: Path, branch: str, head: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print a report for an agent starting work: the branch and HEAD, what changed since the last
+    acknowledgement, the committed changes against the base, the incoming changes, the uncommitted
+    changes, and a reminder of what to do next. `--patch` adds a bounded patch and `--ack` records
+    HEAD as reviewed.
+
+    It does not fetch, merge, edit tracked files or run tests. Returns 2 for a missing base ref or a
+    git error.
+    """
     parser = _parser()
     args = parser.parse_args(argv)
     if not 1 <= args.max_lines <= MAX_PATCH_LINES:

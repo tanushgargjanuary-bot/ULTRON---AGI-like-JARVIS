@@ -1,3 +1,16 @@
+"""The desktop window: a PyQt6 HUD with the animated face, the log, and the settings panels.
+
+Top to bottom: the colour palette `C`, which `apply_ui_accent` re-tints at run time; small widgets
+(system gauges, the typing activity log, the file drop zone, the camera preview); the overlays that
+open over the window (first-run setup, customize, tools, plugins, confirmations, audio devices,
+memory, providers, clipboard); `MainWindow`, which lays all of it out; and `JarvisUI`, the handle
+the rest of the program holds.
+
+Widgets are only touched on the Qt thread. Other threads go through `JarvisUI`, whose "Thread-safe"
+methods emit signals. Video playback and the animated face are optional: if their modules fail to
+import, that feature is switched off and the window still opens.
+"""
+
 from __future__ import annotations
 
 import json
@@ -102,6 +115,13 @@ _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
 
 
 class C:
+    """The colours the whole window draws with, as class attributes.
+
+    `apply_ui_accent` rewrites the accent-linked ones in place. Painting code therefore reads them
+    on every frame instead of keeping a copy, and `retheme_all_widgets` re-tints the widgets that
+    already hold them in a stylesheet.
+    """
+
     BG        = "#00060a"
     PANEL     = "#010d14"
     PANEL2    = "#010f18"
@@ -285,6 +305,13 @@ def _nvml_gpu_windows() -> float:
 
 
 class _SysMetrics:
+    """Sample CPU, memory, network, GPU and temperature on a background thread.
+
+    A daemon thread takes a reading every two seconds, so it never keeps the program alive.
+    `snapshot` returns the latest one. GPU and temperature read -1.0 when this machine cannot report
+    them.
+    """
+
     def __init__(self):
         self.cpu  = 0.0
         self.mem  = 0.0
@@ -317,6 +344,12 @@ class _SysMetrics:
             time.sleep(2.0)
 
     def _update(self):
+        """Take one reading and store it under the lock.
+
+        Network speed is megabytes per second since the previous call. GPU and temperature are the
+        costly probes, so they are refreshed only on every third call and the earlier values are
+        kept in between.
+        """
         cpu = psutil.cpu_percent(interval=None)
         mem = psutil.virtual_memory().percent
 
@@ -351,6 +384,11 @@ class _SysMetrics:
             self.tmp = tmp
 
     def _get_gpu(self) -> float:
+        """GPU load in percent, or -1.0 when it cannot be read.
+
+        Tries `pynvml` first (set up once, and given up on for good if it does not work here), then
+        the NVIDIA library through ctypes. Never starts a subprocess.
+        """
         # pynvml — subprocess-free; initialise once and reuse the handle.
         # Re-initialising NVML on every poll is slow, so cache it and stop
         # retrying pynvml entirely once it proves unavailable here.
@@ -395,6 +433,12 @@ class _SysMetrics:
         return -1.0   # N/A — zero subprocess on all platforms
 
     def _get_temp(self) -> float:
+        """CPU temperature in degrees Celsius, or -1.0 when it cannot be read.
+
+        Uses the sensors `psutil` reports, preferring the usual CPU ones. On Windows it falls back
+        to WMI, keeping one connection because making a new one on every poll is very slow, and
+        stops trying after the first failure.
+        """
         # psutil — works on Linux; occasionally Windows with driver support
         try:
             temps = psutil.sensors_temperatures()
@@ -426,6 +470,11 @@ class _SysMetrics:
         return -1.0   # N/A — zero subprocess on all platforms
 
     def snapshot(self) -> dict:
+        """Return the latest readings as a dict: `cpu`, `mem` and `gpu` in percent, `net` in MB/s,
+        `tmp` in degrees Celsius.
+
+        Safe to call from any thread. `gpu` and `tmp` are -1.0 when unavailable.
+        """
         with self._lock:
             return {
                 "cpu": self.cpu,
@@ -439,6 +488,14 @@ class _SysMetrics:
 _metrics = _SysMetrics()
 
 class HudCanvas(QWidget):
+    """The animated centre of the window: the holographic face, or a glowing core when the face is
+    switched off or cannot load.
+
+    A 60 Hz timer steps the animation (`_step`). Painting is throttled and skipped while the window
+    is hidden. The audio threads reach it through `set_audio_level`, `push_visemes` and
+    `set_expression`, which only assign attributes, so they can be called from any thread.
+    """
+
     def __init__(self, face_path: str, assistant_name: str = "", parent=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
@@ -629,6 +686,12 @@ class HudCanvas(QWidget):
         return expression_mod.with_tag(base, self._face_tag, 0.65,
                                       self._face_spoken)
     def _step(self):
+        """Advance the animation by one tick of the 60 Hz timer.
+
+        Takes the next mouth frames from the viseme schedule, lets the audio level decay and smooths
+        it, steps the face (or eases the fallback core), then asks for a repaint: about 30 times a
+        second while active, 20 while idle, and never while the window is hidden.
+        """
         self._tick += 1
         now = time.time()
 
@@ -939,6 +1002,8 @@ class HudCanvas(QWidget):
                        Qt.AlignmentFlag.AlignCenter, name)
 
     def paintEvent(self, _):
+        """Draw one frame: the dot grid, the face (or the core), the status text and the waveform.
+        """
         p = QPainter(self)
         if not p.isActive():      # device not ready (e.g. 0-size during layout) — skip cleanly
             return
@@ -1040,6 +1105,9 @@ class HudCanvas(QWidget):
         p.end()   # end deterministically so the backing store never flushes an active painter
 
 class MetricBar(QWidget):
+    """A small gauge for one system reading: a label, a text value and a bar that changes colour above
+    65 and above 85 percent.
+    """
 
     def __init__(self, label: str, color: str = C.PRI, parent=None):
         super().__init__(parent)
@@ -1051,6 +1119,9 @@ class MetricBar(QWidget):
         self.setMinimumWidth(80)
 
     def set_value(self, pct: float, text: str):
+        """Set the bar (0 to 100, clamped) and its text. Does nothing, and skips the repaint, when
+        neither changed.
+        """
         v = max(0.0, min(100.0, pct))
         if v == self._value and text == self._text:
             return          # unchanged — skip the repaint
@@ -1059,6 +1130,7 @@ class MetricBar(QWidget):
         self.update()
 
     def paintEvent(self, _):
+        """Draw the rounded box, the label, the bar and the value text."""
         p = QPainter(self)
         if not p.isActive():
             return
@@ -1101,6 +1173,13 @@ class MetricBar(QWidget):
         p.end()
 
 class LogWidget(QTextEdit):
+    """The activity log: a read-only text box that types each line out one character at a time.
+
+    Lines are queued, so a burst does not fall far behind. A line that repeats the last one is
+    collapsed into a "(previous line xN)" note at counts 2, 4, 8 and so on. How a line starts
+    ("you:", the assistant's name, "file:", ...) picks its colour. Only the last 600 lines are kept.
+    """
+
     _sig = pyqtSignal(str)
 
     def __init__(self, parent=None):
@@ -1152,6 +1231,11 @@ class LogWidget(QTextEdit):
         self._sig.emit(text)
 
     def _enqueue(self, text: str):
+        """Queue a line for typing.
+
+        A repeat of the previous line is not queued again. A "(previous line xN)" note is queued
+        when the repeat count reaches 2, 4, 8, ..., so a flood of one message stays short.
+        """
         if text == self._last_text:
             self._last_count += 1
             if self._last_count & (self._last_count - 1) == 0:   # 2, 4, 8, 16 ...
@@ -1165,6 +1249,11 @@ class LogWidget(QTextEdit):
             self._next()
 
     def _next(self):
+        """Take the next queued line, choose its colour from how it starts, and start typing it.
+
+        Types faster (no delay between characters) when four or more lines are waiting, so a
+        reconnect burst does not fall seconds behind.
+        """
         if not self._queue:
             self._typing = False
             return
@@ -1183,6 +1272,9 @@ class LogWidget(QTextEdit):
         self._tmr.start(6 if len(self._queue) < 4 else 0)
 
     def _step(self):
+        """Type the next character of the current line in its colour. At the end of the line, finish it
+        and queue the next one 20 ms later.
+        """
         if self._pos < len(self._text):
             ch  = self._text[self._pos]
             cur = self.textCursor()
@@ -1272,6 +1364,10 @@ def _fmt_size(size: int) -> str:
 
 
 class FileDropZone(QWidget):
+    """A strip where a file or folder is dropped, or picked by clicking. Emits `file_selected` with the
+    path.
+    """
+
     file_selected = pyqtSignal(str)
 
     def __init__(self, parent=None):
@@ -1294,6 +1390,9 @@ class FileDropZone(QWidget):
         layout.addWidget(self._canvas)
 
     def _animate(self):
+        """Step the marching-ants border, but only while the pointer or a drag is over the zone, so an
+        idle window does not repaint it 25 times a second.
+        """
         # The marching-ants dashed border is only meaningful while the user is
         # hovering or dragging a file over the zone. When idle, skip the repaint
         # entirely instead of redrawing the whole zone 25×/s forever — that idle
@@ -1304,6 +1403,7 @@ class FileDropZone(QWidget):
         self._canvas.update()
 
     def dragEnterEvent(self, e: QDragEnterEvent):
+        """Accept a drag that carries files or links, and highlight the zone."""
         if e.mimeData().hasUrls():
             e.acceptProposedAction()
             self._drag_over = True; self._canvas.update()
@@ -1312,6 +1412,7 @@ class FileDropZone(QWidget):
         self._drag_over = False; self._canvas.update()
 
     def dropEvent(self, e: QDropEvent):
+        """Take the first dropped item if it is a file or a folder."""
         self._drag_over = False
         urls = e.mimeData().urls()
         if urls:
@@ -1337,6 +1438,11 @@ class FileDropZone(QWidget):
         self._current_file = None; self._canvas.update()
 
     def _browse(self):
+        """Ask whether to pick a file or a folder, then open the matching dialog.
+
+        Qt has no single dialog for both, and a folder is what the coding model works on. Does
+        nothing if the menu or the dialog is cancelled.
+        """
         # Qt has no single dialog that picks "a file or a folder", so the click
         # asks which — a folder is what the coding model works on.
         menu = QMenu(self)
@@ -1378,11 +1484,18 @@ class FileDropZone(QWidget):
 
 
 class _DropCanvas(QWidget):
+    """The painted surface of a `FileDropZone`: the idle hint, the drag-over prompt, or the chosen
+    file's icon, name and size.
+    """
+
     def __init__(self, zone: FileDropZone):
         super().__init__(zone)
         self._z = zone
 
     def paintEvent(self, _):
+        """Draw the zone's background and border, then one of three faces: the chosen file, the
+        drag-over prompt, or the idle hint.
+        """
         p = QPainter(self)
         if not p.isActive():
             return
@@ -1413,6 +1526,9 @@ class _DropCanvas(QWidget):
         p.end()
 
     def _paint_idle(self, p, W, H, hover):
+        """Draw the upload arrow and the "Drop a file or folder or Click to Browse" hint, brighter
+        while the pointer is over it.
+        """
         cx, cy = W / 2, H / 2
         col = qcol(C.PRI_DIM if not hover else C.PRI)
         p.setPen(QPen(col, 2)); p.setBrush(Qt.BrushStyle.NoBrush)
@@ -1430,6 +1546,7 @@ class _DropCanvas(QWidget):
                    "Images · Video · Audio · PDF · Docs · Code · Project folders")
 
     def _paint_drag_over(self, p, W, H):
+        """Draw the "Release to load" prompt under a down arrow."""
         cx, cy = W / 2, H / 2
         p.setFont(QFont("Courier New", 20))
         p.setPen(QPen(qcol(C.PRI), 1))
@@ -1439,6 +1556,12 @@ class _DropCanvas(QWidget):
         p.drawText(QRectF(0, cy + 12, W, 16), Qt.AlignmentFlag.AlignCenter, "Release to load")
 
     def _paint_file(self, p, W, H):
+        """Draw the chosen item: an icon for its kind, its name (cut after 34 characters), its type and
+        size.
+
+        A folder shows its file count instead (capped at 5000+), and a file that was removed after
+        it was chosen shows "gone".
+        """
         path = Path(self._z._current_file)
         cat  = _file_category(path)
         icon, icon_col = _FILE_ICONS.get(cat, _FILE_ICONS["unknown"])
@@ -1483,6 +1606,9 @@ class _DropCanvas(QWidget):
         p.drawText(QRectF(W - 34, 0, 28, H), Qt.AlignmentFlag.AlignCenter, "✕")
 
     def mousePressEvent(self, e):
+        """A click on the clear mark at the right edge removes the chosen file. A click anywhere else
+        is passed on to the zone.
+        """
         z = self._z
         if z._current_file and e.pos().x() > self.width() - 34:
             z.clear_file()
@@ -1540,6 +1666,9 @@ class _CameraPreview(QWidget):
         self.hide()
 
     def show_frame(self, img_bytes: bytes) -> None:
+        """Show a captured frame (image bytes) scaled to fit, bring the preview to the front, and let
+        it dismiss itself after 6 seconds.
+        """
         px = QPixmap()
         px.loadFromData(img_bytes)
         if not px.isNull():
@@ -1793,6 +1922,10 @@ class SetupOverlay(QWidget):
         return next((e for e in self._catalog if e["id"] == service), self._catalog[0])
 
     def _on_service_changed(self, _index: int):
+        """Fill the address and model boxes with the chosen provider's defaults.
+
+        A local provider needs no key, so its key box is disabled and cleared.
+        """
         entry = self._current_entry()
         values = entry.get("values") or {}
         self._base_input.setText(str(values.get("base_url", "") or ""))
@@ -1807,6 +1940,12 @@ class SetupOverlay(QWidget):
             self._prov_key_input.clear()
 
     def _add_provider(self):
+        """Check the address, model and key typed for a provider and add it to the list that will be
+        saved.
+
+        Shows the first problem under the form and adds nothing. Adding the same provider again
+        replaces the earlier entry.
+        """
         entry = self._current_entry()
         base = self._base_input.text().strip()
         model = self._model_input.text().strip()
@@ -1847,6 +1986,12 @@ class SetupOverlay(QWidget):
         self._refresh_added()
 
     def _refresh_added(self):
+        """Rebuild the list of added providers, one row each with a button to remove it.
+
+        Old rows are hidden and unparented before they are deleted. Taking a widget out of the
+        layout is not enough: `deleteLater` only queues the deletion, and a ghost of the previous
+        row stayed on screen until the next event-loop turn.
+        """
         while self._added_box.count():
             item = self._added_box.takeAt(0)
             widget = item.widget()
@@ -1884,6 +2029,9 @@ class SetupOverlay(QWidget):
 
     # ── operating system ─────────────────────────────────────────────────────
     def _sel_os_btn(self, key: str):
+        """Remember the chosen operating system and highlight its button; the other two are drawn
+        plain.
+        """
         self._sel_os = key
         pal = {"windows": (C.PRI, "#001a22"), "mac": (C.ACC2, "#1a1400"),
                "linux": (C.GREEN, "#001a0d")}
@@ -1928,6 +2076,11 @@ class SetupOverlay(QWidget):
         """)
 
     def _submit(self):
+        """Finish setup. Needs a Gemini key or at least one added provider; otherwise it shows an error
+        and marks the key box.
+
+        Emits `done` with the operating system, the key and the added providers.
+        """
         key = self._key_input.text().strip()
         if not key and not self._added:
             self._error.setText("Enter a Gemini key, or add at least one provider.")
@@ -1966,6 +2119,9 @@ class HueWheel(QWidget):
         return QColor.fromHsvF(self._hue, 1.0, 1.0).name()
 
     def set_color(self, hex_str: str):
+        """Move the handle to the hue of a hex colour. Ignores text that is not a colour, and greys,
+        which have no hue.
+        """
         c = QColor((hex_str or "").strip())
         if c.isValid() and c.hsvHueF() >= 0:
             self._hue = c.hsvHueF()
@@ -1985,6 +2141,9 @@ class HueWheel(QWidget):
 
     # ── drawing ──────────────────────────────────────────────────────────────
     def paintEvent(self, _):
+        """Draw the rainbow ring, the preview circle (the chosen hue) inside it, and the draggable
+        handle on the ring.
+        """
         p = QPainter(self)
         if not p.isActive():
             return
@@ -2018,18 +2177,21 @@ class HueWheel(QWidget):
 
     # ── fare ─────────────────────────────────────────────────────────────────
     def mousePressEvent(self, e):
+        """Start a drag: jump to the hue under the pointer and announce it with `hue_picked`."""
         self._drag = True
         self._hue  = self._hue_from_pos(e.position())
         self.update()
         self.hue_picked.emit(self.color())
 
     def mouseMoveEvent(self, e):
+        """While dragging, follow the pointer and announce each new hue with `hue_picked`."""
         if self._drag:
             self._hue = self._hue_from_pos(e.position())
             self.update()
             self.hue_picked.emit(self.color())
 
     def mouseReleaseEvent(self, e):
+        """End the drag and announce the final hue with `hue_committed`."""
         if self._drag:
             self._drag = False
             self.hue_committed.emit(self.color())
@@ -2368,6 +2530,9 @@ class CustomizeOverlay(QWidget):
             f"automatic — {int(round(self._cur_scale * 100))}% — restart to apply")
 
     def _refresh_scale_btns(self):
+        """Check the scale button that matches the current scale (and the Auto button when auto mode is
+        on), and draw the others plain.
+        """
         if getattr(self, "_auto_btn", None) is not None:
             self._auto_btn.setChecked(bool(getattr(self, "_auto_mode", False)))
         for value, btn in self._scale_btns.items():
@@ -2387,6 +2552,11 @@ class CustomizeOverlay(QWidget):
 
     # ── theme and colour flow ────────────────────────────────────────────────
     def _choose_theme(self, theme_id: str):
+        """Select a theme in the drop-down by its id.
+
+        Selecting the theme that is already current sends no Qt signal, so the handler is called
+        directly.
+        """
         index = self._theme_combo.findData(theme_id)
         if index >= 0:
             if self._theme_combo.currentIndex() == index:
@@ -2404,6 +2574,9 @@ class CustomizeOverlay(QWidget):
             self._set_color(preset["accent"], update_wheel=True, preview=True)
 
     def _mark_custom_theme(self):
+        """Switch the theme drop-down to "custom" without triggering its change handler. Used when the
+        colour is set by hand.
+        """
         self._sel_theme = "custom"
         if getattr(self, "_theme_combo", None) is not None:
             index = self._theme_combo.findData("custom")
@@ -2435,6 +2608,9 @@ class CustomizeOverlay(QWidget):
         self._set_color(hx, update_wheel=False)
 
     def _on_hex_edited(self, text: str):
+        """Apply a typed colour once it is a full `#rrggbb` value: mark the theme custom, move the
+        wheel and preview it. Anything shorter or invalid is ignored while the user is still typing.
+        """
         t = text.strip().lower()
         if t.startswith("#") and len(t) == 7:
             try:
@@ -2445,6 +2621,9 @@ class CustomizeOverlay(QWidget):
             self._set_color(t, update_wheel=True, preview=True)
 
     def _cancel(self):
+        """Close without saving. Undoes a live preview by restoring the colour and theme the panel was
+        opened with, and resets the theme box and its tooltip.
+        """
         # If a preview was applied, revert to the colour/theme from launch.
         if self.on_preview and self._sel_color != self._initial_color:
             self.on_preview(self._initial_color)
@@ -2554,6 +2733,11 @@ class ToolsOverlay(QWidget):
             self._tabs.addTab(self._build_tab(items), category.upper())
 
     def _build_tab(self, entries) -> QWidget:
+        """Build one tab page that lists the given tools, one wrapped line each.
+
+        Available tools are drawn brighter than unavailable ones, and bridges use the accent colour
+        when available.
+        """
         page = QWidget()
         inner = QVBoxLayout(page)
         inner.setContentsMargins(10, 8, 10, 8)
@@ -2626,6 +2810,11 @@ class PluginManagerOverlay(QWidget):
         self.adjustSize()
 
     def _build_row(self, p: dict) -> QHBoxLayout:
+        """Build one plugin's row: its name and an ON/OFF button.
+
+        A broken plugin shows its file name with a warning, a disabled BROKEN button, and its error
+        as the tooltip.
+        """
         row = QHBoxLayout(); row.setSpacing(6)
 
         label_text = p["name"] if p["valid"] else f"{p['name']}  (⚠ {p['file']})"
@@ -2656,6 +2845,7 @@ class PluginManagerOverlay(QWidget):
         return row
 
     def _style_toggle(self, btn: QPushButton, enabled: bool):
+        """Draw the toggle button as ON (green) or OFF (dim)."""
         if enabled:
             btn.setText("ON")
             btn.setStyleSheet(f"""
@@ -2691,6 +2881,8 @@ class _HudOverlay(QWidget):
     overlay positioned with _centre_overlay needs this."""
 
     def hideEvent(self, e):
+        """Repaint the part of the parent this overlay was covering, just before it stops covering it.
+        """
         p = self.parentWidget()
         if p is not None:
             # Repaint exactly what we were covering, before we stop covering it.
@@ -2698,6 +2890,7 @@ class _HudOverlay(QWidget):
         super().hideEvent(e)
 
     def closeEvent(self, e):
+        """Repaint the part of the parent this overlay was covering, then close."""
         p = self.parentWidget()
         if p is not None:
             p.update(self.geometry())
@@ -3140,6 +3333,10 @@ class AudioDeviceOverlay(_HudOverlay):
             self._active[2].setValue(max(0, min(100, value)))
 
     def _on_result(self, text: str, good: bool):
+        """Show the result of a device test: re-enable the test button, reset and hide its level meter,
+        and put the text in its label (accent colour for success, dim for failure). Ignored when no
+        test is running.
+        """
         if not self._active:
             return
         button, label, meter = self._active
@@ -3153,6 +3350,11 @@ class AudioDeviceOverlay(_HudOverlay):
         label.setText(text)
 
     def _apply(self):
+        """Save the chosen input and output devices and close.
+
+        Emits `picked` only when a choice changed, so pressing Apply with no change does not cost a
+        reconnect.
+        """
         from memory.config_manager import (
             get_input_device, get_output_device,
             save_input_device, save_output_device,
@@ -3259,6 +3461,13 @@ class MemoryOverlay(_HudOverlay):
         self.update()
 
     def _rebuild(self):
+        """Redraw the panel: a header, the number of stored facts, then every fact (newest first) in a
+        scrolling list, each with a button to forget it.
+
+        The size is settled again on the next event-loop turn (`_settle`), because the first size
+        hint is not final. That is harmless when the first pass was right, since `_settle` can be
+        repeated.
+        """
         before = self.geometry()
         self._clear_layout()
 
@@ -3356,6 +3565,11 @@ class MemoryOverlay(_HudOverlay):
         QTimer.singleShot(0, lambda g=before: self._settle(g))
 
     def _forget(self, category: str, key: str):
+        """Delete one remembered fact, then rebuild the list on the next event-loop turn.
+
+        Rebuilding inside the click handler would destroy the very button that sent the signal, and
+        Qt may still touch the sender after the slot returns.
+        """
         from memory.memory_manager import forget
         forget(key, category)
         # Rebuild on the NEXT event-loop turn, not inside this click handler.
@@ -3386,6 +3600,9 @@ class _ScrollSafeCombo(QComboBox):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
     def wheelEvent(self, e):
+        """Change the selection with the wheel only when the box has focus, so scrolling the panel does
+        not change a setting by accident.
+        """
         if self.hasFocus():
             super().wheelEvent(e)
         else:
@@ -3646,6 +3863,9 @@ class ProvidersOverlay(_HudOverlay):
 
     # ── pieces ───────────────────────────────────────────────────────────────
     def _mode_card(self, title: str, body: str, value: str) -> QPushButton:
+        """Build one of the two large mode buttons (a title and a description) that selects `value`
+        when clicked.
+        """
         b = QPushButton()
         b.setCheckable(True)
         b.setMinimumHeight(84)
@@ -3657,6 +3877,7 @@ class ProvidersOverlay(_HudOverlay):
         return b
 
     def _refresh_cards(self) -> None:
+        """Highlight the mode card that matches the current mode and draw the other plain."""
         for card in (self._card_gemini, self._card_local):
             on = card.property("modeValue") == self._mode
             card.setChecked(on)
@@ -3772,6 +3993,12 @@ class ProvidersOverlay(_HudOverlay):
         threading.Thread(target=lambda: fn(values, report), daemon=True).start()
 
     def _on_models_ready(self, pid: str, items: list) -> None:
+        """Fill a provider's model (or voice) drop-down with the list the server returned, keeping the
+        current choice, and say how many were found.
+
+        The list is cached even when the panel is hidden. Does nothing else when the panel is hidden
+        or the provider has no drop-down.
+        """
         self._model_cache[pid] = list(items)
         if self.isHidden():
             return
@@ -3795,6 +4022,11 @@ class ProvidersOverlay(_HudOverlay):
                        f"found on this server — pick one above.", C.TEXT_DIM)
 
     def _set_mode(self, value: str) -> None:
+        """Switch between the two setups: Gemini Live, or the user's own pipeline.
+
+        Keeps what was typed, restyles the cards and rebuilds the body on the next event-loop turn.
+        Choosing the mode that is already on only restyles the cards.
+        """
         if value == self._mode:
             self._refresh_cards()
             return
@@ -3818,6 +4050,9 @@ class ProvidersOverlay(_HudOverlay):
 
     def _label(self, text: str, size: int = 8, colour: str = None,
                bold: bool = False) -> QLabel:
+        """Build a wrapped, transparent label in the panel's monospace font. The colour is
+        medium-bright unless one is given.
+        """
         lb = QLabel(text)
         lb.setWordWrap(True)
         lb.setFont(QFont("Courier New", size,
@@ -3827,6 +4062,9 @@ class ProvidersOverlay(_HudOverlay):
         return lb
 
     def _combo(self) -> QComboBox:
+        """Build a drop-down in the panel's style that ignores the mouse wheel unless it has focus
+        (`_ScrollSafeCombo`).
+        """
         box = _ScrollSafeCombo()
         box.setFont(QFont("Courier New", 8))
         box.setFixedHeight(29)
@@ -3841,6 +4079,7 @@ class ProvidersOverlay(_HudOverlay):
         return box
 
     def _line(self, text: str = "") -> QLineEdit:
+        """Build a one-line text box in the panel's style, filled with `text`."""
         w = QLineEdit(text)
         w.setFont(QFont("Courier New", 8))
         w.setFixedHeight(27)
@@ -3851,6 +4090,9 @@ class ProvidersOverlay(_HudOverlay):
         return w
 
     def _btn(self, text: str, slot, colour: str = None) -> QPushButton:
+        """Build a small outlined button in the panel's style that calls `slot` when clicked. `colour`
+        sets the text colour.
+        """
         b = QPushButton(text)
         b.setFixedHeight(25)
         b.setFont(QFont("Courier New", 7, QFont.Weight.Bold))
@@ -3985,6 +4227,7 @@ class ProvidersOverlay(_HudOverlay):
 
     # ── body ─────────────────────────────────────────────────────────────────
     def _clear(self, lay) -> None:
+        """Remove and delete every widget in a layout, going down into nested layouts."""
         while lay.count():
             item = lay.takeAt(0)
             w = item.widget()
@@ -3995,6 +4238,14 @@ class ProvidersOverlay(_HudOverlay):
                 self._clear(item.layout())
 
     def _rebuild_body(self) -> None:
+        """Redraw the body of the panel for the current mode, after keeping what is typed in the boxes.
+
+        A redraw can be triggered by something the person did not do: a model list arriving from a
+        background fetch, a slot changing. Each one replaces the widgets, and anything typed and not
+        yet saved went with them. A model name entered by hand came back empty on SAVE. In pipeline
+        mode it draws one box per slot, otherwise a note that Gemini needs no setup. Both end with
+        the background-request and coding boxes and the footer.
+        """
         # Keep whatever is in the boxes before they are destroyed.
         #
         # A redraw can be triggered by things the person did not do: a model
@@ -4028,6 +4279,13 @@ class ProvidersOverlay(_HudOverlay):
         self._update_footer()
 
     def _slot_box(self, slot: str, num: str, name: str, what: str) -> QWidget:
+        """Build the box for one pipeline slot: its drop-down of services and, once one is chosen, that
+        service's fields.
+
+        Services are marked as running on this computer or in the cloud, and "needs install" when
+        their package is missing. A model list is fetched in the background unless one is already
+        cached.
+        """
         head = self._label(f"{num}  {name}", 9, C.PRI, bold=True)
         w, lay = self._box([head, self._label(what, 7, C.TEXT_DIM)])
 
@@ -4064,6 +4322,10 @@ class ProvidersOverlay(_HudOverlay):
         return w
 
     def _slot_changed(self, slot: str, box: QComboBox) -> None:
+        """React to a new service picked for a slot: keep what was typed, apply the catalog entry's
+        ready-made values (pick Ollama and the address is already right), start fetching its models,
+        and rebuild on the next turn.
+        """
         sid = box.currentData() or ""
         self._remember_edits()
         self._pipe[slot] = sid
@@ -4075,6 +4337,21 @@ class ProvidersOverlay(_HudOverlay):
         QTimer.singleShot(0, self._rebuild_body)
 
     def _fields_into(self, lay, slot: str, sid: str) -> None:
+        """Add the fields of one service to a slot's box, filled from its stored settings, with the
+        TEST, REFRESH, MORE and INSTALL buttons that apply.
+
+        Everything is keyed by the service id, so two services of one provider never share a box or
+        a setting. Each field lands in one of three groups, decided here and not read back from Qt
+        afterwards (`isHidden()` is true for any widget that is not in a layout yet):
+
+        - shown now;
+        - carried: kept for saving but never drawn, because the catalog entry already answered it (the address of a ready-made entry, the key of a local server, the backend);
+        - advanced: drawn only behind MORE.
+
+        A cloud entry makes the key required whatever the provider declares, since a local server
+        takes none and "optional" misled people. The widgets are kept in `_edits` for `_values`, and
+        the carried and advanced keys in `_hidden`.
+        """
         from dataclasses import replace
 
         from providers.base import Field
@@ -4197,6 +4474,12 @@ class ProvidersOverlay(_HudOverlay):
         self._edits[pid] = fields
 
     def _make_widget(self, pid: str, f, value):
+        """Build the input for one provider field from its kind.
+
+        A choice becomes a drop-down (editable for the address, model and voice, with the stored
+        value added if it is not in the list). A switch becomes a no/yes drop-down. Anything else is
+        a text box, masked for a secret, with the hint as its placeholder.
+        """
         if f.kind == "choice":
             w = self._combo()
             choices = list(self._live_choices(pid, f.key) or f.choices)
@@ -4235,6 +4518,12 @@ class ProvidersOverlay(_HudOverlay):
         QTimer.singleShot(0, self._rebuild_body)
 
     def _sidecar_box_widget(self) -> QWidget:
+        """Build the box for background requests: the assistant's own requests (reading a document,
+        looking at the screen, writing code), as opposed to the conversation.
+
+        Lets the user send them to another model so they keep working when Gemini's text quota runs
+        out, and choose whether to try Gemini or the other one first.
+        """
         head = self._label("⚡  BACKGROUND REQUESTS", 9, C.PRI, bold=True)
         w, lay = self._box([head])
         lay.addWidget(self._label(
@@ -4335,6 +4624,9 @@ class ProvidersOverlay(_HudOverlay):
         return w
 
     def _sidecar_changed(self, _ix) -> None:
+        """Save the pick for background requests: apply the chosen entry's ready-made values, fetch its
+        models and rebuild the body.
+        """
         sid = self._sidecar_combo.currentData() or ""
         self._remember_edits()
         self._sidecar = sid
@@ -4344,6 +4636,9 @@ class ProvidersOverlay(_HudOverlay):
         QTimer.singleShot(0, self._rebuild_body)
 
     def _coding_changed(self, _ix) -> None:
+        """Save the pick for the model that writes code, the same way `_sidecar_changed` does for
+        background requests.
+        """
         sid = self._coding_combo.currentData() or ""
         self._remember_edits()
         self._coding = sid
@@ -4353,6 +4648,12 @@ class ProvidersOverlay(_HudOverlay):
         QTimer.singleShot(0, self._rebuild_body)
 
     def _update_footer(self) -> None:
+        """Say under the form what the current setup will do.
+
+        In Gemini Live mode nothing here changes the conversation. In pipeline mode it warns when
+        THINKING is empty (the assistant then falls back to Gemini Live), says which of the other
+        two is missing, or says that all three are set.
+        """
         if self._mode != "pipeline":
             self._footer.setText(
                 "Gemini Live. Nothing on this panel changes the conversation.")
@@ -4374,6 +4675,9 @@ class ProvidersOverlay(_HudOverlay):
 
     # ── actions ──────────────────────────────────────────────────────────────
     def _live_choices(self, pid: str, key: str) -> tuple:
+        """The choices a provider module offers for one field (its `choices_for(key)`), or an empty
+        tuple when it has none or the module cannot be loaded.
+        """
         try:
             decl = self._registry.get_declaration(pid)
             mod = __import__(f"providers.{decl['_module']}", fromlist=["choices_for"])
@@ -4383,6 +4687,13 @@ class ProvidersOverlay(_HudOverlay):
             return ()
 
     def _values(self, pid: str) -> dict:
+        """Read the boxes of one service into a dict of settings.
+
+        A field nobody can see never blanks out a stored setting. The widgets are rebuilt on every
+        redraw, and a redraw that raced a background fetch could recreate a hidden address as empty
+        and save it over a working one. Clearing a value is still possible, from a box that is on
+        screen.
+        """
         out = {}
         hidden = self._hidden.get(pid, set())
         stored = self._get_cfg(pid)
@@ -4423,6 +4734,13 @@ class ProvidersOverlay(_HudOverlay):
             lb.setStyleSheet(f"color: {colour}; background: transparent; border: none;")
 
     def _test(self, pid: str) -> None:
+        """Run the provider's own check (its `probe`) with the values in the boxes and show the result
+        next to it.
+
+        The boxes are read before Qt processes events, because a queued rebuild would delete them
+        and a deleted widget raises. When the check passes and the model says whether it can see
+        images, that answer is saved so the assistant is told the truth about its own eyes.
+        """
         # Read the boxes BEFORE letting Qt run. `processEvents` will happily
         # deliver a queued rebuild, which deletes the very widgets this is
         # about to read — and a deleted QWidget raises rather than returning
@@ -4453,6 +4771,12 @@ class ProvidersOverlay(_HudOverlay):
                 entry[0].setCurrentIndex(1 if seen else 0)
 
     def _list(self, pid: str) -> None:
+        """Ask a provider for its models (or voices) with the values in the boxes and put them in the
+        drop-down, keeping the current choice if it is still listed.
+
+        Shows how many were found, or the error. Reads the boxes before processing events, as
+        `_test` does.
+        """
         values = self._values(pid)          # before processEvents — see _test
         self._say(pid, "reading…", C.TEXT_DIM)
         QApplication.processEvents()
@@ -4518,6 +4842,13 @@ class ProvidersOverlay(_HudOverlay):
         threading.Thread(target=work, daemon=True).start()
 
     def _apply(self) -> None:
+        """Save everything on the panel in one write, drop the cached provider objects, and close.
+
+        Emits `changed` only when something the conversation engine was built from differs from when
+        the panel opened. A corrected model name, a new key or another voice counts, not only the
+        mode and the slots, because only then must the session be rebuilt. Background-request and
+        coding settings apply on the next call, with no reconnect.
+        """
         from memory.config_manager import save_providers
 
         # ONE write, not five. See save_providers for what the five cost.
@@ -4644,6 +4975,9 @@ class ClipboardPanel(QWidget):
         self.hide()
 
     def show_clipboard(self, text: str):
+        """Show a preview of the clipboard text (the first 58 characters) and dismiss it after 8
+        seconds.
+        """
         self._clip_text = text
         preview = text[:58].replace('\n', ' ')
         if len(text) > 58:
@@ -4754,6 +5088,12 @@ class PluginSettingsOverlay(QWidget):
         w.setStyleSheet(f"color: {color}; background: transparent;")
         return w
 
+    # Add one plugin's section to the form: its title, one input per declared field (choice, toggle,
+    # or text or password), a test button when the plugin supplies an action, a status line and a
+    # divider.
+    #
+    # Inputs start from the saved value, else the field's default. Fields without a key are skipped.
+    # The widgets are recorded in `_widgets` and `_types` for `_gather`.
     def _build_section(self, form: QVBoxLayout, sec: dict):
         ns     = sec.get("namespace") or sec.get("plugin") or "plugin"
         title  = sec.get("title") or ns
@@ -4834,6 +5174,7 @@ class PluginSettingsOverlay(QWidget):
         form.addWidget(line)
 
     def _style_toggle(self, btn: QPushButton):
+        """Draw a toggle as ON (accent colour) or OFF (dim) from its checked state."""
         on = btn.isChecked()
         btn.setText("ON" if on else "OFF")
         if on:
@@ -4845,6 +5186,9 @@ class PluginSettingsOverlay(QWidget):
 
     # ── data ──────────────────────────────────────────────────────────────────
     def _gather(self, ns: str) -> dict:
+        """Read the inputs of one plugin, by namespace, into a dict: the selected text of a choice, the
+        checked state of a toggle, or the trimmed text of a box.
+        """
         out = {}
         for (n, key), w in self._widgets.items():
             if n != ns:
@@ -4863,6 +5207,7 @@ class PluginSettingsOverlay(QWidget):
         save_plugin_config(ns, self._gather(ns))
 
     def _save_all(self):
+        """Save every section's settings and mark each one "Saved"."""
         for sec in self._sections:
             ns = sec.get("namespace") or sec.get("plugin")
             if ns:
@@ -4873,6 +5218,12 @@ class PluginSettingsOverlay(QWidget):
                     lbl.setStyleSheet(f"color: {C.PRI}; background: transparent;")
 
     def _run_action(self, ns: str):
+        """Run a plugin's test action on a background thread with the values typed in its section,
+        which are saved first.
+
+        The action may return `ok` or `(ok, message)`, and an exception counts as a failure. The
+        thread never touches a widget: it reports through the `_test_done` signal.
+        """
         sec = next((s for s in self._sections
                     if (s.get("namespace") or s.get("plugin")) == ns), None)
         if not sec:
@@ -4910,6 +5261,15 @@ class PluginSettingsOverlay(QWidget):
 
 
 class MainWindow(QMainWindow):
+    """The application window: a header bar, a left and a right panel around the animated HUD, two
+    drawers of switches, and the floating panels that open over it.
+
+    Widget work runs on the Qt thread. Other threads reach the window through `JarvisUI` and through
+    the signals declared at the top (log lines, state changes, content, coding-job updates,
+    reconfigure requests, camera frames). The few worker threads here, the camera loop and the
+    custom-operation runner, only emit signals.
+    """
+
     _log_sig        = pyqtSignal(str)
     _state_sig      = pyqtSignal(str)
     _content_sig    = pyqtSignal(str, str)   # (title, text) — thread-safe content display
@@ -5338,6 +5698,9 @@ class MainWindow(QMainWindow):
             self._cam_live_lbl.clear()
 
     def _on_cam_frame(self, data: bytes) -> None:
+        """Show a live camera frame (JPEG bytes) in the HUD's camera label, scaled to fit. Frames that
+        arrive before the label has a size are dropped.
+        """
         px = QPixmap()
         px.loadFromData(data)
         if not px.isNull():
@@ -5350,12 +5713,23 @@ class MainWindow(QMainWindow):
                 )
 
     def start_camera_stream(self) -> None:
+        """Start the live camera view: clear the stop flag, tell the window to show it, and read frames
+        on a background thread.
+        """
         self._cam_stop.clear()
         self._cam_stream_sig.emit(True)
         t = threading.Thread(target=self._cam_loop, daemon=True, name="cam-stream")
         t.start()
 
     def _cam_loop(self) -> None:
+        """Read the camera on a worker thread and send a JPEG frame to the window about 30 times a
+        second.
+
+        Uses the camera index saved in the settings (0 when that cannot be read), opens it with
+        DirectShow on Windows, and falls back to camera 0. Skips five warm-up frames and stops when
+        the stop flag is set. Always signals that the stream has ended, and never touches a widget
+        itself.
+        """
         try:
             import cv2
             # Reuse camera index detected by screen_processor (cached in api_keys.json)
@@ -5399,6 +5773,14 @@ class MainWindow(QMainWindow):
     # background thread never touches a widget.
     def _on_video_open(self, source: str, title: str, muted: bool,
                        audio_source: str = "") -> None:
+        """Start a video in the middle of the HUD from a file or an address, with a title and a mute
+        setting.
+
+        Without Qt's multimedia support it only says so in the log. The live camera is stopped,
+        because the two cannot share the centre. When `audio_source` is given, picture and sound
+        come from two sources and a timer keeps them in step. The microphone check is run again once
+        the video counts as playing.
+        """
         if not HAVE_VIDEO or not self._video_player:
             self.write_log("SYS: Video playback is not available in this Qt "
                            "install.")
@@ -5444,6 +5826,9 @@ class MainWindow(QMainWindow):
             pass
 
     def _on_video_close(self) -> None:
+        """Stop the video and its separate sound, clear their sources, return the centre to the normal
+        HUD and give the microphone back.
+        """
         if self._video_sync:
             self._video_sync.stop()
         for p in (self._video_player, self._video_sound):
@@ -5526,6 +5911,8 @@ class MainWindow(QMainWindow):
             self._set_video_muted(not out.isMuted())
 
     def _on_video_error(self, *_a) -> None:
+        """Log that the video could not be played, with Qt's reason when there is one, and close it.
+        """
         err = ""
         try:
             err = self._video_player.errorString()
@@ -5892,6 +6279,12 @@ class MainWindow(QMainWindow):
             self.showFullScreen()
 
     def resizeEvent(self, event):
+        """Keep the floating panels in place after a resize.
+
+        Re-centres the setup and customize panels, puts the camera preview in the bottom-right
+        corner of the HUD area, repositions the clipboard panel and the two drawers if they are
+        open, and refits the video.
+        """
         super().resizeEvent(event)
         cw = self.centralWidget()
         # Every floating panel goes through _place_overlay, which centres it and
@@ -5924,6 +6317,11 @@ class MainWindow(QMainWindow):
         self._fit_video()
 
     def _update_metrics(self):
+        """Refresh the left-panel gauges from the latest system readings.
+
+        Network shows in KB/s or MB/s with a full bar at 10 MB/s, GPU shows "N/A" when it cannot be
+        read, and the process count is shown or "--".
+        """
         snap = _metrics.snapshot()
 
         # CPU
@@ -5975,6 +6373,9 @@ class MainWindow(QMainWindow):
 
 
     def _build_header(self) -> QWidget:
+        """Build the top bar: the version, the setup (gear), controls and persona buttons, the
+        assistant's name and subtitle, and the clock and date.
+        """
         w = QWidget()
         w.setFixedHeight(54)
         w.setStyleSheet(f"background: {C.DARK}; border-bottom: 1px solid {C.BORDER_B};")
@@ -6206,6 +6607,9 @@ class MainWindow(QMainWindow):
         self._date_lbl.setText(time.strftime("%a %d %b %Y"))
 
     def _build_left_panel(self) -> QWidget:
+        """Build the left column: the SYS MONITOR gauges (CPU, MEM, NET, GPU, TMP), the uptime, process
+        count and operating system, and the status badges.
+        """
         w = QWidget()
         w.setFixedWidth(_LEFT_W)
         w.setStyleSheet(f"background: {C.DARK}; border-right: 1px solid {C.BORDER};")
@@ -6277,6 +6681,9 @@ class MainWindow(QMainWindow):
 
         return w
     def _build_right_panel(self) -> QWidget:
+        """Build the right column: the activity log, the file drop zone, the command input, the
+        INTERRUPT button and the microphone mute button.
+        """
         w = QWidget()
         w.setFixedWidth(_RIGHT_W)
         w.setStyleSheet(f"background: {C.DARK}; border-left: 1px solid {C.BORDER};")
@@ -6533,6 +6940,9 @@ class MainWindow(QMainWindow):
         return w
 
     def _custom_insight_menu(self):
+        """Pop up the menu of insight actions (view, review, dismiss or forget saved preferences) and
+        run the chosen one through `_custom_operation`. Menu work stays on the Qt thread.
+        """
         # All menu/widget work stays on the Qt main thread; actual work uses
         # the existing worker/signals bridge and real confirmation banner.
         menu = QMenu(self)
@@ -6554,6 +6964,13 @@ class MainWindow(QMainWindow):
             self._custom_operation("set_workspace", {"path": folder})
 
     def _custom_operation(self, operation, payload=None):
+        """Run one Custom JARVIS plugin operation on a worker thread and show its result in the content
+        panel and the log.
+
+        The worker is given a stand-in player whose methods only emit signals, because workers may
+        never touch widgets. A result whose state is "started" means the real result arrives
+        separately.
+        """
         from types import SimpleNamespace
         # Workers may only emit signals, never touch widgets.
         player = SimpleNamespace(
@@ -6598,6 +7015,9 @@ class MainWindow(QMainWindow):
         threading.Thread(target=work, daemon=True, name="wake-state-warm").start()
 
     def _toggle_drawer(self, checked: bool):
+        """Open the setup drawer (the gear button) under its button, closing the controls drawer first,
+        or hide it.
+        """
         if checked:
             self._close_controls()
             self._position_quick_drawer()
@@ -6607,6 +7027,9 @@ class MainWindow(QMainWindow):
             self._quick_drawer.hide()
 
     def _toggle_controls(self, checked: bool):
+        """Open the controls drawer, closing the setup panel first and refreshing the wake-word
+        buttons, or hide it.
+        """
         if checked:
             self._close_setup()
             self._refresh_wake_btns()   # cheap now: the state was warmed at boot
@@ -6639,6 +7062,8 @@ class MainWindow(QMainWindow):
             self._place_drawer(self._quick_drawer, 12)
 
     def _position_ctrl_drawer(self):
+        """Put the controls drawer under its own header button, at least 12 pixels from the left edge.
+        """
         # Under its own header button rather than under the other one's.
         if hasattr(self, "_ctrl_drawer"):
             left = 12
@@ -6650,6 +7075,9 @@ class MainWindow(QMainWindow):
             self._place_drawer(self._ctrl_drawer, left)
 
     def _build_input_row(self) -> QHBoxLayout:
+        """Build the row for typing: a box for a command or question (Enter sends it) and a send
+        button.
+        """
         row = QHBoxLayout(); row.setSpacing(5)
         self._input = QLineEdit()
         self._input.setPlaceholderText("Type a command or question…")
@@ -6965,6 +7393,7 @@ class MainWindow(QMainWindow):
     # talking to the assistant, in the user's own language.
 
     def _quiz_btn(self, text: str, primary: bool = False) -> QPushButton:
+        """Build a button for the quiz panel: plain, or highlighted when it is the main action."""
         b = QPushButton(text)
         b.setFont(QFont("Courier New", 8))
         b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -6983,6 +7412,9 @@ class MainWindow(QMainWindow):
         return b
 
     def _build_quiz_panel(self) -> QWidget:
+        """Build the quiz panel, hidden until a quiz starts: a title, the question counter, the
+        question, the answer area, a result note and a NEXT or FINISH button.
+        """
         w = QWidget()
         w.setObjectName("QuizPanel")
         w.setStyleSheet(f"""
@@ -7100,6 +7532,10 @@ class MainWindow(QMainWindow):
                 child.deleteLater()
 
     def _quiz_render(self):
+        """Show the current question: its counter and text, then one button per option for a
+        multiple-choice question, or a text box with an ANSWER button for an open one. Hides the
+        previous result.
+        """
         q = self._quiz["questions"][self._quiz["i"]]
         n, total = self._quiz["i"] + 1, len(self._quiz["questions"])
         self._quiz_count_lbl.setText(f"{n} / {total}")
@@ -7138,6 +7574,14 @@ class MainWindow(QMainWindow):
             field.setFocus()
 
     def _quiz_submit(self, given: str):
+        """Record an answer, mark it and show the result.
+
+        The quiz's grader, if there is one, gives True, False or None. Right and wrong are shown at
+        once. An open answer or a near miss (None) is left for the assistant to judge, because
+        marking it wrong here would be a guess. Disables the answer buttons and offers NEXT, or
+        FINISH on the last question. Ignored when no quiz is running or the question was already
+        answered.
+        """
         if self._quiz is None or self._quiz["answered"]:
             return
         self._quiz["answered"] = True
@@ -7181,6 +7625,7 @@ class MainWindow(QMainWindow):
         self._quiz_next_btn.setFocus()
 
     def _quiz_next(self):
+        """Go to the next question, or finish the quiz after the last one."""
         if self._quiz is None:
             return
         if self._quiz["i"] >= len(self._quiz["questions"]) - 1:
@@ -7190,6 +7635,14 @@ class MainWindow(QMainWindow):
             self._quiz_render()
 
     def _quiz_finish(self):
+        """End the quiz: hide the panel, log the score and hand the results to the assistant as a
+        message, the same way a dropped file arrives.
+
+        It is a message and not a tool result because the tool call that started the quiz ended
+        minutes ago. The message lists each question with the answer given, the answer expected and
+        whether it was right, flags the ones that still need marking, and says how to report back
+        and when a memory is worth keeping.
+        """
         if self._quiz is None:
             return
         topic = self._quiz["topic"]
@@ -7227,6 +7680,8 @@ class MainWindow(QMainWindow):
             threading.Thread(target=self.on_text_command, args=(msg,), daemon=True).start()
 
     def _build_footer(self) -> QWidget:
+        """Build the thin bottom bar: the key hints ([F4] Mute, [F11] Fullscreen) and the credit line.
+        """
         w = QWidget()
         w.setFixedHeight(22)
         w.setStyleSheet(f"background: {C.DARK}; border-top: 1px solid {C.BORDER};")
@@ -7243,6 +7698,14 @@ class MainWindow(QMainWindow):
         return w
 
     def _on_file_selected(self, path: str):
+        """React to a file or folder chosen in the drop zone: show it in the hint line, log it, and
+        tell the assistant about it from a background thread.
+
+        A folder is announced with `[FOLDER_UPLOADED]`, and the assistant is told to offer to
+        improve it with the coding model (`dev_agent`, mode "improve"). A file is announced with
+        `[FILE_UPLOADED]`, and the assistant asks what to do with it. Nothing is sent when no
+        text-command handler is set.
+        """
         self._current_file = path
         p    = Path(path)
         cat  = _file_category(p)
@@ -7302,6 +7765,13 @@ class MainWindow(QMainWindow):
             return False
 
     def _toggle_autostart(self):
+        """Switch "start with the computer" on or off for this operating system, and say what happened
+        in the log.
+
+        Windows uses the current user's Run registry key (value `JARVIS_AI`, preferring
+        `pythonw.exe` so no console opens), macOS a LaunchAgent plist, and Linux an autostart
+        `.desktop` file. A failure is logged and changes nothing else.
+        """
         currently_on = self._check_autostart()
         try:
             script = str(Path(__file__).resolve().parent / "main.py")
@@ -7359,6 +7829,7 @@ class MainWindow(QMainWindow):
             self._log.append_log(f"ERR: Auto-start failed — {e}")
 
     def _update_autostart_btn(self, enabled: bool):
+        """Draw the auto-start button as ON (green) or OFF (dim)."""
         if not hasattr(self, '_autostart_btn'):
             return
         if enabled:
@@ -7431,6 +7902,11 @@ class MainWindow(QMainWindow):
         return {"ready": ready, "enabled": enabled, "awake": True}
 
     def _refresh_wake_btns(self):
+        """Draw the wake-word buttons from the current wake state.
+
+        Not downloaded yet: a DOWNLOAD button and no sleep button. On: ON, plus a SLEEP NOW or WAKE
+        NOW button depending on whether it is awake. Off: OFF.
+        """
         if not hasattr(self, '_wake_btn'):
             return
         st = self._wake_state()
@@ -7488,6 +7964,12 @@ class MainWindow(QMainWindow):
 
 
     def _refresh_hud_btn(self):
+        """Show the chosen HUD style (animated face or reactor core) on its button, with a tooltip that
+        describes it and the other one.
+
+        Both states are drawn as active, because this is a choice between two things and not a
+        switch with a disabled side.
+        """
         from memory.config_manager import get_hud_style
         face = get_hud_style() == "face"
         # Neither state is "off", so both read as active — this is a choice
@@ -7524,6 +8006,12 @@ class MainWindow(QMainWindow):
             else "SYS: HUD switched to the reactor core.")
 
     def _toggle_ptt(self):
+        """Flip push-to-talk: save the new choice and tell the listener.
+
+        If the listener fails, the failure is logged and push-to-talk is saved as off. The window's
+        own shortcut is used only when the listener does not already cover the whole system (scope
+        is not "global").
+        """
         from memory.config_manager import (get_push_to_talk_enabled,
                                            save_push_to_talk_enabled)
         want = not get_push_to_talk_enabled()
@@ -7584,6 +8072,13 @@ class MainWindow(QMainWindow):
                 pass
 
     def _toggle_wake_word(self):
+        """Turn the wake word on or off.
+
+        The first time, the wake-word package and model are downloaded on a worker thread, the
+        button shows the download, and the word is switched on afterwards if that worked. The result
+        comes back through `_wake_dl_sig`. Once downloaded, this only flips the setting through the
+        `on_wake_toggle` callback.
+        """
         st = self._wake_state()
         if not st["ready"]:
             # First time: download openwakeword + model in a worker thread.
@@ -7651,6 +8146,7 @@ class MainWindow(QMainWindow):
             """)
 
     def _update_brief_btn(self, enabled: bool):
+        """Draw the morning-brief button as ON (green) or OFF (dim)."""
         if not hasattr(self, '_brief_btn'):
             return
         if enabled:
@@ -7677,6 +8173,12 @@ class MainWindow(QMainWindow):
     # ── Customization ────────────────────────────────────────────────────────────
 
     def _open_customize(self):
+        """Open the Customize panel (names, colour, theme, voice) filled from the saved settings and
+        centred in the window. A panel that is already open is hidden first.
+
+        Colour changes preview live through `_preview_ui_color`, saving goes to
+        `_apply_name_update`, and a requested restart goes to `_restart_app`.
+        """
         cfg = _read_full_config()
         if self._customize_overlay:
             self._customize_overlay.hide()
@@ -7890,6 +8392,12 @@ class MainWindow(QMainWindow):
             self._confirm_overlay = None
 
     def _on_confirm_answered(self, accepted: bool):
+        """Handle the user's answer to the confirmation banner: take the banner down first, then pass
+        the answer to `core.confirm.resolve`.
+
+        The banner goes first because resolving may shut the machine down, and a live widget should
+        not be in the middle of a callback then. A failure is logged.
+        """
         # Tear the banner down first: core.confirm.resolve() may be about to
         # shut the machine down, and a live widget mid-callback is not where you
         # want to be when that happens.
@@ -7901,6 +8409,8 @@ class MainWindow(QMainWindow):
             self._log.append_log(f"ERR: Confirmation failed — {e}")
 
     def _open_plugin_manager(self):
+        """Open the plugin manager panel for the plugins the program reports, centred in the window.
+        """
         plugins = self.get_plugins() if self.get_plugins else []
         cw = self.centralWidget()
         ov = PluginManagerOverlay(plugins, parent=cw)
@@ -7915,6 +8425,9 @@ class MainWindow(QMainWindow):
         self._plugin_manager_overlay = ov   # keep a reference so it isn't GC'd
 
     def _open_plugin_settings(self):
+        """Open the plugin settings panel for the sections the plugins declare, centred and at most 560
+        pixels tall.
+        """
         sections = self.get_plugin_settings() if self.get_plugin_settings else []
         cw = self.centralWidget()
         ov = PluginSettingsOverlay(sections, parent=cw)
@@ -7944,6 +8457,7 @@ class MainWindow(QMainWindow):
         self._position_clipboard_panel()
 
     def _position_clipboard_panel(self):
+        """Put the clipboard panel at the bottom centre of the window."""
         cw = self.centralWidget()
         pw = ClipboardPanel._W
         ph = self._clipboard_panel.sizeHint().height() or ClipboardPanel._H
@@ -7969,6 +8483,9 @@ class MainWindow(QMainWindow):
         self._set_muted(not self._muted)
 
     def _set_muted(self, muted: bool, note: str = ""):
+        """Set the mute state: update the HUD and the button, switch the state to MUTED or LISTENING,
+        and log it with an optional note. Does nothing when the state is unchanged.
+        """
         muted = bool(muted)
         if muted == self._muted:
             return
@@ -7983,6 +8500,7 @@ class MainWindow(QMainWindow):
             self._log.append_log("SYS: Microphone active." + (f" {note}" if note else ""))
 
     def _style_mute_btn(self):
+        """Draw the microphone button for the muted or the active state."""
         if self._muted:
             self._mute_btn.setText("🔇  MICROPHONE MUTED")
             self._mute_btn.setStyleSheet(f"""
@@ -8052,6 +8570,13 @@ class MainWindow(QMainWindow):
         ov.raise_()
 
     def _show_setup(self):
+        """Show the first-run setup panel, making sure there is only ever one.
+
+        The invalid-key path calls `prompt_reconfig` each time, and each call used to build another
+        panel on top of the last, with the older one still wired to the handler and whatever was
+        typed in it lost. An existing panel is reused, even before the window has been shown. The
+        panel is placed now and again on the next event-loop turn, when the window has a real size.
+        """
         # One panel, ever. The invalid-key path calls prompt_reconfig, and each
         # call used to build another SetupOverlay on top of the last one: two
         # identical panels, the older one still wired to the same handler, and
@@ -8123,6 +8648,11 @@ class MainWindow(QMainWindow):
 
 
 class _RootShim:
+    """The small part of a Tk-style root that `main.py` uses: `mainloop` runs the Qt event loop
+    (`main.py` calls `ui.root.mainloop()`), and `protocol` accepts window-close hooks and ignores
+    them.
+    """
+
     def __init__(self, app: QApplication):
         self._app = app
     def mainloop(self):
@@ -8204,6 +8734,17 @@ def _apply_ui_scale() -> None:
 
 
 class JarvisUI:
+    """The handle the rest of the program holds for the window. It builds the `QApplication` and the
+    `MainWindow` and shows it.
+
+    The callbacks the window needs (`on_text_command`, `on_interrupt`, `on_wake_toggle` and so on)
+    are properties that read and write the window's own. Methods that other threads may call say
+    "Thread-safe" at the start of their docstring and work by emitting a signal or storing one
+    value. `core/code_checks.py` lists exactly the public methods whose docstring starts with that
+    word as the `player` API the in-app agent may use, so start a docstring with it only for a
+    method that really is safe.
+    """
+
     def __init__(self, face_path: str, size=None):
         _apply_ui_scale()
         self._app = QApplication.instance() or QApplication(sys.argv)

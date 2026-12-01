@@ -6,6 +6,10 @@ from custom_jarvis.health_center import get_health_center
 
 
 def _render(center, include_inactive=False) -> str:
+    """Describe the health issues as text: how many are active, then up to 30 with id, status, summary,
+    how often and when last seen, the detail and the options (ignore, dismiss or fix), and any
+    storage error.
+    """
     rows = center.issues(include_inactive=include_inactive)
     active = [row for row in rows if row.get("status") == "active"]
     if not rows:
@@ -31,6 +35,10 @@ def _render(center, include_inactive=False) -> str:
 
 
 def _issue_status(center, action: str, issue_id: str) -> str:
+    """Change an issue's status with the health center's `ignore`, `dismiss` or `restore` and say what
+    that means: muted until restored; dismissed, though a later occurrence can reopen it; restored.
+    It says no code was changed. Needs a known issue id.
+    """
     if not issue_id:
         return "Give me the issue ID shown by health status."
     if not getattr(center, action)(issue_id):
@@ -44,6 +52,7 @@ def _issue_status(center, action: str, issue_id: str) -> str:
 
 
 def _job_list(center) -> str:
+    """List the background health-repair jobs (up to 20) with their id, status, issue and result."""
     rows = center.jobs()
     if not rows:
         return "There are no background health-repair jobs."
@@ -61,6 +70,12 @@ def _job_detail(center, job_id: str) -> str:
 
 
 def _start_fix(center, parameters: dict, issue_id: str, player=None) -> str:
+    """Start a background repair proposal for an issue, with a path, a reason and the change (text, or
+    find and replace).
+
+    It stages the candidate and runs the full verification harness in a scratch copy; it cannot
+    apply code or confirm for the user. Returns the job id to ask about.
+    """
     if not issue_id:
         return "Give me a detected issue ID from health status."
     try:

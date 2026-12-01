@@ -36,6 +36,10 @@ def _safe_label(value: object, limit: int = 100) -> str:
 
 
 def _render(models: list[LocalModelInfo]) -> str:
+    """List the local models found (at most 40) with provider, whether each is running or only on disk,
+    size in billions of parameters, tier and abilities (vision, code), and note how many were left
+    out.
+    """
     lines = [f"Local model inventory: {len(models)} model(s) found."]
     for model in models[:40]:
         name = _safe_label(model.name)

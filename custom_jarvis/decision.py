@@ -25,6 +25,7 @@ RISK_PENALTY = {"routine": 0.0, "guarded": 0.15, "confirm": 0.4, "blocked": 1.0}
 
 
 def _number(value: Any, name: str, low: float, high: float) -> float:
+    """Read a value as a finite number between `low` and `high`, or raise `ValueError` naming it."""
     try:
         number = float(value)
     except (TypeError, ValueError):

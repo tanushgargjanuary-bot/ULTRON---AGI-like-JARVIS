@@ -63,6 +63,11 @@ BROKEN: dict[str, str] = {}
 
 
 def _modules():
+    """Import each module named in `SCANNED` and yield it with its name.
+
+    A module that will not import is recorded in `BROKEN` and not skipped quietly, because the
+    citation map would silently lose its evidence and still look complete.
+    """
     for name in SCANNED:
         try:
             yield name, importlib.import_module(name)
@@ -84,6 +89,7 @@ def catalogue() -> list[dict]:
 
 
 def _known(course: str, unit: int, topic: str) -> bool:
+    """True when `topic` is listed in the given unit of the given course."""
     found = curriculum.subject(course)
     if found is None:
         return False

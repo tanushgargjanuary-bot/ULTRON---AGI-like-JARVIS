@@ -298,6 +298,9 @@ def http_status(err: str) -> int:
 
 
 def is_quota_error(err: str) -> bool:
+    """True when an error text means the quota is used up: HTTP 429 when a status can be read,
+    otherwise the words "resource_exhausted" or "exceeded your current quota".
+    """
     status = http_status(err)
     if status:
         return status == 429
@@ -526,6 +529,16 @@ def _carries_recording(contents) -> bool:
 
 
 async def _live_turn(parts: list, system: str, key: str, timeout_s: float) -> str:
+    """Do one call through the Live API and return the text of the reply.
+
+    Sends `parts` as a single user turn to an audio session with output transcription turned on, and
+    collects the transcript. Waits up to 30 seconds to connect and `timeout_s` for the reply, drains
+    once more for a beat because the transcript can trail the audio, and always closes the session.
+
+    The session is first told what it is. Live models are conversational: asked "Reply with one
+    word: ok", one answered "Understood.", treating the instruction as something to acknowledge
+    instead of do.
+    """
     from google import genai
     from google.genai import types as gtypes
 

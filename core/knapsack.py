@@ -62,6 +62,10 @@ class Item:
 
 @dataclass
 class Selection:
+    """The result of picking items under a weight budget: the items chosen, their total value and
+    weight, whether the answer is exact, and how it was found ("exact", "greedy+break" or "single").
+    """
+
     chosen: list[Item]
     value: float
     weight: int

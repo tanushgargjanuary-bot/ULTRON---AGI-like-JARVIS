@@ -48,6 +48,9 @@ MEMORY_CATEGORIES = ("identity", "preferences", "projects", "relationships",
 
 
 def state_dir() -> Path:
+    """The per-user folder for the Custom MARK Jarvis state: under `LOCALAPPDATA` on Windows, otherwise
+    under `XDG_DATA_HOME` (or `~/.local/share`).
+    """
     if os.name == "nt":
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
         return base / "CustomMarkJarvis"
@@ -56,6 +59,10 @@ def state_dir() -> Path:
 
 
 def _json_report(path: Path) -> dict:
+    """Describe a JSON data file without showing values: its size, its keys, how many records each key
+    holds, and which keys look like credentials and how many of those are filled. A file over
+    `MAX_JSON_BYTES`, or an unreadable one, reports an error instead.
+    """
     info = {"file": str(path), "bytes": path.stat().st_size, "kind": "json"}
     if info["bytes"] > MAX_JSON_BYTES:
         info["error"] = "too large to inspect"
@@ -88,6 +95,9 @@ def _json_report(path: Path) -> dict:
 
 
 def _sqlite_report(path: Path) -> dict:
+    """Describe a SQLite file read-only: its tables with their row counts, and the total number of
+    records. An unreadable file reports an error.
+    """
     info = {"file": str(path), "bytes": path.stat().st_size, "kind": "sqlite"}
     try:
         uri = f"file:{path.as_posix()}?mode=ro"
@@ -112,6 +122,10 @@ def _sqlite_report(path: Path) -> dict:
 
 
 def inventory(install: Path, state: Path | None = None) -> dict:
+    """Report which data files an install and its state folder hold: the config and memory files, other
+    memory JSON files, and the state folder's JSON and SQLite files. The summary answers whether any
+    conversation history is stored, with the number of session summaries and saved facts.
+    """
     report: dict = {"install": str(install), "state": str(state or state_dir()), "files": []}
     state = Path(state or state_dir())
 
@@ -157,6 +171,9 @@ def inventory(install: Path, state: Path | None = None) -> dict:
 
 
 def print_human(report: dict) -> None:
+    """Print the report for a person: names, sizes, keys and counts only, never values, and then the
+    summary.
+    """
     print(f"install : {report['install']}")
     print(f"state   : {report['state']}")
     if not report["files"]:
@@ -188,6 +205,9 @@ def print_human(report: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line: report an install's data files (`--install`, `--state`, `--json`). Returns 2 when
+    the install path is not a folder.
+    """
     parser = argparse.ArgumentParser(
         description="Report which data files an install holds, without printing values.")
     parser.add_argument("--install", default=str(Path(__file__).resolve().parents[1]),

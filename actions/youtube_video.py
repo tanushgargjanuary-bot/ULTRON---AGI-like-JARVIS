@@ -1,4 +1,13 @@
 #youtube_video.py
+
+"""The YouTube tool: plays a video, summarises one from its transcript, gets a video's details, and
+lists what is trending.
+
+Playing opens the first non-Shorts result of a search in the browser, or the search page when that
+fails. Summaries use `youtube_transcript_api` and Gemini. Details and trending are scraped from the
+page with `requests`, so they depend on YouTube's page layout.
+"""
+
 import json
 import re
 import sys
@@ -57,6 +66,9 @@ def _get_api_key() -> str:
 
 
 def _open_url(url: str) -> None:
+    """Open a URL in the system's default browser (`open`, `xdg-open` or `start`). A failure is
+    printed, not raised.
+    """
     try:
         if is_mac():
             subprocess.Popen(["open", url])
@@ -68,6 +80,9 @@ def _open_url(url: str) -> None:
         print(f"[YouTube] ⚠️ open_url failed: {e}")
 
 def _scrape_first_video_url(query: str) -> str | None:
+    """Search YouTube and return the address of the first result that is a normal video and not a
+    Short. None when the search fails or `requests` is missing.
+    """
 
     if not _REQUESTS_OK:
         return None
@@ -111,6 +126,9 @@ def _is_valid_youtube_url(url: str) -> bool:
 
 
 def _ask_for_url(prompt_text: str = "YouTube video URL:") -> str | None:
+    """Ask the user to paste a YouTube address in a small dialog. Returns the text, or None when it is
+    cancelled or the dialog cannot open.
+    """
     try:
         import tkinter as tk
         from tkinter import simpledialog
@@ -128,6 +146,9 @@ def _ask_for_url(prompt_text: str = "YouTube video URL:") -> str | None:
 
 
 def _get_transcript(video_id: str) -> str | None:
+    """The transcript text of a video: a manually written one in the preferred languages first, then an
+    automatic one, then any that exists. None when there is none or the library is missing.
+    """
     if not _TRANSCRIPT_OK:
         return None
     try:
@@ -163,6 +184,10 @@ def _get_transcript(video_id: str) -> str | None:
 
 
 def _summarize_with_gemini(transcript: str, video_url: str) -> str:
+    """Summarise a transcript with Gemini (the first 80,000 characters, 60 second limit): an overview
+    sentence and three to five key points, in the transcript's language. Says so when Gemini cannot
+    be reached.
+    """
     from google.genai import types
     from core import gemini
 
@@ -190,6 +215,9 @@ def _summarize_with_gemini(transcript: str, video_url: str) -> str:
 
 
 def _save_summary(content: str, video_url: str) -> str:
+    """Save a summary as a text file on the Desktop with a header (the URL and the date), open it in
+    the system's text editor, and return its path.
+    """
     ts       = datetime.now().strftime("%Y%m%d_%H%M%S")
     filename = f"youtube_summary_{ts}.txt"
     desktop  = Path.home() / "Desktop"
@@ -219,6 +247,9 @@ def _save_summary(content: str, video_url: str) -> str:
 
 
 def _scrape_video_info(video_id: str) -> dict:
+    """Read a video's title, channel, views, duration and likes from its page. Returns only what was
+    found, or an empty dict.
+    """
     if not _REQUESTS_OK:
         return {}
     url = f"https://www.youtube.com/watch?v={video_id}"
@@ -252,6 +283,9 @@ def _scrape_video_info(video_id: str) -> dict:
 
 
 def _scrape_trending(region: str = "TR", max_results: int = 8) -> list[dict]:
+    """Read the trending page for a region and return up to `max_results` entries with their rank,
+    title and channel. Empty on failure.
+    """
     if not _REQUESTS_OK:
         return []
     url = f"https://www.youtube.com/feed/trending?gl={region.upper()}"
@@ -278,6 +312,9 @@ def _scrape_trending(region: str = "TR", max_results: int = 8) -> list[dict]:
         return []
 
 def _handle_play(parameters: dict, player) -> str:
+    """The "play" action: find the first normal video for the query and open it. When none is found it
+    opens the search page and says a manual choice is needed.
+    """
     query = parameters.get("query", "").strip()
     if not query:
         return "Please tell me what you'd like to watch, sir."
@@ -305,6 +342,10 @@ def _handle_play(parameters: dict, player) -> str:
 
 
 def _handle_summarize(parameters: dict, player, speak) -> str:
+    """The "summarize" action: ask for the video address, fetch the transcript and summarise it with
+    Gemini, speaking each step. With `save` the summary is also saved on the Desktop. Needs
+    `youtube-transcript-api`.
+    """
     if not _TRANSCRIPT_OK:
         return "youtube-transcript-api is not installed. Run: pip install youtube-transcript-api"
 
@@ -346,6 +387,9 @@ def _handle_summarize(parameters: dict, player, speak) -> str:
 
 
 def _handle_get_info(parameters: dict, player, speak) -> str:
+    """The "get_info" action: the title, channel, views, duration and likes of the video at `url`
+    (asked for when missing), also spoken.
+    """
     url = parameters.get("url", "").strip()
     if not url:
         url = _ask_for_url("Please paste the YouTube video URL:")
@@ -377,6 +421,9 @@ def _handle_get_info(parameters: dict, player, speak) -> str:
 
 
 def _handle_trending(parameters: dict, player, speak) -> str:
+    """The "trending" action: the top eight trending videos for a region (default TR), listed in full
+    and with the top three spoken.
+    """
     region = parameters.get("region", "TR").upper()
 
     if player:
@@ -414,6 +461,10 @@ def youtube_video(
     session_memory=None,
     speak=None,
 ) -> str:
+    """The YouTube tool the assistant calls. `action` is `play` (the default), `summarize`, `get_info`
+    or `trending`. Returns a sentence; an unknown action lists the available ones, and a failure is
+    reported in words.
+    """
     params = parameters or {}
     action = str(params.get("action") or "play").lower().strip()
 

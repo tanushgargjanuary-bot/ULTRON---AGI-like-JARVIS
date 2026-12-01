@@ -38,6 +38,10 @@ _RANGES = [(0, 59), (0, 23), (1, 31), (1, 12), (0, 6)]
 
 
 def _parse(expression):
+    """Check a cron expression and split it into its five fields. Accepts the special words in
+    `_SPECIAL` and a sixth seconds field, which is ignored. Raises `ValueError` for a wrong number
+    of fields or a number outside its field's range.
+    """
     text = str(expression or "").strip()
     text = _SPECIAL.get(text.lower(), text)
     parts = text.split()
@@ -60,6 +64,8 @@ def _parse(expression):
 
 
 def _field_words(value, index):
+    """Say one cron field in words: "every minute", "every 5 minutes", or the field with its value.
+    """
     name = _NAMES[index]
     if value == "*":
         return f"every {name}"
@@ -71,6 +77,9 @@ def _field_words(value, index):
 
 
 def _next_runs(parts, count):
+    """Find the next `count` times the schedule fires, stepping a minute at a time from the next minute
+    for up to a year. Fields can be `*`, lists, ranges and steps; weekday 0 is Sunday.
+    """
     minute, hour, dom, month, dow = parts
     def matches(field, value, low, high):
         if field == "*":
@@ -109,6 +118,9 @@ def _next_runs(parts, count):
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: explain a cron expression in words and list its next runs (`count`, 1
+    to 20, default 5). An invalid expression is reported in words.
+    """
     parameters = parameters or {}
     try:
         parts = _parse(parameters.get("expression"))

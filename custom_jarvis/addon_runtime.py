@@ -70,6 +70,14 @@ PATH_ARGUMENTS["run_shell"] = "working_dir"
 
 
 class EvidenceEngine:
+    """Runs a tool and keeps the evidence that it did what it said.
+
+    It keeps every path inside the selected workspace (`prepare_args`), blocks a write when the file
+    changed since it was last read, backs up the file before each write and records the backup in
+    the transaction, checks the text that was written, and records each call's outcome (success,
+    verified, time) in the knowledge store. It is reached only after the registry's approval checks.
+    """
+
     def __init__(self, registry, store: KnowledgeStore, backups: BackupManager) -> None:
         self.registry = registry
         self.store = store
@@ -85,6 +93,10 @@ class EvidenceEngine:
         return self.registry.list_tools(*args, **kwargs)
 
     def canonical_name(self, name: str) -> str:
+        """The name the safety tables know a tool by: the name of its handler when that is a
+        path-taking tool or `write_file`, otherwise the registered name. An alias therefore gets the
+        same confinement as the tool itself.
+        """
         definition = self.registry.get(name)
         handler_name = (
             getattr(definition.handler, "__name__", name) if definition else name
@@ -96,6 +108,14 @@ class EvidenceEngine:
         )
 
     def prepare_args(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
+        """Check a tool call's arguments and return a copy rewritten so everything stays inside the
+        workspace; paths become absolute.
+
+        Raises `ValueError` when a project tool is used with no workspace selected, when a path
+        (symlink targets included) leaves the workspace, when a search pattern is absolute or
+        contains `..`, and when a screenshot directory is outside the workspace or a screenshot file
+        name has a directory part.
+        """
         name = self.canonical_name(name)
         args = dict(args)
         if self.workspace is None:
@@ -140,6 +160,15 @@ class EvidenceEngine:
         return args
 
     def execute(self, name: str, **args: Any) -> ToolResult:
+        """Run one tool call and return a `ToolResult` that carries the evidence.
+
+        A `write_file` is blocked when the file changed since it was observed
+        (`STATE_DRIFT_DETECTED`), and the file is backed up first; a failed backup blocks the write.
+        `restore_file_backup` and a transaction rollback are handled here too. A read whose file
+        changed while it ran is reported as drift. A successful write is checked against the text
+        that was meant to be written, and each call is recorded in the knowledge store when learning
+        is on.
+        """
         requested_name = name
         name = self.canonical_name(name)
         backup_id = None
@@ -326,6 +355,13 @@ class EvidenceEngine:
 
 
 class AddonRegistry(ControlledRegistry):
+    """The controlled tool registry with evidence and live repair.
+
+    Tool calls go through an `EvidenceEngine`, the tool list carries each tool's observed
+    reliability and the two recovery tools, and an active hot repair can correct the arguments of a
+    reviewed kind of failure before a call.
+    """
+
     READ_ONLY = ControlledRegistry.READ_ONLY | INSPECTION_TOOLS
 
     def __init__(
@@ -338,6 +374,9 @@ class AddonRegistry(ControlledRegistry):
         self.engine.cancel_event = self.cancelled
 
     def select_workspace(self, workspace: str | Path) -> None:
+        """Choose the workspace folder, which must exist: set it on the engine, forget what was
+        observed about files, and sync each tool's saved repair for this workspace.
+        """
         path = Path(workspace).resolve()
         if not path.is_dir():
             raise ValueError("Workspace must be an existing directory")
@@ -348,6 +387,9 @@ class AddonRegistry(ControlledRegistry):
                 self.hot_repairs.sync_workspace_scope(tool)
 
     def list_tools(self, *args, **kwargs):
+        """The tool list with each tool's observed reliability added when learning is on, plus the two
+        recovery tools, `restore_file_backup` and `rollback_transaction`, which need approval.
+        """
         tools = super().list_tools(*args, **kwargs)
         if self.engine.learning:
             try:
@@ -389,6 +431,9 @@ class AddonRegistry(ControlledRegistry):
         return tools
 
     def begin_plan(self):
+        """Start a plan: forget what was observed about files and open a new backup transaction.
+        Returns its id.
+        """
         self.engine.drift_guard.reset()
         self.engine.transaction_id = self.engine.backups.begin_transaction()
         return self.engine.transaction_id
@@ -399,6 +444,9 @@ class AddonRegistry(ControlledRegistry):
 
     @hot_repairs.setter
     def hot_repairs(self, manager):
+        """Attach a hot-repair manager and give it this registry's context, schema and preflight
+        functions.
+        """
         self._hot_repairs = manager
         if manager is not None:
             manager.context_provider = self.repair_context
@@ -406,12 +454,19 @@ class AddonRegistry(ControlledRegistry):
             manager.preflight = self.engine.prepare_args
 
     def repair_schema(self, name):
+        """The parameter schema of a registered tool, used to validate repairs. Raises `AdapterError`
+        when the tool is not registered.
+        """
         definition = self.engine.registry.get(name)
         if definition is None:
             raise AdapterError("Repair target is not registered")
         return definition.parameters
 
     def repair_context(self, name):
+        """The context a repair is valid in: a fingerprint of the workspace (None when none is
+        selected), a fingerprint of the tool's schema, and a hash of the code of its implementation.
+        A repair reviewed in one context is not reused in another.
+        """
         root = self.engine.workspace
         definition = self.engine.registry.get(name)
         code = (
@@ -428,6 +483,12 @@ class AddonRegistry(ControlledRegistry):
         }
 
     def _report_failure(self, name, arguments, result):
+        """Attach repair information to a tool result and tell the failure hook.
+
+        For a repairable tool the result gets the current repair judgment (blocked when the context
+        is unavailable) and, on a failure, the context key. Then the `on_failure` hook is called,
+        and a hook that fails is logged and ignored. Returns the result.
+        """
         if (
             self.hot_repairs
             and name in self.hot_repairs.inventory()
@@ -482,6 +543,9 @@ class AddonRegistry(ControlledRegistry):
         return result
 
     def _rollback_failed_version(self, name, version, result):
+        """Roll back a repair after a call that used it failed, and note the outcome on the result:
+        `adapter_rolled_back`, or a `rollback_warning` that needs the user.
+        """
         try:
             result.metadata["adapter_rolled_back"] = self.hot_repairs.rollback(
                 name, expected_version=version
@@ -492,6 +556,14 @@ class AddonRegistry(ControlledRegistry):
         return result
 
     def execute(self, name: str, **kwargs: Any) -> ToolResult:
+        """Run a tool call, applying the active hot repair first when there is one.
+
+        A cancelled or preview call goes straight through. Otherwise the active adapter may correct
+        the arguments, but a repair that would redirect an existing path to another one is refused,
+        because a real file name may contain whitespace. The call then runs, the repair judgment is
+        recorded on the result, and a failure after a repair rolls that repair back. Failures are
+        reported through `_report_failure`.
+        """
         original = dict(kwargs)
         version = None
         # Cancellation/preview are not evidence against an adapter. Do not even

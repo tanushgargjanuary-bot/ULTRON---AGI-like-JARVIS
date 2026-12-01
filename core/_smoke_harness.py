@@ -72,6 +72,10 @@ def _trace(kind: str, text: str) -> None:
 
 
 def _stub_models() -> None:
+    """Replace the model calls in `core.gemini` with stubs that answer "nothing came back", so a plugin
+    under test cannot reach a model or the network. Does nothing when `core.gemini` cannot be
+    imported.
+    """
     try:
         from core import gemini
     except Exception:
@@ -132,6 +136,14 @@ class Player:
 
 
 def main() -> None:
+    """Run the checks in `SPEC` in this throwaway process and print one `@@REPORT@@` JSON line.
+
+    For the JARVIS profile it creates the app's single `QApplication` on this thread and stubs the
+    model calls. It imports each listed module, then loads each listed plugin the way the plugin
+    loader does, validates it, and calls `run()` on a worker thread with sample arguments, as the
+    app calls tools. It waits at most 25 seconds, records the Qt warnings, the calls the plugin made
+    and what it returned, and ends the process with `os._exit(0)`.
+    """
     # The JARVIS profile recreates the app's arrangement: one QApplication on
     # this thread, model calls stubbed. Any other project gets neither — its
     # own `core` package, if it has one, is not ours to import.

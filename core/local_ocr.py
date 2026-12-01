@@ -22,6 +22,9 @@ def available() -> bool:
 
 
 def unavailable_reason() -> str:
+    """Say why local OCR cannot run (Pillow, `pytesseract` or the Tesseract program is missing), or
+    "local OCR is available".
+    """
     if importlib.util.find_spec("PIL") is None:
         return "Pillow is missing; install the optional OCR extra"
     if importlib.util.find_spec("pytesseract") is None:

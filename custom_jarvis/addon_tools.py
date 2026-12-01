@@ -14,6 +14,11 @@ from custom_jarvis.tools import ToolRegistry, ToolResult
 
 
 def register_addon_tools(registry: ToolRegistry) -> None:
+    """Register the inspection tools (project snapshot, file discovery, Git, Python and JSON
+    inspection, file verification and change preview, and the others defined below) in a registry
+    under the `inspection` category. Does nothing when `project_snapshot` is already registered, so
+    calling it twice is harmless.
+    """
     if registry.get("project_snapshot"):
         return
 

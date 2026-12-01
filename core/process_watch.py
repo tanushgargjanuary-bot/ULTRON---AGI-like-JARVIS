@@ -118,6 +118,10 @@ class Completion:
 
 @dataclass
 class _Watch:
+    """One thing being watched: a label, the name patterns to match (or a process id), the processes
+    seen so far, and the process itself when Ultron started it.
+    """
+
     label: str
     patterns: tuple[str, ...] = ()
     pid: int | None = None
@@ -205,6 +209,9 @@ class Watcher:
         return None
 
     def _proc(self, item) -> Proc | None:
+        """Turn a process-table entry into a `Proc` (pid, name, start time, command line cut to
+        `MAX_CMD` parts). Returns None for an entry that cannot be read, or pid 0.
+        """
         try:
             info = item.info
         except Exception:
@@ -227,6 +234,9 @@ class Watcher:
         return found
 
     def _observe(self) -> tuple[list[Proc], bool]:
+        """Scan the process table and return the processes that match a watch (at most `MAX_SNAPSHOT`)
+        with True, or an empty list with False when the table could not be read.
+        """
         table = self._sweep()
         if table is None:
             return [], False
@@ -242,6 +252,9 @@ class Watcher:
         return found, True
 
     def _matches(self, proc: Proc) -> bool:
+        """True when a process is watched: by exact pid for a watch that was given one, otherwise when
+        its lower-case name contains any of the watch's patterns.
+        """
         name = proc.name.lower()
         for watch in self._watches:
             if watch.pid is not None:
@@ -381,6 +394,9 @@ class SpeechGate:
     # ---- the queue ----------------------------------------------------
 
     def hold(self, text: str) -> None:
+        """Queue a sentence to be said later, when the owner is quiet. Blank text is ignored. `ready`
+        releases the queue.
+        """
         if text and text.strip():
             self._held.append(text.strip())
             if self._quiet_since is None:

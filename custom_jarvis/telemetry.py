@@ -75,6 +75,10 @@ class Monitor:
                     "note": self._note(number, alert)}
 
     def _note(self, number: float, alert: bool) -> str:
+        """A sentence about the latest measurement: that it is still learning until there are enough
+        samples, how many standard deviations above usual an alert is (just "more than ten" past
+        ten), or what usual is.
+        """
         if self._count <= self.minimum:
             return (f"still learning what normal is for a {self.label} "
                     f"({self._count} of {self.minimum + 1} measurements)")
@@ -89,6 +93,9 @@ class Monitor:
         return f"usual {self.label} is about {self._mean:.1f} s"
 
     def status(self) -> dict:
+        """The monitor's state as a dict: the label, the number of samples, the mean and spread, the
+        last value and its z-score, the alert count, and a sentence about it.
+        """
         with self._lock:
             return {"label": self.label, "samples": self._count,
                     "mean": round(self._mean, 3), "spread": round(self._spread ** 0.5, 3),

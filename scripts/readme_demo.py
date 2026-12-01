@@ -27,6 +27,10 @@ def pause(seconds=0.5):
 
 
 def main():
+    """Print the scripted terminal demo used in the README: the capabilities, an offline health-center
+    example with a synthetic notice (no hardware is queried), and the repair policy. Nothing touches
+    the system.
+    """
     print("\033[2J\033[H", end="")
     print(f"{CYAN}╔══════════════════════════════════════════════════════════════════════╗")
     print("║  ULTRON  /  PERSONAL OPERATING LAYER                                 ║")

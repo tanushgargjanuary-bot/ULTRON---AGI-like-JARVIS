@@ -51,6 +51,9 @@ def signal(seed: int = 7) -> list[int]:
 
 
 def level_python(samples) -> tuple[int, int, int]:
+    """The peak, the root-mean-square level and the zero-crossing count of an audio frame, in pure
+    Python.
+    """
     peak = 0
     total = 0
     crossings = 0
@@ -67,6 +70,7 @@ def level_python(samples) -> tuple[int, int, int]:
 
 
 def level_numpy(samples):
+    """The same three numbers with numpy."""
     import numpy as np
 
     data = np.asarray(samples, dtype=np.int32)
@@ -77,6 +81,10 @@ def level_numpy(samples):
 
 
 def load_c():
+    """Load the C frame-level library from `native/` (`.so`, `.dylib` or `.dll`) through ctypes and
+    return a function that computes the same three numbers, or None when the library is not there.
+    The function exposes the library as `.pointer` for the zero-copy row.
+    """
     for name in ("libframe.so", "libframe.dylib", "frame.dll"):
         path = ROOT / "native" / name
         if path.exists():
@@ -112,6 +120,10 @@ def time_it(function, samples, rounds: int) -> float:
 
 
 def main() -> int:
+    """Time the ways of measuring one audio frame (pure Python, numpy, C through ctypes, and C with no
+    copy when possible) and print a table. A row whose library is missing is skipped and said so,
+    never guessed.
+    """
     samples = signal()
     reference = level_python(samples)
 

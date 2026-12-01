@@ -16,6 +16,7 @@ MAX_FILE_BYTES = 8 * 1024 * 1024
 
 
 def file_digest(path: Path) -> str:
+    """The SHA-256 of a file's bytes, read in 64 KB pieces."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(65536), b""):
@@ -24,6 +25,7 @@ def file_digest(path: Path) -> str:
 
 
 def bounded_text(path: Path) -> str:
+    """Read a text file, refusing one over the 8 MB limit with a `ValueError`."""
     if path.stat().st_size > MAX_FILE_BYTES:
         raise ValueError("File exceeds the 8 MB inspection/backup limit")
     return path.read_text(encoding="utf-8")
@@ -49,6 +51,10 @@ class BackupManager:
         self.directory.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     def _prune(self, incoming_bytes: int) -> None:
+        """Make room for a new backup: delete the oldest backup folders until there are fewer than
+        `max_backups` and the total with the incoming bytes is within `max_bytes`. Only real backup
+        folders (32 hex characters, not symlinks) are considered.
+        """
         folders = sorted(
             (
                 p
@@ -73,6 +79,10 @@ class BackupManager:
             shutil.rmtree(oldest)
 
     def prepare(self, path: Path) -> tuple[str, str]:
+        """Back up a file before it is written: record its path, whether it existed and its digest, and
+        copy it into a new private backup folder. Returns (backup id, old text), where the old text
+        is empty for a file that did not exist.
+        """
         old = bounded_text(path) if path.exists() else ""
         self._prune(path.stat().st_size if path.exists() else 0)
         identity = uuid.uuid4().hex
@@ -91,6 +101,9 @@ class BackupManager:
         return identity, old
 
     def finish(self, identity: str, path: Path) -> None:
+        """Record the digest of the file as it was written, so a restore can tell whether the file has
+        changed since.
+        """
         folder = self._folder(identity)
         manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         manifest["after_sha256"] = file_digest(path)
@@ -102,6 +115,13 @@ class BackupManager:
         return self.directory / identity
 
     def restore(self, identity: str, workspace: Path) -> dict[str, Any]:
+        """Put a backed-up file back, only if it is still exactly as the write left it.
+
+        Refuses a target outside the workspace, a file that changed since the write (or an
+        incomplete backup), and a backup whose contents changed. A file that did not exist before is
+        deleted, and an existing one is replaced atomically from the backup. Returns the path and
+        the backup id.
+        """
         folder = self._folder(identity)
         manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         path = Path(manifest["path"]).resolve()
@@ -128,6 +148,7 @@ class BackupManager:
         return {"path": str(path), "restored": True, "backup_id": identity}
 
     def begin_transaction(self):
+        """Start a transaction (a list of backups to undo together) and return its id."""
         with self.transaction_lock:
             identity = uuid.uuid4().hex
             self.transactions[identity] = []
@@ -135,6 +156,8 @@ class BackupManager:
             return identity
 
     def record_in_transaction(self, tx_id, backup_id):
+        """Add a backup to a transaction. Raises `ValueError` for an unknown transaction or backup.
+        """
         with self.transaction_lock:
             if tx_id not in self.transactions:
                 raise ValueError("Unknown transaction")
@@ -142,6 +165,10 @@ class BackupManager:
             self.transactions[tx_id].append(backup_id)
 
     def rollback_transaction(self, tx_id, workspace):
+        """Restore the transaction's backups in reverse order, each checked for conflicts. Returns the
+        files restored and the conflicts with their errors. A backup that was restored is removed
+        from the transaction.
+        """
         with self.transaction_lock:
             if tx_id not in self.transactions:
                 raise ValueError("Unknown transaction")
@@ -161,6 +188,10 @@ class BackupManager:
 
 
 class TransactionBatch:
+    """A transaction with a small interface: it opens one when created, `record` adds a backup to it
+    and `rollback` undoes them.
+    """
+
     def __init__(self, backups):
         self.backups = backups
         self.identity = backups.begin_transaction()

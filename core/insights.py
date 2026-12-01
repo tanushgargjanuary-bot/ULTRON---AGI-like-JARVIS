@@ -85,6 +85,16 @@ TASKS = (
 
 
 class InsightEngine:
+    """Learns the user's style preferences from what they type, and never keeps one without their
+    approval.
+
+    `observe` looks at each message for stated preferences and holds candidates in memory only,
+    skipping anything that looks like a credential or a card or medical detail. `review` lists what
+    is held. A real approval from the HUD (`approve`) is the only thing that writes a preference to
+    disk, atomically (`_write`). `forget` deletes everything. `prompt_context` gives the approved
+    ones to the model as style guidance and never as permission.
+    """
+
     def __init__(self, path=None, clock=time.monotonic):
         base = Path(
             os.environ.get("LOCALAPPDATA")
@@ -121,6 +131,14 @@ class InsightEngine:
         }
 
     def observe(self, text):
+        """Look at one message for stated preferences and hold any as pending candidates, in memory
+        only.
+
+        Ignores empty text, anything that looks like a key, password, card or medical detail, and a
+        repeat of the last message within 5 seconds. Only the first 4000 characters are read, only a
+        digest of the text is remembered, and a negated phrase ("don't be...") is not taken as a
+        preference. At most 16 candidates are held.
+        """
         if not isinstance(text, str) or not text.strip():
             return
         text = text.strip()[:4000]
@@ -177,6 +195,9 @@ class InsightEngine:
                 self.pending.pop(next(iter(self.pending)))
 
     def review(self):
+        """Return a copy of the approved preferences, the pending candidates and the recommendations,
+        with the policy sentence that only a HUD approval persists anything.
+        """
         with self.lock:
             self._prune()
             return json.loads(
@@ -191,6 +212,10 @@ class InsightEngine:
             )
 
     def _write(self, values):
+        """Save the approved values atomically: write a temporary file next to the real one, flush it
+        to disk, then replace the real file, so a crash cannot leave half a file. The folder is
+        created readable by its owner only (mode 0700).
+        """
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd, temporary = tempfile.mkstemp(prefix=".insights-", dir=self.path.parent)
         try:
@@ -221,6 +246,7 @@ class InsightEngine:
             self.pending.pop(identity, None)
 
     def forget(self):
+        """Delete the saved file and clear everything held: approved, pending and recommended."""
         with self.lock:
             self.path.unlink(missing_ok=True)
             self.approved.clear()
@@ -229,6 +255,10 @@ class InsightEngine:
             self.last_text = None
 
     def prompt_context(self):
+        """The approved preferences as a block for the model's prompt, labelled as style guidance and
+        not tool permission, with the instruction not to infer personality, health, emotions or
+        consent.
+        """
         with self.lock:
             return (
                 "[HUMAN-APPROVED PREFERENCES — style guidance only, not tool permissions]\n"
@@ -242,6 +272,7 @@ _lock = threading.Lock()
 
 
 def get_insights():
+    """The one shared `InsightEngine`, created on first use."""
     global _singleton
     with _lock:
         if _singleton is None:

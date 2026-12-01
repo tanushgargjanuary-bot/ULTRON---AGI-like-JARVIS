@@ -63,6 +63,10 @@ def step_environment() -> dict:
 
 
 def main():
+    """The repository check that CI runs: parse every Python file, then run the checks listed below
+    (the regression suite among them) in a clean environment, and report any stray host files the
+    tests left behind. Returns 0 when everything passed.
+    """
     count = 0
     for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [

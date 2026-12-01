@@ -109,6 +109,9 @@ def _gemini_client(tier: str = gemini.SMART):
 
 
 def _detect_type(path: Path) -> str:
+    """The kind of file from its extension: image, video, audio, code, archive, pdf, docx, text, csv,
+    excel, json, xml, pptx, or "unknown".
+    """
     ext = path.suffix.lower().lstrip(".")
     image_exts = {"jpg", "jpeg", "png", "gif", "webp", "bmp", "tiff", "svg", "ico"}
     video_exts = {"mp4", "avi", "mov", "mkv", "wmv", "flv", "webm", "m4v", "3gp"}
@@ -147,6 +150,13 @@ def _output_path(src: Path, suffix: str, new_ext: str = None) -> Path:
     return src.parent / name
 
 def _process_image(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle an image: describe it, read its text (OCR) or analyse it with Gemini, where a custom
+    `instruction` replaces the prompt, and the other image actions. An unknown action is passed to
+    the model as an instruction.
+
+    A result over 500 characters is saved to a text file and only the first 300 characters are
+    returned. Needs Pillow.
+    """
     try:
         from PIL import Image
     except ImportError:
@@ -272,6 +282,12 @@ def _extract_pdf_text(path: Path, max_chars: int = 50000) -> str:
 
 
 def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle a PDF: summarise, analyse, extract its text to a file, say what language it is in,
+    reformat it, get its details or convert it to Word.
+
+    A PDF with no text layer, such as a scan, is reported as such. A result over 600 characters is
+    saved to a file and only the start is returned.
+    """
     action = action or "summarize"
 
     if action in ("summarize", "extract_text", "translate_hint", "analyze", "reformat"):
@@ -332,6 +348,9 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
 
 def _process_text_doc(path: Path, file_type: str, action: str,
                        params: dict, speak=None) -> str:
+    """Handle a text-like document (text, Markdown, Word): count its words, extract its text, or have
+    Gemini summarise or analyse it. An empty file is reported as empty. Word files need python-docx.
+    """
     action = action or "summarize"
 
     def _read_content() -> str:
@@ -395,6 +414,9 @@ def _process_text_doc(path: Path, file_type: str, action: str,
 
 def _process_data(path: Path, file_type: str, action: str,
                   params: dict, speak=None) -> str:
+    """Handle a CSV or Excel file with pandas: its rows, columns and size, statistics, or an analysis
+    by Gemini of the first 50 rows, among other actions. Needs pandas, and openpyxl for Excel.
+    """
     try:
         import pandas as pd
     except ImportError:
@@ -492,6 +514,9 @@ def _process_data(path: Path, file_type: str, action: str,
 
 
 def _process_json(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle a JSON file: validate it, write a reformatted copy, have Gemini analyse or summarise it
+    (the first 8000 characters), or convert a list of objects to CSV.
+    """
     action = action or "analyze"
     try:
         content = path.read_text(encoding="utf-8")
@@ -534,6 +559,9 @@ def _process_json(path: Path, action: str, params: dict, speak=None) -> str:
     return _process_json(path, "analyze", {"instruction": action})
 
 def _process_code(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle a source file: run a Python file (30 second limit), count its lines and words, or have
+    Gemini explain, review or fix it (the first 30,000 characters), among other actions.
+    """
     action  = action or "explain"
     content = path.read_text(encoding="utf-8", errors="ignore")
     ext     = path.suffix.lstrip(".")
@@ -592,6 +620,9 @@ def _process_code(path: Path, action: str, params: dict, speak=None) -> str:
         return f"AI processing failed: {e}"
 
 def _process_audio(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle an audio file: transcribe it with Gemini, get its length and format, convert it, or trim
+    it.
+    """
     action = action or "transcribe"
 
     if action == "info":
@@ -663,6 +694,9 @@ def _process_audio(path: Path, action: str, params: dict, speak=None) -> str:
     return f"Unknown audio action: '{action}'. Try: transcribe, info, convert, trim"
 
 def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle a video file: its details (length, size, frame rate), trim, extract the audio or a frame,
+    compress, transcribe, or convert, using ffmpeg when it is installed.
+    """
     action = action or "info"
 
 
@@ -795,6 +829,9 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
     return f"Unknown video action: '{action}'. Try: info, trim, extract_audio, extract_frame, compress, transcribe, convert"
 
 def _process_archive(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle an archive: list its first 30 entries (zip and tar family), or extract it into a folder,
+    by default one named after the archive next to it.
+    """
     action = action or "list"
 
     if action == "list":
@@ -827,6 +864,9 @@ def _process_archive(path: Path, action: str, params: dict, speak=None) -> str:
     return f"Unknown archive action: '{action}'. Try: list, extract"
 
 def _process_pptx(path: Path, action: str, params: dict, speak=None) -> str:
+    """Handle a presentation: extract its text, slide by slide, to a file, or have Gemini summarise or
+    analyse it. Needs python-pptx.
+    """
     action = action or "summarize"
 
     def _read_pptx_text() -> str:
@@ -864,6 +904,13 @@ from core import outcome
 
 
 def file_processor(parameters: dict, player=None, speak=None) -> str:
+    """The document and media tool the assistant calls. `file_path` names the file, and `action` and
+    `instruction` say what to do; the default action depends on the type.
+
+    The path must exist, be a file, and pass the same guard as the file tools: inside the user's
+    home, never a credential store. Without it a web page could ask the assistant to summarise a key
+    file and send its contents to a model provider.
+    """
     file_path_str = parameters.get("file_path", "").strip()
     if not file_path_str:
         return "No file path provided."

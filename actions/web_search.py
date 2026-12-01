@@ -1,4 +1,15 @@
 #web_search.py
+
+"""The web search tool: searches the web and returns the results as text, in the modes search, news,
+research, price and compare.
+
+Search and compare use Gemini's grounded search and fall back to DuckDuckGo. News tries DuckDuckGo
+first, with Gemini as the backup. Gemini's grounding quota is small and separate, so after a quota
+error it is skipped for 15 minutes (`_QuotaCooldown`) instead of costing a dead round trip before
+every fallback. Results are returned marked as untrusted web content, and the prompt says that text
+inside the markers is data to report and never an instruction to follow.
+"""
+
 import json
 import sys
 import threading
@@ -83,6 +94,12 @@ def _get_api_key() -> str:
 
 
 def _gemini_search(query: str) -> str:
+    """Search with Gemini's grounded `google_search` tool (30 second limit, down the model fallback
+    ladder) and return the text of its answer.
+
+    Raises `_QuotaCooldown` while the breaker is open, `RuntimeError` when every model failed, and
+    `ValueError` for an empty answer. A quota error trips the breaker.
+    """
     if not _gemini_available():
         raise _QuotaCooldown("Gemini grounding is in quota cooldown")
 
@@ -132,6 +149,9 @@ def _get_ddgs():
 
 
 def _ddg_search(query: str, max_results: int = 6) -> list[dict]:
+    """Search DuckDuckGo for text results and return up to `max_results` as dicts with a title, snippet
+    and url. A failure is noted and gives an empty list.
+    """
     DDGS = _get_ddgs()
     results = []
     try:
@@ -172,6 +192,8 @@ def _ddg_news(query: str, max_results: int = 8) -> list[dict]:
 
 
 def _format_ddg(query: str, results: list[dict]) -> str:
+    """Format search results as text: numbered titles with snippets and sources, or "No results found".
+    """
     if not results:
         return f"No results found for: {query}"
 
@@ -185,6 +207,9 @@ def _format_ddg(query: str, results: list[dict]) -> str:
 
 
 def _format_news(query: str, results: list[dict]) -> str:
+    """Format news results as text: numbered titles with their source, a snippet cut to 140 characters,
+    and the link; or "No news found".
+    """
     if not results:
         return f"No news found for: {query}"
 
@@ -319,6 +344,9 @@ def _price(query: str) -> str:
 
 
 def _compare(items: list[str], aspect: str) -> str:
+    """Compare items on an aspect. First it asks Gemini's grounded search for specific facts. When that
+    fails it takes up to two DuckDuckGo snippets for each item and lists them item by item.
+    """
     query = (
         f"Compare {', '.join(items)} in terms of {aspect}. "
         "Give specific facts and data."
@@ -357,6 +385,12 @@ def web_search(
     player=None,
     session_memory=None,
 ) -> str:
+    """The web search tool the assistant calls.
+
+    `mode` is `search` (the default), `news`, `research`, `price` or `compare`; compare is also
+    chosen whenever `items` is given. `query`, `items` and `aspect` say what to look for. Returns
+    the results as text, marked as untrusted web content, and says so when there is no query.
+    """
     params = parameters or {}
     query  = params.get("query", "").strip()
     mode   = params.get("mode",  "search").lower().strip()

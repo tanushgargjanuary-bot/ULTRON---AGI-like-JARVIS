@@ -74,6 +74,9 @@ JAW_MAX = 0.115                  # radians of drop at full amplitude (~6.6°)
 
 
 def _load_obj(path: Path):
+    """Read a Wavefront `.obj` file: the vertex positions, and the faces (the first three vertices of
+    each, as zero-based indices), as numpy arrays.
+    """
     verts, faces = [], []
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith("v "):
@@ -108,6 +111,9 @@ def _boundary_loop(faces: np.ndarray) -> np.ndarray:
 
 
 def _slerp(a: np.ndarray, b: np.ndarray, t):
+    """Spherical interpolation between unit vectors `a` and `b` at `t`, falling back to a straight
+    blend when they nearly coincide. The result is normalised.
+    """
     dot = np.clip((a * b).sum(-1, keepdims=True), -1.0, 1.0)
     om = np.arccos(dot)
     so = np.sin(om)

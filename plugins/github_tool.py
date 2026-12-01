@@ -69,6 +69,9 @@ def _state(name: str):
 
 
 def _load_watch() -> dict:
+    """Read the saved watch list (`github_watch.json`): up to 10 repositories, up to 5 languages, and
+    the look-back in days (7 by default). Empty when there is no readable file.
+    """
     import json
     path = _state("github_watch.json")
     try:
@@ -184,6 +187,9 @@ def _sentence(result, empty: str) -> str:
 
 
 def _trending(client, parameters) -> str:
+    """List recently created repositories with the most stars over a number of days, optionally for one
+    language and up to a limit. Says when none has passed the star count yet.
+    """
     result = client.trending(days=parameters.get("days") or 7,
                              language=parameters.get("language") or "",
                              limit=parameters.get("limit") or 8)
@@ -203,6 +209,9 @@ def _trending(client, parameters) -> str:
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point for GitHub: `action` is one of `_ACTIONS`, `status` by default.
+    Anything else gets a reply that says what it can do.
+    """
     parameters = parameters or {}
     action = str(parameters.get("action") or "status").strip().lower()
     if action not in _ACTIONS:

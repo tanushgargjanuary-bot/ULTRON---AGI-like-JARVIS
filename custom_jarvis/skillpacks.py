@@ -132,6 +132,7 @@ def to_skill(pack: dict) -> Skill:
 
 
 def folder(directory: Path | str) -> Path:
+    """The skill packs folder inside a directory, created when it is missing."""
     path = Path(directory) / FOLDER
     path.mkdir(parents=True, exist_ok=True)
     return path
