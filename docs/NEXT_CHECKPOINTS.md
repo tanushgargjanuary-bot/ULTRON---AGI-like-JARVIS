@@ -6,7 +6,7 @@
 > - Every check on `85428e0` read back as success: [fast offline gate](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643455), [Linux and Windows verify](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643342), [fresh install on Python 3.11, 3.12 and 3.13](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643093), and [archive check](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643368).
 > - Open pull requests read live: #21 (computer awareness and written skills) and #41 (Dependabot dependency ceilings). Both were far behind `main` in the 2026-11-30 audit. Neither was re-tested for mergeability for this snapshot, so do not merge either as-is; #41 is the owner's decision.
 > - Live branches observed: `main`, `arena/850afbc9-ultron-agi-like-jarvis`, `dependabot/pip/python-all-28a362de89`, `docs/agy-cli-cross-agent-handoff`, and `feat/computer-use-skills`. `arena/8c75f708-ultron-agi-like-jarvis` is gone: its work merged as PR #54.
-> - Issue #3's premise is out of date. At `85428e0`, `core/routing.py` is called by the pipeline path in `main.py` (a `RoutingTable` near line 2820 and a `RoutedLLM` near line 2931), and that path is skipped when the engine is not `pipeline`. The issue's other named file, `core/intent_router.py`, does not exist. Re-scope the issue before working on it.
+> - Issue #3's premise is out of date. At `85428e0`, `core/routing.py` is called by the pipeline path in `main.py` (a `RoutingTable` near line 2820 and a `RoutedLLM` near line 2931), and that path is skipped when the engine is not `pipeline`. The issue's other named file, `core/intent_router`, does not exist. Re-scope the issue before working on it.
 > - Owner-machine hardware and provider checks remain unverified. No AOC MCP runtime or native harness adapter is enabled by the AES adoption.
 >
 
@@ -32,7 +32,7 @@ This is hosted evidence only. It does not prove the owner's real audio, camera, 
 
 ### 1. Re-scope issue #3 before touching the router
 
-[Issue #3](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/3) opens with "`core/routing.py` is built, tested, and never called". At `85428e0` that is no longer true: `main.py` builds a `RoutingTable` and a `RoutedLLM` for the pipeline engine, and `core/routing_runtime.py` imports from `core.routing` directly. The issue's other named file, `core/intent_router.py`, is not in the tree.
+[Issue #3](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/3) opens with "`core/routing.py` is built, tested, and never called". At `85428e0` that is no longer true: `main.py` builds a `RoutingTable` and a `RoutedLLM` for the pipeline engine, and `core/routing_runtime.py` imports from `core.routing` directly. The issue's other named file, `core/intent_router`, is not in the tree.
 
 - Decide what actually remains. The live path (`_engine_mode() != "pipeline"`) sets `_routing_runtime = None`, so routing covers the pipeline engine only.
 - The issue's proof asks for a console or `verification/` line naming the model each request took. That line was not found in this read; it is the part still worth doing.
