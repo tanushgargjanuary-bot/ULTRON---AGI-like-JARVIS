@@ -259,6 +259,10 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(usage["used_tokens"], 18)
         self.assertEqual(usage["used_input_tokens"], 11)
         self.assertEqual(usage["used_output_tokens"], 7)
+        self.assertEqual(
+            usage["usage_units"],
+            {"prompt_tokens": 11, "completion_tokens": 7, "reported_total_tokens": 18},
+        )
 
     def test_chat_does_not_switch_after_words_were_produced(self):
         runtime, logs, _ = self.build()
