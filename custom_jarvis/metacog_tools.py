@@ -4,14 +4,14 @@ The ledger in `custom_jarvis/metacog.py` is the arithmetic. These are the handle
 the assistant actually reaches for, so that "how sure are you, and why" has an
 answer that comes from a record instead of from tone of voice.
 
-Ten tools, three jobs:
+Eleven tools, three jobs:
 
     before a claim      record_prediction, open_predictions
     after the fact      resolve_prediction
     before a task       recall_lessons, choose_strategy, self_review
     after a task        record_lesson, record_attempt
     deciding            decide (rank candidate actions by expected value)
-    anytime             calibration_report
+    anytime             calibration_report, coverage_report
 
 All read-only except the three that record, all local, all bounded by the ledger's
 own limits. Nothing here executes project code or touches the workspace.
