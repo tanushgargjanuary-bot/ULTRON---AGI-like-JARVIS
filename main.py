@@ -2193,6 +2193,8 @@ class JarvisLive:
         print("[JARVIS] 👂 Recv started")
         out_buf, in_buf = [], []
 
+        # A reconnect must not carry partial usage from an interrupted turn.
+        self._pending_gemini_usage = None
         try:
             while True:
                 async for response in self.session.receive():
