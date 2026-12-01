@@ -113,6 +113,26 @@ def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = No
         return ToolResult(True, output=_json(report), data=report)
 
     @register(
+        "coverage_report",
+        "Show which supplied domains have no evidence, only unresolved predictions, "
+        "or resolved evidence. Supply the domains you want checked.",
+        {
+            "domains": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "One to 50 domain names, e.g. windows, planning, browser",
+            },
+        },
+        ["domains"],
+    )
+    def coverage_report(domains: List[str]) -> ToolResult:
+        try:
+            report = ledger.coverage(domains)
+        except ValueError as exc:
+            return ToolResult(False, error=str(exc))
+        return ToolResult(True, output=_json(report), data=report)
+
+    @register(
         "record_lesson",
         "Store one mistake and the rule that prevents it. A lesson without a rule "
         "is a diary entry and is refused.",
