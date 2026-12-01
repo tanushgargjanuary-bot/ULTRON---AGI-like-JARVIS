@@ -1552,4 +1552,3 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** The hosted required checks had not run on the merge commit when this record was written; the local Windows `UnicodeDecodeError` in `test_automatic_session_summary_storage_is_disabled` persists and is unrelated (it fails the same way on untouched `main`).
 
 ---
-
