@@ -605,6 +605,7 @@ def describe(table: RoutingTable) -> str:
             f"quota[{group}]: {usage['used_requests']}"
             f"{'/' + str(usage['requests_per_day']) if usage['requests_per_day'] else ''} requests"
             f", {usage['used_tokens']} tokens"
+            f" ({usage['used_input_tokens']} in / {usage['used_output_tokens']} out)"
             + (f", blocked {usage['blocked_for']}s" if usage["blocked_for"] else "")
         )
     return "\n".join(lines)
