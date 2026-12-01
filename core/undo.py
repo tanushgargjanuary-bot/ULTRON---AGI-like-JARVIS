@@ -169,10 +169,13 @@ def file_fingerprint(path: Path) -> tuple[int, str]:
     """Return `(size, sha256_hex)` for an existing file without loading it all at once."""
     target = Path(path)
     digest = hashlib.sha256()
-    with target.open("rb") as stream:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(target, flags)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-    return target.stat().st_size, digest.hexdigest()
+    return info.st_size, digest.hexdigest()
 
 
 def snapshot_file(
