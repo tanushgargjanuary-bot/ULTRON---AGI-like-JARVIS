@@ -2838,7 +2838,8 @@ class JarvisLive:
                 except (TypeError, ValueError, OverflowError):
                     continue
                 total += value
-                modality = str(getattr(detail, "modality", "") or "").lower()
+                raw_modality = getattr(detail, "modality", "")
+                modality = str(getattr(raw_modality, "value", raw_modality) or "").lower()
                 if modality.isalnum():
                     units[f"{prefix}_{modality}_tokens"] = (
                         units.get(f"{prefix}_{modality}_tokens", 0) + value
