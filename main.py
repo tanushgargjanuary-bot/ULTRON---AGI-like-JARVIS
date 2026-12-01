@@ -2273,7 +2273,7 @@ class JarvisLive:
                             final_usage = self._pending_gemini_usage
                             self._pending_gemini_usage = None
                             if final_usage is not None:
-                                self._record_gemini_usage(final_usage)
+                                await self._record_gemini_usage(final_usage)
 
                             if self._turn_done_event:
                                 self._turn_done_event.set()
@@ -2827,7 +2827,7 @@ class JarvisLive:
         self._quota_ledger = QuotaLedger(path=quota_path)
         return self._quota_ledger
 
-    def _record_gemini_usage(self, usage) -> None:
+    async def _record_gemini_usage(self, usage) -> None:
         """Record the final Gemini Live usage vector without retaining conversation data."""
         def count(name: str) -> int:
             try:
@@ -2884,13 +2884,15 @@ class JarvisLive:
         if total <= 0:
             return
         try:
-            self._get_quota_ledger().record(
+            ledger = self._get_quota_ledger()
+            await asyncio.to_thread(
+                ledger.record,
                 "gemini_live",
-                requests=1,
-                tokens=total,
-                input_tokens=input_tokens,
-                output_tokens=response,
-                units=units,
+                1,
+                total,
+                input_tokens,
+                response,
+                units,
             )
         except Exception as error:
             writer = getattr(getattr(self, "ui", None), "write_log", None)
