@@ -176,7 +176,7 @@ class CostMeter:
     def record(self, provider: str, model: str, input_tokens: int, output_tokens: int) -> dict:
         """Record one completed request; return estimate and any threshold warning."""
         provider = str(provider or "").strip()[:80]
-        model = str(model or "").strip()[:120]
+        model = str(model or "unknown-model").strip()[:120]
         if not provider or not model:
             return {"priced": False, "reason": "provider/model unavailable"}
         try:
