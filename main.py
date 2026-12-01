@@ -2827,6 +2827,49 @@ class JarvisLive:
         self._quota_ledger = QuotaLedger(path=quota_path)
         return self._quota_ledger
 
+    def _get_cost_meter(self):
+        """Load owner-supplied pricing; absent/invalid rates never imply free usage."""
+        meter = getattr(self, "_cost_meter", None)
+        if meter is not None:
+            return meter
+        try:
+            from core.cost_accounting import CostMeter
+            from core.paths import state_dir
+            from memory.config_manager import CONFIG_DIR
+
+            meter = CostMeter(
+                CONFIG_DIR / "model_pricing.json",
+                state_dir() / "cost_ledger.json",
+            )
+            self._cost_meter = meter
+            return meter
+        except OSError as error:
+            self.ui.write_log(
+                "SYS: Cost persistence unavailable; estimates disabled "
+                f"({type(error).__name__})."
+            )
+            return None
+
+    def _announce_cost_warning(self, warning: dict) -> None:
+        """Log and speak a one-time daily spend threshold warning."""
+        from decimal import Decimal
+
+        currency = str(warning.get("currency") or "")
+        spent = Decimal(int(warning.get("spent_micros", 0))) / Decimal(1_000_000)
+        cap = Decimal(int(warning.get("cap_micros", 0))) / Decimal(1_000_000)
+        threshold = int(warning.get("threshold_percent", 0))
+        message = (
+            f"Daily estimated AI spend has reached {threshold}% of the configured "
+            f"cap: {currency} {spent:.2f} of {currency} {cap:.2f}."
+        )
+        self.ui.write_log(f"SYS: {message}")
+        # Live mode can speak through its existing session. Pipeline mode has no
+        # Live session; it still receives the visible warning in the HUD log.
+        try:
+            self.plugin_say(message)
+        except Exception:
+            pass
+
     async def _record_gemini_usage(self, usage) -> None:
         """Persist a final Gemini Live usage vector without conversation content."""
         from core.usage_accounting import gemini_live_usage_vector
@@ -2837,6 +2880,15 @@ class JarvisLive:
         try:
             ledger = self._get_quota_ledger()
             await asyncio.to_thread(ledger.record, "gemini_live", **vector)
+            meter = self._get_cost_meter()
+            model = str(getattr(self, "_live_model", "") or "")
+            if meter is not None and model:
+                estimate = await asyncio.to_thread(
+                    meter.record, "Gemini", model,
+                    vector["input_tokens"], vector["output_tokens"],
+                )
+                if estimate.get("warning"):
+                    self._announce_cost_warning(estimate["warning"])
         except Exception as error:
             writer = getattr(getattr(self, "ui", None), "write_log", None)
             if writer:
@@ -2896,7 +2948,10 @@ class JarvisLive:
             # Register every fully configured LLM service as an explicit route.
             # No price or privacy property is guessed: hosted services are
             # treated as paid fallbacks, and no fallback is installed silently.
-            route_table = RoutingTable(ledger=self._get_quota_ledger())
+            route_table = RoutingTable(
+                ledger=self._get_quota_ledger(),
+                cost_meter=self._get_cost_meter(),
+            )
             route_clients = {}
             route_ids = {}
             for pid, saved in configured_creds.items():
@@ -3013,6 +3068,7 @@ class JarvisLive:
             llm = RoutedLLM(
                 route_table, route_clients, route_ids,
                 log=self.ui.write_log, persist=persist_conversation_provider,
+                on_cost_warning=self._announce_cost_warning,
             )
             self._routing_runtime = llm
 
@@ -3099,6 +3155,7 @@ class JarvisLive:
 
     @asynccontextmanager
     async def _open_session(self, live_model: str, config):
+        self._live_model = str(live_model or "")
         """The conversation, from whichever engine is configured.
 
         Both branches yield an object with the same four methods and the same
