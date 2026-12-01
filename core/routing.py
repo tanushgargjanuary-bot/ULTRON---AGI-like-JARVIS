@@ -114,6 +114,7 @@ class QuotaGroup:
     used_tokens: int = 0
     used_input_tokens: int = 0
     used_output_tokens: int = 0
+    usage_units: dict[str, int] = field(default_factory=dict)
     blocked_until: float = 0.0
     day: str = ""
 
@@ -126,6 +127,7 @@ class QuotaGroup:
             self.used_tokens = 0
             self.used_input_tokens = 0
             self.used_output_tokens = 0
+            self.usage_units.clear()
 
     def exhausted(self, now: float) -> bool:
         """True when the group is paused for now (a rate-limit pause is still running) or has used its
@@ -174,8 +176,15 @@ class QuotaLedger:
                 tokens = max(0, int(raw.get("used_tokens", 0)))
                 input_tokens = max(0, int(raw.get("used_input_tokens", 0)))
                 output_tokens = max(0, int(raw.get("used_output_tokens", 0)))
+                raw_units = raw.get("usage_units", {})
+                usage_units = {
+                    key: max(0, int(value))
+                    for key, value in raw_units.items()
+                    if isinstance(key, str) and re.fullmatch(r"[a-z0-9_]{1,48}", key)
+                } if isinstance(raw_units, dict) else {}
                 if day != today:
                     requests = tokens = input_tokens = output_tokens = 0
+                    usage_units = {}
                     day = today
                     rolled = True
                 group = QuotaGroup(
@@ -186,6 +195,7 @@ class QuotaLedger:
                     used_tokens=tokens,
                     used_input_tokens=input_tokens,
                     used_output_tokens=output_tokens,
+                    usage_units=usage_units,
                     day=day,
                 )
                 self._groups[name] = group
@@ -221,6 +231,7 @@ class QuotaLedger:
                     "used_tokens": group.used_tokens,
                     "used_input_tokens": group.used_input_tokens,
                     "used_output_tokens": group.used_output_tokens,
+                    "usage_units": dict(group.usage_units),
                     "requests_per_day": group.requests_per_day,
                     "tokens_per_day": group.tokens_per_day,
                 }
@@ -261,8 +272,9 @@ class QuotaLedger:
             return group
 
     def record(self, group: str, requests: int = 1, tokens: int = 0,
-               input_tokens: int = 0, output_tokens: int = 0) -> None:
-        """Add request and token-vector usage, then persist the day's counters."""
+               input_tokens: int = 0, output_tokens: int = 0,
+               units: dict[str, int] | None = None) -> None:
+        """Add request, token-vector and raw provider units; persist the day's counters."""
         with self._lock:
             entry = self._groups.setdefault(group, QuotaGroup(name=group))
             entry.roll(self._today())
@@ -273,6 +285,15 @@ class QuotaLedger:
             entry.used_tokens += incoming or incoming_input + incoming_output
             entry.used_input_tokens += incoming_input
             entry.used_output_tokens += incoming_output
+            if isinstance(units, dict):
+                for key, value in units.items():
+                    if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,48}", key):
+                        continue
+                    try:
+                        amount = max(0, int(value))
+                    except (TypeError, ValueError, OverflowError):
+                        continue
+                    entry.usage_units[key] = entry.usage_units.get(key, 0) + amount
             self._save()
 
     def block_for(self, group: str, seconds: float) -> None:
@@ -409,12 +430,13 @@ class RoutingTable:
         return options[0]
 
     def record_use(self, route: Route, requests: int = 1, tokens: int = 0,
-                   input_tokens: int = 0, output_tokens: int = 0) -> None:
-        """Count requests and raw token units against the provider's shared quota group."""
+                   input_tokens: int = 0, output_tokens: int = 0,
+                   units: dict[str, int] | None = None) -> None:
+        """Count requests and raw provider units against the shared quota group."""
         provider = self.provider(route.provider)
         if provider is not None:
             self.ledger.record(
-                provider.quota_group, requests, tokens, input_tokens, output_tokens
+                provider.quota_group, requests, tokens, input_tokens, output_tokens, units
             )
 
     def record_limit(self, route: Route, retry_after: float) -> None:
