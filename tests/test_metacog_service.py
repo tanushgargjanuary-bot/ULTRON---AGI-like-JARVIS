@@ -103,6 +103,13 @@ class RoundTrip(Base):
         self.assertEqual(report["hits"], 1)
         self.assertLess(report["lower_bound"], 0.9)
 
+    def test_coverage_tool_reports_domains_without_evidence(self):
+        result = self.tool("coverage_report", domains=["windows", "browser"])
+        self.assertTrue(result["success"], result.get("error"))
+        rows = json.loads(result["output"])["domains"]
+        self.assertEqual([row["status"] for row in rows],
+                         ["no_evidence", "no_evidence"])
+
     def test_calibration_tool_accepts_a_recent_window(self):
         recorded = self.tool("record_prediction", claim="the latest build passes",
                              confidence=0.8, domain="ci")
