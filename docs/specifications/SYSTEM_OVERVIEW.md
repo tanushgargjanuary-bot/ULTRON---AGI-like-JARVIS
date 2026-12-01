@@ -1,13 +1,13 @@
 # ULTRON — canonical project handoff
 
-> **Baseline reset — 2026-12-01 20:xx IST.** Verified live after PR #56 merged. This section supersedes the stale 2026-12-01 snapshot above; recheck GitHub before acting.
+> **Baseline reset — 2026-12-01 (after PR #56 and #58).** Verified live after PR #56 merged. This section supersedes the stale 2026-12-01 snapshot above; recheck GitHub before acting.
 >
 > - `main`: `bbc20a558f0ac720c7dc4c4988bd0673688b8209` (PR #56, reminder scheduler wording). The merge is verified on GitHub; post-merge Actions results were not returned by the workflow query, so do not claim post-merge CI is green.
 > - Protected branch checks read live: `fast offline gate`, `linux — suite and instruments`, and `windows — the machine the claims are about`. Do not bypass them.
 > - Open work reviewed: PR #58 routing (#3), PR #59 unified undo (#5), PR #21 situation-awareness/skills, PR #41 dependency ceilings.
-> - PR #58 and #59 both target main at `0f8e7b1`; their heads have green `verify` and Reviewdog workflows, but their fast branch checks were skipped. No proof of the three required main checks on these PR heads was returned. PR #58 is a small candidate but must satisfy branch protection before merge.
+> - PR #58 merged as `45302d1` (typed route switching, vision-capability sync, spoken refusal handling). Its post-merge fast, Linux and Windows checks are running; results were not yet final at this update. PR #59 remains unmerged and blocked by the undo path-redirection issue below.
 > - PR #59 is **not approved for merge**: `core/undo.py` snapshots a path and later reopens it for undo without rejecting symlinks or pinning the resolved inode/path. A path replaced with a symlink can redirect the restore/unlink outside the original target. Require symlink-safe path identity, atomic restore, and adversarial tests before integration.
-> - PR #21 contains useful read-only situation awareness and bounded skill-document loading, but also changes many runtime/docs files and includes `log.txt`; rebase/re-scope and omit historical-log churn before integration.
+> - PR #21 has useful read-only situation awareness and bounded skill-document loading. GitHub rejected the merge after PR #58 with a merge-conflict response; its branch was left untouched. Rebase against current main, preserve the retired OwnerFiles deletion, regenerate `docs/MAP.md`, and rerun all required checks. A prior PR comment documents this.
 > - PR #41 broadens major dependency upper bounds (`google-genai <4`, `Pillow <14`, `opencv-python <6`, `cryptography <51`). Fresh-install CI passed on its branch, but compatibility review is still required; keep owner approval for dependency-policy changes.
 > - Hosted CI is not owner-machine evidence. Real microphone/camera, UI, desktop-control, provider credentials, model routing/failover, Windows/Linux install, and recovery workflows still need an owner-machine smoke pass.
 >
