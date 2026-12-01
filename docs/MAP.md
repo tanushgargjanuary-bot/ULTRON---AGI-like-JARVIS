@@ -253,7 +253,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 132 modules, 36,020 lines
+## `tests/` — 132 modules, 36,112 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -377,7 +377,7 @@ edit the module docstring instead and run it again.
 | `test_ui_action.py` | 408 | tests/test_ui_action.py — acting on a ref, and refusing when you must not. | test_ui_action |
 | `test_ui_bridge.py` | 142 | The accessibility bridge must never advertise a backend it cannot drive. | — |
 | `test_ui_control_action.py` | 226 | tests/test_ui_control_action.py — the tool the model actually calls. | test_ui_control_action |
-| `test_ui_ladder.py` | 237 | tests/test_ui_ladder.py — the answer to "what if there is no button tree". | test_ui_ladder |
+| `test_ui_ladder.py` | 329 | tests/test_ui_ladder.py — the answer to "what if there is no button tree". | test_ui_ladder |
 | `test_ui_settings_writes.py` | 145 | The window must save identity and persona choices through the settings module. | test_persona_switch_settings, test_ui_settings_writes |
 | `test_ui_tree.py` | 297 | tests/test_ui_tree.py — the snapshot model, without an operating system. | test_ui_tree |
 | `test_update_releases.py` | 161 | Offline tests for release-manifest verification and local update-channel policy. | — |
