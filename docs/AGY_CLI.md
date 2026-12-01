@@ -65,7 +65,7 @@ The agent must record what changed, what tests ran, what failed or was skipped, 
 - Work history and test evidence: docs/engineering/SESSION_LOG.md and log.txt.
 - Permanent rules: AGENTS.md and docs/AGENT_MAINTENANCE.md.
 
-The agent must commit the work and its handoff records together on the task branch, then open or update the correct pull request. Do not leave the only copy of important work in an uncommitted local file.
+Follow the branching and PR policy in `AGENTS.md` and `DECISIONS.md` (authorized small, low-risk edits may be committed directly on `main`, while medium/large tasks use a dedicated branch and pull request). Commit the work and its handoff records together, and do not leave the only copy of important work in an uncommitted local file.
 
 ## Notes on memory use
 
@@ -77,3 +77,14 @@ The CLI lets you work in a terminal instead of keeping the full Antigravity desk
 - [CLI commands](https://antigravity.google/docs/cli/reference)
 - [Rules and automatic discovery](https://antigravity.google/docs/rules/)
 - [Skills and CLI skill paths](https://antigravity.google/docs/skills)
+
+## 6. Herdr + Headless `opencode run` Orchestration Workflow
+
+When running in Herdr as Lead Architect:
+
+1. **Pre-flight & Workspace:** Verify `git`, `uv`, `hc`, `gh auth status`, and `opencode models`. Keep a clean workspace at `C:\dev\ultron` (outside OneDrive) and sync dependencies with `uv`.
+2. **Route & Sandbox:** Small, low-risk edits (1 module, no policy/API/workflow change) may run directly on `main` in `C:\dev\ultron`. Medium/large tasks use a dedicated branch and sibling worktree (`C:\dev\ultron-<folder>`).
+3. **File-Based Handoff:** Write exact line-by-line instructions to `task_blueprint.md` in the active workspace, then delegate typing to a headless worker (`opencode run --auto`).
+4. **Coherent Review & Cleanup:** Read `task_result.md` and `git diff`, then delete `task_blueprint.md` and `task_result.md` before committing.
+5. **Sequential Gates:** Run `uv run python scripts/fast_verify.py`, `uv run python scripts/verify.py`, `uv run python scripts/proof_gate.py`, and `git diff --check` one at a time.
+6. **Handoff & Atomic Commit:** Update `docs/engineering/SESSION_LOG.md` and `log.txt` (newest-first) via `/ultron-session-handoff`, then commit implementation and handoff docs together.

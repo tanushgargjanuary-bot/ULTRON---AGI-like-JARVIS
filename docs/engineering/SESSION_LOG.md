@@ -1489,3 +1489,11 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **GitHub state.** PR #53: https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/53. Base main at `5029b1208ea30da3e1bb45da3d1e468feedde39e`; head `ce27e69401fb15f389a6d0cd66a6886d445e4d0e`. Fast branch checks were in progress when this record was written. PR #52 (Antigravity CLI handoff) merged as `5029b1208ea30da3e1bb45da3d1e468feedde39e`.
 
 **Not verified.** No Antigravity CLI runtime, local MCP connection, owner device, RAM use, or native harness lifecycle adapter was tested. No runtime code changed.
+
+---
+
+## 2026-12-01 — Herdr Lead Architect bootstrap & `docs/AGY_CLI.md` update
+
+**Asked for.** Bootstrap `C:\dev\ultron`, update `docs/AGY_CLI.md` to defer branch/PR policy to `AGENTS.md`/`DECISIONS.md` and document the Herdr + `opencode run` workflow, and audit PR #53.
+**Built.** Updated `docs/AGY_CLI.md` (lines 68 and 81–91). Verified `uv run python scripts/fast_verify.py` (6/6 checks passed, 368 files parsed) and `git diff --check`.
+**Left.** Review PR #53 audit and decide on merge.
