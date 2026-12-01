@@ -2202,6 +2202,10 @@ class JarvisLive:
                     # keepalive all count.
                     self._clear_stall()
 
+                    usage_metadata = getattr(response, "usage_metadata", None)
+                    if usage_metadata is not None:
+                        self._pending_gemini_usage = usage_metadata
+
                     # ── Session resumption ───────────────────────────────────
                     # The server sends this periodically. `resumable` goes false
                     # while a turn is mid-flight — replaying a handle from that
@@ -2255,6 +2259,11 @@ class JarvisLive:
                                 self._last_user_speech = time.monotonic()
 
                         if sc.turn_complete:
+                            final_usage = self._pending_gemini_usage
+                            self._pending_gemini_usage = None
+                            if final_usage is not None:
+                                self._record_gemini_usage(final_usage)
+
                             if self._turn_done_event:
                                 self._turn_done_event.set()
 
