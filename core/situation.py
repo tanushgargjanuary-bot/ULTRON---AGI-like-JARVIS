@@ -36,6 +36,7 @@ empty string, never an exception that takes the session down with it.
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from dataclasses import dataclass, field
@@ -51,6 +52,8 @@ __all__ = [
     "describe",
     "brief_line",
 ]
+
+_log = logging.getLogger(__name__)
 
 try:  # psutil is optional everywhere else in this project; stay consistent.
     import psutil
@@ -367,7 +370,10 @@ def _iter_processes() -> Iterable[tuple[int, str, str, tuple[str, ...]]]:
                  str(info.get("exe") or ""),
                  ())
             )
-        except Exception:
+        except Exception as error:
+            # A process that exits between the listing and the read is ordinary. The
+            # note is what keeps it from being a silent drop in the owned core.
+            _log.debug("skipped an unreadable process row: %s", type(error).__name__)
             continue
     return rows
 
@@ -453,8 +459,10 @@ def foreground() -> App | None:
                 proc = psutil.Process(pid_value)
                 name = proc.name() or ""
                 exe = proc.exe() or ""
-            except Exception:
-                pass
+            except Exception as error:
+                # The window is known to exist; only its name and path failed. Say so
+                # rather than reporting an unnamed app with no trace of why.
+                _log.debug("foreground process unreadable: %s", type(error).__name__)
         label, kind = _kind(name)
         version = _file_version(exe) if exe else ""
         return App(name=label, pid=pid_value, kind=kind, version=version)

@@ -1,3 +1,19 @@
+=== 2026-12-01 — the hosted suite found three real defects in PR #21; all three fixed ===
+
+DONE
+  - Hosted linux job 142693491040 on the merge commit failed three tests that main has and the branch was written before: test_skill_applicability (the background_awareness skill calls a background_status tool that the service's registry never seeds), and two scan tests naming core/situation.py:370 and :456 as a failure caught and dropped.
+  - Seeded background_status in custom_jarvis/service.py beside get_active_window and take_screenshot, added it to the read-only set in custom_jarvis/runtime.py so an observation-only tool is not sent to the approval prompt, and added it to the seed list in tests/test_autonomy_upgrades.py so the mirror of the service stays a mirror.
+  - Both handlers in core/situation.py now leave a note through a module logger instead of dropping the error, matching core/failures.py. The rule was honoured, not relaxed: no test, threshold or suppression was changed.
+
+CHECKS
+  - tests.test_autonomy_upgrades and tests.test_suite_assistant: the three named tests now pass.
+  - python scripts/fast_verify.py: PASS, 6/6 checks, 374 Python files, 0 provider requests.
+  - python scripts/lint_ratchet.py --base origin/main: OK, 13 changed Python files, nothing got worse.
+
+NOT VERIFIED
+  - One unrelated test, test_automatic_session_summary_storage_is_disabled, errors on this Windows machine with a UnicodeDecodeError; it errors identically on untouched main (0f8e7b1), so it is local, not this branch.
+  - The hosted checks had not re-run on the fix commit when this record was written.
+
 === 2026-12-01 — PR #21 brought up to main: OwnerFiles conflict closed, MAP regenerated ===
 
 DONE

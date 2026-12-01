@@ -63,7 +63,8 @@ def registry_names() -> set:
     # The same seeding the service does, so a skill cannot call a tool that exists
     # only in a test.
     for name in ("read_file", "write_file", "list_dir", "execute_command",
-                 "run_shell", "get_active_window", "take_screenshot"):
+                 "run_shell", "get_active_window", "take_screenshot",
+                 "background_status"):
         definition = source_registry.get(name)
         if definition is not None:
             raw.register(name=name, description=definition.description,

@@ -1525,3 +1525,17 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** Full `scripts/verify.py`, `scripts/proof_gate.py` and the hosted required checks were not run on the merge commit. No computer-use or OCR path was exercised on a real desktop.
 
 ---
+
+## 2026-12-01 — three defects PR #21 shipped, found by the hosted suite and fixed
+
+**Asked for.** Work on all four branch groups: dead branches, orphaned work, stuck PRs, and live ones.
+
+**What changed.** After the branch was merged up to `main`, the hosted linux job failed three tests that `main` gained while the branch sat 136 commits behind. `background_awareness` called a `background_status` tool that the service never seeded, so the registry the skills are validated against did not hold it; the tool is now seeded in `custom_jarvis/service.py`, listed in the read-only set in `custom_jarvis/runtime.py` (an observation-only tool should not reach the approval prompt), and mirrored in the seed list of `tests/test_autonomy_upgrades.py`. `core/situation.py` caught and dropped two failures at lines 370 and 456; both now leave a note through a module logger, the way `core/failures.py` does.
+
+**Safety boundary.** The rule was met, not relaxed: no assertion, threshold, suppression or skip was changed, and the test edit only extends a list that mirrors what the service seeds. Nothing was force-pushed.
+
+**Evidence.** The three named tests pass. `scripts/fast_verify.py`: PASS, 6/6, 374 files, 0 provider requests. `scripts/lint_ratchet.py --base origin/main`: OK.
+
+**Not verified.** `test_automatic_session_summary_storage_is_disabled` errors locally with a `UnicodeDecodeError`; it does so identically on untouched `main` at `0f8e7b1`, so it belongs to this Windows machine. Hosted checks had not re-run on the fix commit.
+
+---
