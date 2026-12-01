@@ -189,6 +189,30 @@ class PipelineEngine:
         # Per-turn stage timings, printed to the console when the turn ends.
         self._timing: dict = {}
 
+    def _sync_llm_caps(self) -> None:
+        """Keep dynamic route capabilities (such as vision) aligned with the active route."""
+        llm_caps = getattr(self._llm, "caps", None)
+        if isinstance(llm_caps, dict) and "vision" in llm_caps:
+            self.caps["vision"] = bool(llm_caps["vision"])
+
+    async def _try_route_switch(self, text: str, *, emit_heard: bool) -> bool:
+        """Intercept a local route-control phrase before spending an LLM turn."""
+        switch = getattr(self._llm, "handle_switch", None)
+        response = switch(text) if callable(switch) else None
+        if response is None:
+            return False
+        self._sync_llm_caps()
+        self._history.append({"role": "user", "content": text})
+        self._history.append({"role": "assistant", "content": response})
+        self._done_calls.clear()
+        self._rounds = 0
+        if emit_heard:
+            await self._emit(Msg.heard(text))
+        await self._emit(Msg.said(response))
+        await self._speak(response)
+        await self._emit(Msg.turn_end())
+        return True
+
     # ── configuration ────────────────────────────────────────────────────────
     def _read_config(self, config) -> None:
         si = getattr(config, "system_instruction", None)
@@ -383,6 +407,8 @@ class PipelineEngine:
         parts = (turns or {}).get("parts") if isinstance(turns, dict) else None
         content = self._to_content(parts or [])
         if content in ("", []):
+            return
+        if isinstance(content, str) and await self._try_route_switch(content, emit_heard=False):
             return
 
         # NOT emitted as "what the user said" — see `heard_speech`.
@@ -719,6 +745,9 @@ class PipelineEngine:
             self._report("the language model", self._llm, e)
             await self._emit(Msg.said(_failure_line("the language model", e)))
             await self._emit(Msg.turn_end())
+        finally:
+            if callable(getattr(self._llm, "handle_switch", None)):
+                self._sync_llm_caps()
 
     async def _speak(self, text: str) -> None:
         """Synthesise one sentence with the voice and emit its audio.
@@ -915,16 +944,7 @@ class PipelineEngine:
             # Route-control phrases are parsed locally before generation. They
             # are recorded as a user/assistant exchange, so switching models
             # does not discard the conversation held by this engine.
-            switch = getattr(self._llm, "handle_switch", None)
-            response = switch(text) if callable(switch) else None
-            if response is not None:
-                self._history.append({"role": "user", "content": text})
-                self._history.append({"role": "assistant", "content": response})
-                self._done_calls.clear()
-                self._rounds = 0
-                await self._emit(Msg.heard(text))
-                await self._emit(Msg.said(response))
-                await self._speak(response)
+            if await self._try_route_switch(text, emit_heard=True):
                 return text
 
             # THIS is what the user said, and the only thing that should reach
@@ -1218,6 +1238,13 @@ def _failure_line(what: str, exc: Exception) -> str:
     Spoken out loud, so it is a sentence rather than a stack trace — but it says
     which part, because "please try again" on a server that is not running is
     advice that cannot work and wastes the listener's time."""
+    from core.routing import Refusal
+
+    if isinstance(exc, Refusal):
+        detail = str(exc).strip()
+        if detail:
+            sentence = detail[0].upper() + detail[1:]
+            return sentence if sentence[-1] in ".!?" else sentence + "."
     name = type(exc).__name__.lower()
     if "connect" in name or "timeout" in name:
         return (f"I could not reach {what}. It looks like the server is not "
