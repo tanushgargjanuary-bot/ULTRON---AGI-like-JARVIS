@@ -257,7 +257,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 135 modules, 37,200 lines
+## `tests/` — 135 modules, 37,199 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -272,7 +272,7 @@ edit the module docstring instead and run it again.
 | `test_ast_guardian_bypasses.py` | 296 | The AST guardian against renaming, building a name out of pieces, and odd paths. | — |
 | `test_atomic_file.py` | 76 | `core.atomic_file.replace_with_retry`: the loop both stores share. | — |
 | `test_audio_features.py` | 275 | tests/test_audio_features.py — speech vs noise, with signals we can control. | test_audio_features |
-| `test_autonomy_upgrades.py` | 936 | Offline engineering invariants; no live providers, commands or network requests. | — |
+| `test_autonomy_upgrades.py` | 935 | Offline engineering invariants; no live providers, commands or network requests. | — |
 | `test_background_loops.py` | 142 | The daily digest and the process watcher must start on every machine. | test_wake_word |
 | `test_bandit_weighted.py` | 111 | Regression tests for fractional bandit evidence and decayed strategy replay. | — |
 | `test_boot_guard.py` | 739 | A change Ultron made to its own code has to survive a start, or it is put back. | — |
