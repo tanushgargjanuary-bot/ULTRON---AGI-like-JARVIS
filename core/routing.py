@@ -329,6 +329,7 @@ class QuotaLedger:
                     "used_tokens": group.used_tokens,
                     "used_input_tokens": group.used_input_tokens,
                     "used_output_tokens": group.used_output_tokens,
+                    "usage_units": dict(group.usage_units),
                     "requests_per_day": group.requests_per_day,
                     "tokens_per_day": group.tokens_per_day,
                     "blocked_for": max(0.0, round(group.blocked_until - self._clock(), 1)),
