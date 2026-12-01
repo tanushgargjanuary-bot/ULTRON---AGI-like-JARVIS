@@ -276,6 +276,41 @@ class Ledger:
                                for row in self._data["predictions"]})[:12],
         }
 
+    def coverage(self, domains: list[str]) -> dict:
+        """Show which caller-supplied domains have evidence and which remain unknown."""
+        if not isinstance(domains, list) or len(domains) > 50:
+            raise ValueError("domains must be a list of at most 50 domain names")
+        names = []
+        for value in domains:
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("each domain must be a non-empty string")
+            name = value.strip().lower()[:40]
+            if name not in names:
+                names.append(name)
+        if not names:
+            raise ValueError("provide at least one domain to measure")
+        results = []
+        for name in names:
+            rows = [
+                row for row in self._data["predictions"]
+                if row.get("domain", "general") == name
+            ]
+            resolved = sum(bool(row.get("outcome")) for row in rows)
+            total = len(rows)
+            results.append({
+                "domain": name,
+                "predictions": total,
+                "resolved": resolved,
+                "open": total - resolved,
+                "status": (
+                    "no_evidence" if total == 0
+                    else "pending_only" if resolved == 0
+                    else "has_evidence"
+                ),
+                "calibration": self.calibration(name),
+            })
+        return {"requested": len(names), "domains": results}
+
     # ------------------------------------------------------------------ lessons
     def record_lesson(self, trigger: str, mistake: str, rule: str,
                       domain: str = "general") -> dict:
