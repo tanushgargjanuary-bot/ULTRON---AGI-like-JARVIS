@@ -363,6 +363,7 @@ class RoutingTable:
     routes: dict[str, Route] = field(default_factory=dict)
     fallbacks: list[Fallback] = field(default_factory=list)
     ledger: QuotaLedger = field(default_factory=QuotaLedger)
+    cost_meter: object | None = None
     allow_paid_fallback: bool = False
     allow_data_sharing_fallback: bool = False
     allow_local_fallback: bool = False
@@ -439,13 +440,19 @@ class RoutingTable:
 
     def record_use(self, route: Route, requests: int = 1, tokens: int = 0,
                    input_tokens: int = 0, output_tokens: int = 0,
-                   units: dict[str, int] | None = None) -> None:
-        """Count requests and raw provider units against the shared quota group."""
+                   units: dict[str, int] | None = None) -> dict | None:
+        """Count quota usage and estimate cost only when the provider reported tokens."""
         provider = self.provider(route.provider)
-        if provider is not None:
-            self.ledger.record(
-                provider.quota_group, requests, tokens, input_tokens, output_tokens, units
+        if provider is None:
+            return None
+        self.ledger.record(
+            provider.quota_group, requests, tokens, input_tokens, output_tokens, units
+        )
+        if self.cost_meter is not None and (tokens or input_tokens or output_tokens):
+            return self.cost_meter.record(
+                provider.name, route.model, input_tokens, output_tokens
             )
+        return None
 
     def record_limit(self, route: Route, retry_after: float) -> None:
         """Honour a 429 on the whole quota group, not just the key that hit it."""
