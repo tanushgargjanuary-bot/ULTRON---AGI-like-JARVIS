@@ -3155,7 +3155,6 @@ class JarvisLive:
 
     @asynccontextmanager
     async def _open_session(self, live_model: str, config):
-        self._live_model = str(live_model or "")
         """The conversation, from whichever engine is configured.
 
         Both branches yield an object with the same four methods and the same
@@ -3163,6 +3162,7 @@ class JarvisLive:
         Live branch is unchanged from what it has always been, down to the
         client being rebuilt on every reconnect.
         """
+        self._live_model = str(live_model or "")
         if self._engine_caps is None:
             client = genai.Client(
                 api_key=_get_api_key(),
