@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Routing wiring proof for issue #3, 2026-12-01
+
+**What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.
+
+**Checked.** The full verifier ran 3,044 tests (44 skipped), 108 provider/UI checks, 1,000 offline stress scenarios and all 15 seeded mutations. It stopped at the module-map print because CP1252 could not encode a Unicode arrow. After that fix, all four `tests.test_map_claims` tests passed, `python scripts/map.py` exited 0, and `python scripts/fast_verify.py` passed all 6 checks (368 Python files parsed; no provider requests). The full verifier was not rerun after the map fix.
+
+**Effect.** The router's runtime behavior is unchanged. The map command now prints safely on legacy Windows consoles; test encoding is stable across Windows code pages.
+
+**Not checked.** Live provider routing and hosted CI on this branch. Provider pricing and automatic “cheap request” selection remain unverified; the router uses configured purpose slots. The owner must define what counts as a cheap request before issue #3 can close.
+
+**To get it back.** Revert this change.
+
 Builds 1.2.37 and 1.2.38 (`packaging/version.txt` says 1.2.38) have no section in this file. What changed in them is recorded in `docs/engineering/SESSION_LOG.md` (entries 1.2.37 and 1.2.38) and in `log.txt`.
 
 ### Notes added where the freeze watch code had none, 2026-11-29

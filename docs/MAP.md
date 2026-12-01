@@ -216,7 +216,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 761 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_verify_script |
 
-## `scripts/` — 36 modules, 11,347 lines
+## `scripts/` — 36 modules, 11,353 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -240,7 +240,7 @@ edit the module docstring instead and run it again.
 | `lint_ratchet.py` | 247 | Lint ratchet: a change may not leave a file with MORE findings of the gate's ruff rules than it | test_lint_ratchet |
 | `local_model.py` | 348 | Pick a local model, fetch it, and prove it answers — without guessing. | test_local_model, test_runtime_files_ignored |
 | `make_banner.py` | 116 | scripts/make_banner.py — draw the animated picture at the top of the readme. | — |
-| `map.py` | 187 | scripts/map.py — write the module map from the code, not from memory. | test_ast_guardian_bypasses, test_map_claims, test_mental, test_suite_providers |
+| `map.py` | 193 | scripts/map.py — write the module map from the code, not from memory. | test_ast_guardian_bypasses, test_map_claims, test_mental, test_suite_providers |
 | `migrate_legacy.py` | 290 | scripts/migrate_legacy.py — carry a previous install's data into Ultron. | test_migrate_legacy |
 | `profile_turn.py` | 254 | scripts/profile_turn.py — where the Python actually goes in one exchange. | — |
 | `proof_gate.py` | 2,414 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
@@ -257,7 +257,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 134 modules, 36,564 lines
+## `tests/` — 134 modules, 36,633 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -325,7 +325,7 @@ edit the module docstring instead and run it again.
 | `test_local_fallback.py` | 346 | The rung after the last cloud model: Ollama on this machine. | — |
 | `test_local_model.py` | 317 | Offline checks for the local-model helper. | — |
 | `test_local_ocr.py` | 62 | Tests for on-device text reading from images. | — |
-| `test_map_claims.py` | 42 | `scripts/map.py` must not say "every module" under a list of modules that are not. | — |
+| `test_map_claims.py` | 59 | `scripts/map.py` must not say "every module" under a list of modules that are not. | — |
 | `test_mark_integration.py` | 312 | Offline tests of actual MARK confirmation dispatch and the custom service. | — |
 | `test_mcp_client.py` | 616 | One adaptor instead of two hundred integrations. These tests talk to a real server. | — |
 | `test_memory_changes.py` | 116 | A fact that changed must leave a trace of what it was. | — |
@@ -348,7 +348,7 @@ edit the module docstring instead and run it again.
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
-| `test_proof_gate.py` | 202 | The proof gate's verdicts must not be able to round up. | — |
+| `test_proof_gate.py` | 203 | The proof gate's verdicts must not be able to round up. | — |
 | `test_provider_schema.py` | 239 | tests/test_provider_schema.py — the exact list the provider is handed. | test_provider_schema |
 | `test_providers_panel_reports.py` | 321 | tests/test_providers_panel_reports.py — what a worker thread of the provider panel reports must reach the panel, and must not touch Qt. | test_providers_panel_reports |
 | `test_providers_panel_threads.py` | 293 | tests/test_providers_panel_threads.py — a settings panel that is gone must not be called by a thread that outlives it. | test_providers_panel_reports, test_providers_panel_threads |
@@ -356,7 +356,7 @@ edit the module docstring instead and run it again.
 | `test_removed_features.py` | 144 | What the owner took out stays out. | — |
 | `test_repair_judgment.py` | 717 | Judgment gates, real file outcomes, fault injection and generated lifecycle tests. | — |
 | `test_routing.py` | 286 | Offline tests for provider routing and voice switching (core/routing.py). | — |
-| `test_routing_runtime.py` | 374 | Tests for provider routing at run time. | — |
+| `test_routing_runtime.py` | 424 | Tests for provider routing at run time. | — |
 | `test_runtime_files_ignored.py` | 213 | Every file the app can leave in the project folder is ignored by git, or this fails. | — |
 | `test_schedule_packs.py` | 354 | tests/test_schedule_packs.py — the queue, the packs, and the GitHub reminders. | test_schedule_packs |
 | `test_scroll_units.py` | 92 | `actions/computer_control.py` `_scroll`: "scroll down 3" is three wheel notches on every system. | — |
@@ -371,7 +371,7 @@ edit the module docstring instead and run it again.
 | `test_skill_docs.py` | 137 | tests/test_skill_docs.py - the written skills are reachable and bounded. | test_skill_docs |
 | `test_source_hygiene.py` | 62 | Rules about how the program's own code is written, checked on the code. | test_gemini_api_version |
 | `test_suite_algorithms.py` | 1,061 | test_suite_algorithms.py — one suite file for 8 areas. | test_suite_algorithms |
-| `test_suite_assistant.py` | 1,378 | test_suite_assistant.py — one suite file for 8 areas. | test_suite_assistant, test_triggers, test_upstream_sync |
+| `test_suite_assistant.py` | 1,379 | test_suite_assistant.py — one suite file for 8 areas. | test_suite_assistant, test_triggers, test_upstream_sync |
 | `test_suite_providers.py` | 986 | test_suite_providers.py — one suite file for 5 areas. | test_suite_providers |
 | `test_suite_safety.py` | 638 | test_suite_safety.py — one suite file for 6 areas. | test_suite_safety |
 | `test_supervisor_source.py` | 171 | The Job Object supervisor, checked by reading its source. It is not checked by running it. | — |
