@@ -2809,8 +2809,9 @@ class JarvisLive:
                 save_pipeline, save_provider_config,
             )
             from providers import registry
+            from core.paths import state_dir
             from core.routing import (
-                Fallback, Provider, Purpose, Route, RoutingTable,
+                Fallback, Provider, Purpose, QuotaLedger, Route, RoutingTable,
             )
             from core.routing_runtime import (
                 RoutedLLM, configured_slot_id, provider_for_id,
@@ -2837,7 +2838,9 @@ class JarvisLive:
             # Register every fully configured LLM service as an explicit route.
             # No price or privacy property is guessed: hosted services are
             # treated as paid fallbacks, and no fallback is installed silently.
-            route_table = RoutingTable()
+            route_table = RoutingTable(
+                ledger=QuotaLedger(path=state_dir() / "quota_ledger.json")
+            )
             route_clients = {}
             route_ids = {}
             for pid, saved in configured_creds.items():
