@@ -76,11 +76,11 @@ class CheckpointControls(Base):
 
 
 class ToolsRegistered(Base):
-    def test_the_ten_metacognitive_tools_are_there(self):
+    def test_the_eleven_metacognitive_tools_are_there(self):
         names = {row["name"] for row in self.service.perform("list_tools", {})}
         for expected in ("record_prediction", "resolve_prediction", "open_predictions",
                          "calibration_report", "coverage_report", "record_lesson", "recall_lessons",
-                         "record_attempt", "choose_strategy", "self_review"):
+                         "record_attempt", "choose_strategy", "self_review", "decide"):
             self.assertIn(expected, names)
 
     def test_the_two_workspace_tools_are_there(self):
