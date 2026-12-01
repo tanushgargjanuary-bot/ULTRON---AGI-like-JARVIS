@@ -259,7 +259,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 136 modules, 37,434 lines
+## `tests/` — 136 modules, 37,444 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -286,7 +286,7 @@ edit the module docstring instead and run it again.
 | `test_child_output.py` | 230 | A background program's output is logged, not thrown away. | — |
 | `test_collect_install.py` | 206 | Offline tests for scripts/collect_install.py. | — |
 | `test_computer_capability.py` | 22 | Computer-control failures are recorded without running real desktop actions. | — |
-| `test_cost_accounting.py` | 121 | Explicit-rate cost estimation, daily caps and persistence. | — |
+| `test_cost_accounting.py` | 129 | Explicit-rate cost estimation, daily caps and persistence. | — |
 | `test_config_safety.py` | 340 | `memory/config_manager.py` must never lose the owner's keys. | test_config_safety |
 | `test_conversation_context.py` | 32 | Tests that prior conversation is carried into a new session. | — |
 | `test_crash.py` | 334 | A crash leaves a record, and the next run reads it. | test_crash |
@@ -358,7 +358,7 @@ edit the module docstring instead and run it again.
 | `test_readme.py` | 152 | tests/test_readme.py — the front page must not claim anything the tree lacks. | test_readme, test_verify_script |
 | `test_removed_features.py` | 144 | What the owner took out stays out. | — |
 | `test_repair_judgment.py` | 717 | Judgment gates, real file outcomes, fault injection and generated lifecycle tests. | — |
-| `test_routing.py` | 382 | Offline tests for provider routing and voice switching (core/routing.py). | — |
+| `test_routing.py` | 386 | Offline tests for provider routing and voice switching (core/routing.py). | — |
 | `test_routing_runtime.py` | 579 | Tests for provider routing at run time. | — |
 | `test_runtime_files_ignored.py` | 213 | Every file the app can leave in the project folder is ignored by git, or this fails. | — |
 | `test_schedule_packs.py` | 354 | tests/test_schedule_packs.py — the queue, the packs, and the GitHub reminders. | test_schedule_packs |
