@@ -86,7 +86,8 @@ class QuotaTests(unittest.TestCase):
                 path=path,
             )
             first.configure("groq", requests_per_day=3, tokens_per_day=900)
-            first.record("groq", requests=2, tokens=250, input_tokens=150, output_tokens=100,\n                         units={"prompt_tokens": 150, "completion_tokens": 100})
+            first.record("groq", requests=2, tokens=250, input_tokens=150, output_tokens=100,
+                         units={"prompt_tokens": 150, "completion_tokens": 100})
 
             restored = QuotaLedger(
                 clock=lambda: 2000.0,
