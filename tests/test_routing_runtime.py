@@ -65,6 +65,21 @@ class _FakeSTT:
 
 
 class RoutingRuntimeTests(unittest.TestCase):
+    def test_openai_usage_reporting_is_opt_in_for_compatible_endpoints(self):
+        from providers.llm_openai import OpenAICompatLLM
+
+        default = OpenAICompatLLM({"base_url": "http://localhost:11434/v1", "model": "m"})
+        opted_in = OpenAICompatLLM({
+            "base_url": "http://localhost:11434/v1",
+            "model": "m",
+            "include_usage": True,
+        })
+        self.assertNotIn("stream_options", default._body([], None, True, None))
+        self.assertEqual(
+            opted_in._body([], None, True, None)["stream_options"],
+            {"include_usage": True},
+        )
+
     def test_purposes_map_to_real_engine_slots(self):
         settings = {
             "pipeline": {"llm": "provider@chat"},
