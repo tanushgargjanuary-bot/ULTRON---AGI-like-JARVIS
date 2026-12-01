@@ -22,6 +22,11 @@ ONE RULE IF YOUR PLUGIN NEEDS TO ASK A MODEL SOMETHING
 
     A hardcoded client gets none of that and hangs forever when its one model is
     unwell, which is the exact fault the ladder was built to end.
+
+ONE RULE IF YOUR PLUGIN WRITES FILES OR CHANGES STATE
+    Register an undo closure with `core.undo.push_undo(label, undo_fn)` (or
+    `push_file_write_undo` for file writes) so the unified `undo` command can
+    take back the last write.
 """
 
 PLUGIN = {

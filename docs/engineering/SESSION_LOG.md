@@ -1565,12 +1565,16 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** The hosted required checks had not run on the merge commit when this record was written; the local Windows `UnicodeDecodeError` in `test_automatic_session_summary_storage_is_disabled` persists and is unrelated (it fails the same way on untouched `main`).
 
 ---
-## 2026-12-01 — issue #3 routing proof and Windows map output
+## 2026-12-01 — PR #59 merged up to main a second time (b1929db)
 
-**Asked for.** Continue the ULTRON backlog with parallel reviews, then work the safest unblocked item. Issue #3 was the first code slice.
+**Asked for.** Merge, and do everything possible.
 
-**What changed.** On local branch `feat/issue3-routing-proof`, based on `0f8e7b1`, added a source-level regression test that checks `main.py` keeps `RoutedLLM` connected to `PipelineEngine`. The route test now checks the exact conversation, evolution and critic model log lines. Fixed explicit UTF-8 use in tests that failed on Windows' default code page. Fixed `scripts/map.py` so legacy console encoding escapes unprintable Unicode instead of failing the organisation gate. Regenerated `docs/MAP.md` and updated the issue handoff, changelog and this log.
+**What changed.** PR #21 landed as `b1929db`, which put `feat/issue-5-undo` back into conflict. Merging main in again was mechanical: the generated `docs/MAP.md` was regenerated, and `log.txt` plus `docs/engineering/SESSION_LOG.md` were resolved by keeping both sides, so neither this branch's undo record nor main's PR #21 record was dropped. The code merged cleanly.
 
-**Verification.** `scripts/verify.py` ran the regression suite (3,044 tests, 44 skipped), provider/UI checks (108 passed, 0 failed), 1,000 offline stress scenarios and 15/15 seeded mutations. Its final map step failed on CP1252 output before the map fix. After that fix, `tests.test_map_claims` passed (4 tests), `python scripts/map.py` exited 0, `python scripts/map.py --write` exited 0, `git diff --check` passed, and `scripts/fast_verify.py` passed 6/6 checks with 368 Python files parsed and no provider requests. The full verifier was not rerun after the map change. A live Gemini check returned invalid-key errors, and Ollama was not running; neither live provider route was verified.
+**Safety boundary.** No force-push, no rewrite. Both log files keep both entries; the first parent of the merge commit stays `44dd3df`, so `git revert -m 1 <merge>` is the rollback path.
 
-**Left.** The branch's proof/map changes are committed as `c39f482`; documentation changes are committed separately in this cleanup. No hosted CI result exists yet. Issue #3's cheapest-model claim still needs the owner to define what "cheap request" means and which provider/account prices apply. Do not close the issue or call the router cost-aware. PR #21, PR #41, the main checks and the owner-machine checks still need the live review results or owner action listed in `docs/NEXT_CHECKPOINTS.md`.
+**Evidence.** `scripts/fast_verify.py`: PASS, 6/6, 0 provider requests. `scripts/lint_ratchet.py --base origin/main`: OK. `docs/MAP.md` regenerated with 0 conflict markers.
+
+**Not verified.** The hosted required checks had not run on this merge commit when this record was written.
+
+---

@@ -30,6 +30,7 @@ from urllib.parse import quote_plus
 # their old meaning — "is it installed?" — answered by find_spec, which locates
 # a package without executing it.
 from core.lazyimport import LazyModule, installed
+from core.undo import push_file_write_undo, snapshot_file
 
 _REQUESTS_OK = installed("requests")
 requests = LazyModule("requests")
@@ -231,7 +232,10 @@ def _save_summary(content: str, video_url: str) -> str:
         f"Date   : {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
         f"{'─' * 50}\n\n"
     )
+    undoable, before = snapshot_file(filepath)
     filepath.write_text(header + content, encoding="utf-8")
+    if undoable:
+        push_file_write_undo(f"saved summary to {filepath.name}", filepath, before)
 
     try:
         if is_windows():

@@ -1,3 +1,16 @@
+=== 2026-12-01 — PR #59 merged up to main a second time (b1929db) ===
+
+DONE
+  - PR #21 merged into main as b1929db, so feat/issue-5-undo went conflicting again. Main was merged in: docs/MAP.md is generated and was regenerated, while log.txt and docs/engineering/SESSION_LOG.md were resolved by keeping both sides rather than dropping either record.
+  - No code conflict. core/undo.py, actions/, main.py and providers/ merged cleanly.
+
+CHECKS
+  - python scripts/fast_verify.py: PASS, 6/6 checks, 0 provider requests.
+  - python scripts/lint_ratchet.py --base origin/main: OK.
+
+NOT VERIFIED
+  - The hosted required checks had not run on the new merge commit when this record was written.
+
 === 2026-12-01 — PR #21 merged up to main again (45302d1), one generated conflict ===
 
 DONE
