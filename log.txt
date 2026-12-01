@@ -1,3 +1,18 @@
+=== 2026-12-01 — PR #21 merged up to main again (45302d1), one generated conflict ===
+
+DONE
+  - Merged main (45302d1) into feat/computer-use-skills (9e7eccd), which had gone CONFLICTING/DIRTY when PRs #56 and #58 landed on main.
+  - docs/MAP.md was the only conflict: it is generated, so main's copy was taken and python scripts/map.py --write regenerated it over the merged tree. Nothing was hand-merged and no code conflict existed; main.py, providers/engine_pipeline.py, tests/test_routing_runtime.py and actions/reminder.py auto-merged.
+  - MAP.md differs from main by four lines, all line counts of modules this branch changed (situation.py 528).
+
+CHECKS
+  - python scripts/fast_verify.py on the merged tree: PASS, 6/6 checks, 374 Python files, 0 provider requests.
+  - python scripts/lint_ratchet.py --base origin/main: OK, 13 changed Python files, 1 pre-existing finding.
+
+NOT VERIFIED
+  - Hosted required checks had not run on the merge commit when this record was written.
+  - test_automatic_session_summary_storage_is_disabled still errors locally with a UnicodeDecodeError; it does so identically on untouched main.
+
 === 2026-12-01 — the hosted suite found three real defects in PR #21; all three fixed ===
 
 DONE

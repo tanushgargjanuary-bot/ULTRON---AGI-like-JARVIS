@@ -1539,3 +1539,17 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** `test_automatic_session_summary_storage_is_disabled` errors locally with a `UnicodeDecodeError`; it does so identically on untouched `main` at `0f8e7b1`, so it belongs to this Windows machine. Hosted checks had not re-run on the fix commit.
 
 ---
+## 2026-12-01 — PR #21 merged up to main (45302d1) after #56 and #58 landed
+
+**Asked for.** Merge, and do everything possible.
+
+**What changed.** `main` moved twice under PR #21 (routing in #58, reminder wording in #56), which turned the pull request `CONFLICTING/DIRTY` with no code conflict at all: the only contested file was `docs/MAP.md`, which is generated. Main's copy was taken and `python scripts/map.py --write` regenerated it over the merged tree, so the map reports the merged code rather than either side of a hand-merge. `main.py`, `providers/engine_pipeline.py`, `tests/test_routing_runtime.py` and `actions/reminder.py` auto-merged.
+
+**Safety boundary.** No force-push, no rewrite, no test or workflow touched. The merge commit's first parent stays the old tip `9e7eccd`, so `git revert -m 1 <merge>` is the rollback path.
+
+**Evidence.** `scripts/fast_verify.py`: PASS, 6/6, 374 files, 0 provider requests. `scripts/lint_ratchet.py --base origin/main`: OK, 13 files, 1 pre-existing finding. `docs/MAP.md` after regeneration differs from main by four line-count lines (e.g. `situation.py` 528).
+
+**Not verified.** The hosted required checks had not run on the merge commit when this record was written; the local Windows `UnicodeDecodeError` in `test_automatic_session_summary_storage_is_disabled` persists and is unrelated (it fails the same way on untouched `main`).
+
+---
+
