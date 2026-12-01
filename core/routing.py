@@ -448,7 +448,7 @@ class RoutingTable:
         self.ledger.record(
             provider.quota_group, requests, tokens, input_tokens, output_tokens, units
         )
-        if self.cost_meter is not None and (tokens or input_tokens or output_tokens):
+        if self.cost_meter is not None and (tokens or input_tokens or output_tokens or units):
             return self.cost_meter.record(
                 provider.name, route.model, input_tokens, output_tokens
             )
