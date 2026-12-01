@@ -35,15 +35,18 @@ COST
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
 # How many reversible operations we keep. Ten is roughly "this conversation":
 # far enough back to catch a mistake you noticed a few commands later, short
 # enough that a closure holding a file's old contents cannot pile up in RAM.
 MAX_DEPTH = 10
+MAX_FILE_UNDO_BYTES = 1024 * 1024
 
 
 @dataclass
@@ -127,3 +130,90 @@ def clear() -> None:
     file contents do not outlive the session."""
     with _lock:
         _stack.clear()
+
+
+def file_fingerprint(path: Path) -> tuple[int, str]:
+    """Return `(size, sha256_hex)` for an existing file without loading it all at once."""
+    target = Path(path)
+    digest = hashlib.sha256()
+    with target.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return target.stat().st_size, digest.hexdigest()
+
+
+def snapshot_file(
+    path: Path,
+    max_bytes: int = MAX_FILE_UNDO_BYTES,
+) -> tuple[bool, bytes | None]:
+    """Capture a bounded pre-write snapshot for undo.
+
+    Returns `(undoable, before_bytes)`. `before_bytes` is `None` when `path` does
+    not exist yet; `(False, None)` means the target is not a regular file or is
+    larger than `max_bytes` so an undo snapshot should not be held in RAM.
+    """
+    target = Path(path)
+    if not target.exists():
+        return True, None
+    try:
+        if not target.is_file() or target.stat().st_size > max_bytes:
+            return False, None
+        return True, target.read_bytes()
+    except OSError:
+        return False, None
+
+
+def push_file_write_undo(
+    label: str,
+    path: Path,
+    before: bytes | None,
+    *,
+    after: tuple[int, str] | None = None,
+    verify_unchanged: bool = True,
+    push_fn: Callable[[str, Callable[[], str]], bool] = push_undo,
+) -> bool:
+    """Register a conflict-safe undo entry for a file write (`before` is `None` if new)."""
+    target = Path(path)
+    expected_after = after
+    if expected_after is None and verify_unchanged:
+        try:
+            if target.is_file():
+                expected_after = file_fingerprint(target)
+        except OSError:
+            expected_after = None
+
+    def _undo_file_write() -> str:
+        if target.exists():
+            if verify_unchanged and expected_after is not None:
+                if not target.is_file():
+                    return f"'{target.name}' is no longer a file; left untouched."
+                if file_fingerprint(target) != expected_after:
+                    return f"'{target.name}' changed after it was written; left untouched."
+            if before is None:
+                target.unlink()
+                return f"Removed '{target.name}'."
+            target.write_bytes(before)
+            return f"Restored the previous contents of '{target.name}'."
+        if before is None:
+            return f"'{target.name}' is already gone."
+        if verify_unchanged and expected_after is not None:
+            return f"'{target.name}' is no longer there; left untouched."
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(before)
+        return f"Restored the previous contents of '{target.name}'."
+
+    return push_fn(label, _undo_file_write)
+
+
+def undo_command(action: str = "undo") -> str:
+    """Unified `undo` tool command: reverse the last change, or list what can be undone."""
+    cmd = str(action or "").strip().lower()
+    if cmd == "list":
+        items = history()
+        return (
+            "Things I can undo, most recent first:\n"
+            + "\n".join(f"{i + 1}. {t}" for i, t in enumerate(items))
+        ) if items else "I have not changed anything I can undo yet."
+    if cmd in ("", "undo", "last"):
+        return undo_last()
+    return f"Unknown undo action '{cmd}'. Use 'undo' or 'list'."

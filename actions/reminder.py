@@ -16,6 +16,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from core.undo import push_undo
+
 _CNW: dict = (
     {"creationflags": subprocess.CREATE_NO_WINDOW}
     if platform.system() == "Windows" else {}
@@ -365,10 +367,31 @@ def reminder(
     if not job_id:
         return "I couldn't register the reminder with the system scheduler."
 
+    def _undo_reminder() -> str:
+        if os_name == "windows":
+            subprocess.run(
+                ["schtasks", "/Delete", "/TN", job_id, "/F"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", **_CNW,
+            )
+        elif os_name == "mac":
+            plist_path = Path.home() / "Library" / "LaunchAgents" / f"{job_id}.plist"
+            subprocess.run(["launchctl", "unload", str(plist_path)], capture_output=True)
+            plist_path.unlink(missing_ok=True)
+        else:
+            if shutil.which("systemctl"):
+                subprocess.run(
+                    ["systemctl", "--user", "stop", f"{job_id}.timer"],
+                    capture_output=True,
+                )
+        script_path.unlink(missing_ok=True)
+        return f"Cancelled reminder '{job_id}'."
+
+    friendly_time = target_dt.strftime("%B %d at %I:%M %p")
+    push_undo(f"reminder for {friendly_time}", _undo_reminder)
+
     if player:
         player.write_log(f"[Reminder] ✅ {date_str} {time_str} — {safe_msg[:40]}")
 
-    friendly_time = target_dt.strftime("%B %d at %I:%M %p")
     return f"Reminder set for {friendly_time}."
 
 

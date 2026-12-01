@@ -18,6 +18,7 @@ letting the model describe it as an official list.
 """
 
 from core import github, webapi
+from core.undo import push_undo
 
 PLUGIN = {
     "name": "github_tool",
@@ -231,6 +232,11 @@ def run(parameters, player=None, session_memory=None):
 
     if action in ("watch", "unwatch"):
         watch = _load_watch()
+        previous = {
+            "repos": list(watch["repos"]),
+            "languages": list(watch["languages"]),
+            "days": watch["days"],
+        }
         target = str(parameters.get("repository") or parameters.get("language") or "").strip()
         if not target:
             return "Tell me which repository (owner/name) or language to watch."
@@ -244,11 +250,19 @@ def run(parameters, player=None, session_memory=None):
         if action == "watch":
             if key not in bucket:
                 bucket.append(key)
-            _save_watch(watch)
+                _save_watch(watch)
+                push_undo(
+                    f"GitHub watch {key}",
+                    lambda prev=previous: (_save_watch(prev), f"Restored GitHub watch list (removed {key}).")[1],
+                )
             return f"Watching {key}. Say 'reminders' to see what I would tell you."
         if key in bucket:
             bucket.remove(key)
             _save_watch(watch)
+            push_undo(
+                f"GitHub unwatch {key}",
+                lambda prev=previous: (_save_watch(prev), f"Restored GitHub watch list (re-added {key}).")[1],
+            )
             return f"No longer watching {key}."
         return f"I was not watching {key}."
 

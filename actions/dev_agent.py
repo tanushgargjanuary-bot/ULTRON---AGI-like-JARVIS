@@ -36,6 +36,7 @@ PROJECTS_DIR     = Path.home() / "Desktop" / "JarvisProjects"
 MAX_FIX_ATTEMPTS = 5
 # Model choice, timeout and fallback ladder all live in core/gemini.py.
 from core import gemini
+from core.undo import push_undo, snapshot_file
 
 MODEL_PLANNER    = gemini.SMART
 MODEL_WRITER     = gemini.SMART
@@ -567,10 +568,64 @@ def _build_project(
         if speak: speak(msg)
         return msg
 
-    proj_name    = project_name or plan.get("project_name", "jarvis_project")
-    proj_name    = re.sub(r"[^\w\-]", "_", proj_name)
-    project_dir  = PROJECTS_DIR / proj_name
+    proj_name       = project_name or plan.get("project_name", "jarvis_project")
+    proj_name       = re.sub(r"[^\w\-]", "_", proj_name)
+    project_dir     = PROJECTS_DIR / proj_name
+    project_existed = project_dir.exists()
     project_dir.mkdir(parents=True, exist_ok=True)
+    originals: dict[str, tuple[bool, bytes | None]] = {}
+
+    def _snapshot_rel(rel_path: str) -> None:
+        if rel_path and rel_path not in originals:
+            originals[rel_path] = snapshot_file(project_dir / rel_path)
+
+    def _register_build_undo() -> None:
+        if not originals:
+            return
+        snap = dict(originals)
+        root_dir = project_dir
+
+        def _undo_build() -> str:
+            restored = 0
+            removed = 0
+            for rel_path, (undoable, before) in snap.items():
+                if not undoable:
+                    continue
+                target = root_dir / rel_path
+                try:
+                    if before is None:
+                        if target.is_file():
+                            target.unlink()
+                            removed += 1
+                    else:
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(before)
+                        restored += 1
+                except OSError:
+                    pass
+            # Remove empty directories we created inside project_dir.
+            for folder in sorted(
+                (root_dir / Path(r).parent for r in snap),
+                key=lambda p: len(p.parts),
+                reverse=True,
+            ):
+                cur = folder
+                while cur != root_dir and cur.is_relative_to(root_dir):
+                    try:
+                        if cur.is_dir() and not any(cur.iterdir()):
+                            cur.rmdir()
+                    except OSError:
+                        break
+                    cur = cur.parent
+            if not project_existed:
+                try:
+                    if root_dir.is_dir() and not any(root_dir.iterdir()):
+                        root_dir.rmdir()
+                except OSError:
+                    pass
+            return f"Reverted project '{proj_name}' ({removed} removed, {restored} restored)."
+
+        push_undo(f"built project {proj_name}", _undo_build)
 
     files        = plan.get("files", [])
     entry_point  = plan.get("entry_point", "main.py")
@@ -603,6 +658,7 @@ def _build_project(
 
         _update(file=file_path, file_state="writing")
         log(f"Writing {file_path}...")
+        _snapshot_rel(file_path)
         for attempt in range(2):
             try:
                 code = _write_file(
@@ -652,6 +708,7 @@ def _build_project(
         log(f"Output preview: {last_output[:150]}")
 
         if not _has_error(last_output, run_command):
+            _register_build_undo()
             msg = (
                 f"Project '{proj_name}' is working, sir. "
                 f"Built in {attempt} attempt{'s' if attempt > 1 else ''}. "
@@ -689,12 +746,14 @@ def _build_project(
                 log(f"Fixed {fixed}")
             time.sleep(1)
         except RateLimitError:
+            _register_build_undo()
             msg = "Rate limit reached during fix. Project saved, check it manually in VSCode."
             if speak: speak(msg)
             return msg
         except Exception as e:
             log(f"Fix step failed: {e}")
 
+    _register_build_undo()
     msg = (
         f"I couldn't fully fix '{proj_name}' after {MAX_FIX_ATTEMPTS} attempts, sir. "
         f"Project is saved at {project_dir} — open it in VSCode and check manually."

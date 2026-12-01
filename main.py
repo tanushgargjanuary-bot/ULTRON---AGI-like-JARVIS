@@ -97,8 +97,8 @@ genai = LazyModule("google.genai")
 types = LazyModule("google.genai.types")
 from ui import JarvisUI
 from memory.memory_manager import (
-    load_memory, update_memory, format_memory_for_prompt,
-    pop_last_session,
+    load_memory, update_memory, update_memory_with_undo,
+    format_memory_for_prompt, pop_last_session,
     search_memory, set_trim_notifier,
 )
 
@@ -644,9 +644,10 @@ TOOL_DECLARATIONS = [
     {
         "name": "undo",
         "description": (
-            "Reverse the last change YOU made to this computer — a file you "
-            "moved, renamed, created or wrote, or a setting you changed such as "
-            "volume, brightness, dark mode or WiFi. "
+            "Reverse the last write or change YOU made to this computer — a file or "
+            "code you created, wrote, processed, moved, renamed or deleted, a "
+            "desktop action, reminder, monitor, memory entry, plugin write, or a "
+            "setting you changed such as volume, brightness, dark mode or wallpaper. "
             "Call this whenever the user says undo, revert, take it back, put it "
             "back, cancel that, or tells you that you did the wrong thing, in ANY "
             "language. "
@@ -1736,7 +1737,7 @@ class JarvisLive:
                     id=fc.id, name=name,
                     response={"result": "Nothing was saved: I need both a key "
                                         "and a value."})
-            write_outcome = request_memory_write(category, key, value, update_memory)
+            write_outcome = request_memory_write(category, key, value, update_memory_with_undo)
             if write_outcome.get("result") == "ok":
                 print(f"[Memory] 💾 save_memory (approved): {category}/{key} = {value}")
             else:
@@ -1784,13 +1785,8 @@ class JarvisLive:
                           + digest_mod.render_speech(report))
 
             elif name == "undo":
-                if str(args.get("action", "")).lower().strip() == "list":
-                    items = undo_stack.history()
-                    result = ("Things I can undo, most recent first:\n"
-                              + "\n".join(f"{i+1}. {t}" for i, t in enumerate(items))
-                              ) if items else "I have not changed anything I can undo yet."
-                else:
-                    result = await loop.run_in_executor(None, undo_stack.undo_last)
+                action = str(args.get("action", "")).lower().strip()
+                result = await loop.run_in_executor(None, undo_stack.undo_command, action)
 
             elif name == "screen_process":
                 import time as _t_mod
