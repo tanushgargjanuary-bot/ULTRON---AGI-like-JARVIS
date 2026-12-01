@@ -11,6 +11,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,6 +105,34 @@ class Calibration(Temp):
         self.assertAlmostEqual(report["buckets"][0]["was_right"], 0.0)
         review = self.ledger.self_review("anything")
         self.assertTrue(any("overconfident" in line for line in review["watch"]))
+
+    def test_windowed_calibration_uses_resolution_time(self):
+        old = 1_700_000_000.0
+        now = old + 60 * 86400
+        with patch("custom_jarvis.metacog.time.time", return_value=old):
+            historic = self.ledger.record_prediction("old claim", 0.9, "ci")
+            self.ledger.resolve_prediction(historic["id"], "wrong")
+        with patch("custom_jarvis.metacog.time.time", return_value=now):
+            recent = self.ledger.record_prediction("recent claim", 0.9, "ci")
+            self.ledger.resolve_prediction(recent["id"], "correct")
+            report = self.ledger.calibration("ci", days=30)
+        self.assertEqual(report["window_days"], 30)
+        self.assertEqual(report["n"], 1)
+        self.assertEqual(report["hits"], 1)
+        self.assertEqual(report["accuracy"], 1.0)
+
+    def test_windowed_calibration_refuses_invalid_ranges(self):
+        for days in (0, -1, 3651, "many", float("inf")):
+            with self.subTest(days=days):
+                with self.assertRaises(ValueError):
+                    self.ledger.calibration(days=days)
+
+    def test_empty_window_is_not_misreported_as_zero_percent(self):
+        report = self.ledger.calibration(days=30)
+        self.assertEqual(report["n"], 0)
+        self.assertEqual(report["window_days"], 30)
+        self.assertIsNone(report["lower_bound"])
+        self.assertIn("no resolved predictions", report["verdict"])
 
     def test_domains_are_kept_apart(self):
         row = self.ledger.record_prediction("x", 0.9, "windows")
