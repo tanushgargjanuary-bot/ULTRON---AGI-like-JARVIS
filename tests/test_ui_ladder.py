@@ -233,5 +233,97 @@ class CandidateTests(unittest.TestCase):
         self.assertEqual(candidates([Broken()]), [])
 
 
+class OcrRungTests(unittest.TestCase):
+    def test_rung_order_places_ocr_between_keyboard_and_vision(self):
+        rungs = list(Rung)
+        self.assertLess(rungs.index(Rung.KEYBOARD), rungs.index(Rung.OCR))
+        self.assertLess(rungs.index(Rung.OCR), rungs.index(Rung.VISION))
+
+    def test_unsupported_action_uses_ocr_for_text_read_before_vision(self):
+        ctx = Context(has_tree=True, ocr_ready=True, read_text_requested=True, vision_ready=True)
+        step = next_step(err("UNSUPPORTED_ACTION"), ctx)
+        self.assertEqual(step.rung, Rung.OCR)
+        self.assertIn("cannot click", step.reason)
+
+    def test_unsupported_action_prefers_hotkey_and_dom_before_ocr(self):
+        hotkey_step = next_step(
+            err("UNSUPPORTED_ACTION"),
+            Context(has_tree=True, hotkey="alt+r", ocr_ready=True, read_text_requested=True),
+        )
+        self.assertEqual(hotkey_step.rung, Rung.KEYBOARD)
+
+        dom_step = next_step(
+            err("UNSUPPORTED_ACTION"),
+            Context(has_tree=True, has_dom=True, ocr_ready=True, read_text_requested=True),
+        )
+        self.assertEqual(dom_step.rung, Rung.DOM)
+
+    def test_no_tree_prefers_dom_over_ocr_even_for_text_read(self):
+        ctx = Context(has_dom=True, ocr_ready=True, read_text_requested=True, vision_ready=True)
+        step = next_step(err("NO_TREE"), ctx)
+        self.assertEqual(step.rung, Rung.DOM)
+
+    def test_no_tree_with_keyboard_ready_prefers_ocr_when_text_read_requested(self):
+        text_step = next_step(
+            err("NO_TREE"),
+            Context(keyboard_ready=True, ocr_ready=True, read_text_requested=True),
+        )
+        self.assertEqual(text_step.rung, Rung.OCR)
+
+        action_step = next_step(
+            err("NO_TREE"),
+            Context(keyboard_ready=True, ocr_ready=True, read_text_requested=False),
+        )
+        self.assertEqual(action_step.rung, Rung.KEYBOARD)
+
+    def test_unavailable_ocr_falls_through_to_vision_or_ask(self):
+        with_vision = next_step(
+            err("NO_ADAPTER"),
+            Context(ocr_ready=False, read_text_requested=True, vision_ready=True),
+        )
+        self.assertEqual(with_vision.rung, Rung.VISION)
+
+        without_vision = next_step(
+            err("UNSUPPORTED_ACTION"),
+            Context(has_tree=True, ocr_ready=False, read_text_requested=True, vision_ready=False),
+        )
+        self.assertEqual(without_vision.rung, Rung.ASK)
+
+    def test_tried_ocr_is_not_repeated_and_falls_through(self):
+        no_tree_step = next_step(
+            err("NO_TREE"),
+            Context(
+                ocr_ready=True,
+                read_text_requested=True,
+                vision_ready=True,
+                tried=(Rung.OCR,),
+            ),
+        )
+        self.assertEqual(no_tree_step.rung, Rung.VISION)
+
+        unsupported_step = next_step(
+            err("UNSUPPORTED_ACTION"),
+            Context(
+                has_tree=True,
+                ocr_ready=True,
+                read_text_requested=True,
+                vision_ready=False,
+                tried=(Rung.OCR,),
+            ),
+        )
+        self.assertEqual(unsupported_step.rung, Rung.ASK)
+
+    def test_ladder_records_ocr_attempt_and_avoids_repeating_it(self):
+        ladder = Ladder()
+        ladder.record(Rung.OCR, False, "no readable text")
+        ctx = ladder.context(ocr_ready=True, read_text_requested=True, vision_ready=True)
+        step = next_step(err("NO_TREE"), ctx)
+        self.assertEqual(step.rung, Rung.VISION)
+        self.assertIn("ocr", ladder.exhausted())
+
+    def test_description_reports_when_local_ocr_is_unavailable(self):
+        self.assertIn("local OCR unavailable", describe(Context(ocr_ready=False)))
+
+
 if __name__ == "__main__":
     unittest.main()
