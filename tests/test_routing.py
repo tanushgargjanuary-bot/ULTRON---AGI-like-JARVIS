@@ -7,7 +7,10 @@ move onto this machine, and a switch only works against providers the user
 actually configured.
 """
 
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from core import routing
 from core.routing import (
@@ -73,6 +76,70 @@ class QuotaTests(unittest.TestCase):
 
     def test_an_unconfigured_group_is_available(self):
         self.assertTrue(self.ledger.available("never-seen"))
+
+    def test_daily_usage_and_limits_survive_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            first = QuotaLedger(
+                clock=lambda: 1000.0,
+                today=lambda: "2026-11-05",
+                path=path,
+            )
+            first.configure("groq", requests_per_day=3, tokens_per_day=900)
+            first.record("groq", requests=2, tokens=250)
+
+            restored = QuotaLedger(
+                clock=lambda: 2000.0,
+                today=lambda: "2026-11-05",
+                path=path,
+            )
+            usage = restored.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], 2)
+            self.assertEqual(usage["used_tokens"], 250)
+            self.assertEqual(usage["requests_per_day"], 3)
+            self.assertEqual(usage["tokens_per_day"], 900)
+
+    def test_new_day_resets_persisted_usage_but_keeps_limits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            first = QuotaLedger(today=lambda: "2026-11-05", path=path)
+            first.configure("groq", requests_per_day=3, tokens_per_day=900)
+            first.record("groq", requests=2, tokens=250)
+
+            next_day = QuotaLedger(today=lambda: "2026-11-06", path=path)
+            usage = next_day.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], 0)
+            self.assertEqual(usage["used_tokens"], 0)
+            self.assertEqual(usage["requests_per_day"], 3)
+            self.assertEqual(usage["tokens_per_day"], 900)
+
+    def test_monotonic_retry_cooldown_is_not_persisted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            first = QuotaLedger(clock=lambda: 100.0, path=path)
+            first.block_for("groq", 60)
+            restored = QuotaLedger(clock=lambda: 100.0, path=path)
+            self.assertTrue(restored.available("groq"))
+
+    def test_corrupt_ledger_is_preserved_and_does_not_crash_startup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            path.write_text("{not json", encoding="utf-8")
+            ledger = QuotaLedger(path=path)
+            self.assertEqual(ledger.snapshot(), {})
+            backups = list(Path(folder).glob("quota_ledger.json.broken-*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), "{not json")
+
+    def test_disk_failure_does_not_break_usage_accounting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            ledger = QuotaLedger(path=path)
+            with patch("core.routing.replace_with_retry", side_effect=PermissionError):
+                ledger.record("groq", requests=1, tokens=10)
+            usage = ledger.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], 1)
+            self.assertEqual(usage["used_tokens"], 10)
 
 
 class RoutingTableTests(unittest.TestCase):
