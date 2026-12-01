@@ -2865,10 +2865,7 @@ class JarvisLive:
         self.ui.write_log(f"SYS: {message}")
         # Both Live and pipeline engines implement send_client_content; the
         # shared session path turns this notice into spoken output.
-        try:
-            self.plugin_say(message)
-        except Exception:
-            pass
+        self.plugin_say(message)
 
     async def _record_gemini_usage(self, usage) -> None:
         """Persist a final Gemini Live usage vector without conversation content."""
