@@ -1524,4 +1524,3 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** Hosted required checks had not run on the merge commit when this record was written; nothing here exercises a real undo on a real desktop.
 
 ---
-
