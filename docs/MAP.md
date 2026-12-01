@@ -153,19 +153,19 @@ edit the module docstring instead and run it again.
 | `tech_platforms.py` | 91 | tech_platforms — the technical world outside GitHub, in one tool. | test_web_platforms |
 | `voicestudio_bridge.py` | 58 | voicestudio.py — bridge to VoiceStudio. | test_plugins_bundle, test_provider_schema, test_suite_safety |
 
-## `actions/` — 31 modules, 17,199 lines
+## `actions/` — 31 modules, 17,201 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
 | `background_monitor.py` | 199 | BackgroundMonitor — user-configured topic watching. | test_memory_safety, test_unified_undo |
 | `browser_control.py` | 1,416 | The browser tool: opens, drives and reads web pages in a real browser through Playwright. | test_capability_guide, test_policy, test_suite_providers, test_tool_contract |
 | `capability_guide.py` | 183 | Map a user's goal to existing tools and skills, including common synonyms. | test_capability_guide |
-| `code_helper.py` | 714 | The coding helper tool: writes, edits, explains, runs, optimises and builds code, and debugs from a | test_tool_contract, test_unified_undo |
+| `code_helper.py` | 715 | The coding helper tool: writes, edits, explains, runs, optimises and builds code, and debugs from a | test_tool_contract, test_unified_undo |
 | `computer_control.py` | 858 | The desktop-control tool: moves the mouse, clicks, types, presses keys, scrolls, drags, uses the | test_applescript_quoting, test_capability_guide, test_computer_capability, test_gate_holds_input, test_policy, test_scroll_units, test_tool_contract, test_ui_control_action |
 | `computer_settings.py` | 1,271 | Computer settings and window controls: volume, brightness, windows, tabs, scrolling, typing, | test_mute_state, test_policy, test_tool_contract |
 | `curriculum.py` | 303 | core/curriculum.py — the syllabus Ultron holds, reachable by voice. | test_curriculum, test_mental |
 | `desktop.py` | 682 | The desktop tool: the wallpaper, and tidying the Desktop folder, on Windows, macOS and Linux. | test_applescript_quoting, test_autonomy_upgrades, test_capability_guide, test_computer_capability, test_edge_cases, test_scroll_units, test_source_hygiene, test_unified_undo, test_wallpaper_url |
-| `dev_agent.py` | 1,828 | The coding tool: builds a new project from a description, or changes an existing folder, with the | test_policy, test_runtime_files_ignored, test_unified_undo |
+| `dev_agent.py` | 1,829 | The coding tool: builds a new project from a description, or changes an existing folder, with the | test_policy, test_runtime_files_ignored, test_unified_undo |
 | `file_controller.py` | 1,075 | The file tool: list, create, read, write, copy, move, rename, delete and search files and folders, | test_edge_cases, test_file_controller_hardening, test_file_controller_security, test_find_files_sensitive, test_mental, test_policy, test_suite_safety, test_tool_contract, test_unified_undo |
 | `file_processor.py` | 1,168 | file_processor.py — JARVIS Universal File Processor | test_capability_guide, test_dependency_policy, test_file_processor_safety, test_file_processor_undo, test_lint_ratchet, test_source_hygiene, test_unified_undo |
 | `flight_finder.py` | 451 | The flight search tool: opens Google Flights for a route and date through the browser tool, has | test_tool_usage_loop, test_triggers, test_unified_undo |
@@ -253,7 +253,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 133 modules, 36,454 lines
+## `tests/` — 133 modules, 36,449 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -380,7 +380,7 @@ edit the module docstring instead and run it again.
 | `test_ui_ladder.py` | 237 | tests/test_ui_ladder.py — the answer to "what if there is no button tree". | test_ui_ladder |
 | `test_ui_settings_writes.py` | 145 | The window must save identity and persona choices through the settings module. | test_persona_switch_settings, test_ui_settings_writes |
 | `test_ui_tree.py` | 297 | tests/test_ui_tree.py — the snapshot model, without an operating system. | test_ui_tree |
-| `test_unified_undo.py` | 434 | Tests for Issue #5: one unified `undo` command across all write tools and plugins. | — |
+| `test_unified_undo.py` | 429 | Tests for Issue #5: one unified `undo` command across all write tools and plugins. | — |
 | `test_update_releases.py` | 161 | Offline tests for release-manifest verification and local update-channel policy. | — |
 | `test_upstream_sync.py` | 1,651 | `scripts/upstream_sync.py`: it says truthfully what upstream Mark changed, and it changes nothing. | — |
 | `test_verify_script.py` | 202 | `scripts/verify.py`: it catches what the suite leaves behind, and it does only its job. | — |

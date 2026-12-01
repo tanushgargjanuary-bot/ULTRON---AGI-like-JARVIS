@@ -13,6 +13,12 @@ import re
 import time
 from pathlib import Path
 
+# Model choice lives in core/gemini.py, and so does the timeout and the
+# fallback ladder. Writing a model name here is what left this file hanging
+# forever whenever that one alias was unwell.
+from core import gemini
+from core.undo import push_file_write_undo, snapshot_file
+
 
 def get_base_dir():
     """The folder the program runs from: next to the executable when frozen into one, otherwise the
@@ -26,11 +32,6 @@ BASE_DIR           = get_base_dir()
 API_CONFIG_PATH    = BASE_DIR / "config" / "api_keys.json"
 DESKTOP            = Path.home() / "Desktop"
 MAX_BUILD_ATTEMPTS = 3
-# Model choice lives in core/gemini.py, and so does the timeout and the
-# fallback ladder. Writing a model name here is what left this file hanging
-# forever whenever that one alias was unwell.
-from core import gemini
-from core.undo import push_file_write_undo, snapshot_file
 
 
 def _get_api_key() -> str:

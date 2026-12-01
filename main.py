@@ -97,7 +97,7 @@ genai = LazyModule("google.genai")
 types = LazyModule("google.genai.types")
 from ui import JarvisUI
 from memory.memory_manager import (
-    load_memory, update_memory, update_memory_with_undo,
+    load_memory, update_memory_with_undo,
     format_memory_for_prompt, pop_last_session,
     search_memory, set_trim_notifier,
 )
