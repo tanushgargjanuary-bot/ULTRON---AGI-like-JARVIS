@@ -88,7 +88,7 @@ edit the module docstring instead and run it again.
 | `ui_tree.py` | 530 | core/ui_tree.py — the screen as structure, not as pixels. | test_suite_providers, test_ui_action, test_ui_control_action, test_ui_tree |
 | `ui_windows.py` | 451 | core/ui_windows.py — the Windows side: UI Automation, without moving the mouse. | test_ui_bridge, test_ui_control_action |
 | `undo.py` | 219 | core/undo.py — one shared undo stack for every action that changes state. | test_bugfix_pass, test_file_controller_hardening, test_file_processor_undo, test_mute_state, test_suite_providers, test_suite_safety, test_tool_contract, test_unified_undo |
-| `usage_accounting.py` | 83 | core/usage_accounting.py — normalize provider-reported token units without retaining prompts or guessing costs. | test_routing_runtime |
+| `usage_accounting.py` | 83 | Provider usage normalization without prompts, credentials or guessed units. | test_routing_runtime |
 | `viseme.py` | 279 | Text → mouth shape, fused with the audio the avatar is actually speaking. | — |
 | `voice_style.py` | 134 | core/voice_style.py — make written text survive being spoken. | test_suite_assistant |
 | `wake_word.py` | 253 | Local wake-word detection for JARVIS ("Hey Jarvis"). | test_wake_word |
