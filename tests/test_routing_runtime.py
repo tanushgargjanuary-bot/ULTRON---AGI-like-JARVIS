@@ -37,6 +37,19 @@ class _QuotaLLM(FakeLLM):
         yield  # pragma: no cover — turns this into an async generator
 
 
+class _UsageLLM(FakeLLM):
+    """Yields provider usage metadata after its answer."""
+
+    async def chat(self, messages, tools=None, **kwargs):
+        self.tries += 1
+        yield {"text": f"from {self.model}"}
+        yield {"usage": {
+            "prompt_tokens": 11,
+            "completion_tokens": 7,
+            "total_tokens": 18,
+        }}
+
+
 class _MidStreamLLM(FakeLLM):
     """Produces one event, then dies — the mid-answer case."""
 
@@ -220,6 +233,17 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(snapshot["groq"]["used_requests"], 0)
         self.assertEqual(snapshot["ollama"]["used_requests"], 1)
         self.assertTrue(any("Groq" in line and "quota" in line for line in logs))
+
+    def test_usage_events_update_token_vectors_without_reaching_the_pipeline(self):
+        runtime, _logs, _ = self.build()
+        runtime._clients["groq"] = _UsageLLM("llama-70b")
+        events = asyncio.run(_collect(runtime))
+        self.assertEqual(events, [{"text": "from llama-70b"}])
+        usage = runtime.table.ledger.snapshot()["groq"]
+        self.assertEqual(usage["used_requests"], 1)
+        self.assertEqual(usage["used_tokens"], 18)
+        self.assertEqual(usage["used_input_tokens"], 11)
+        self.assertEqual(usage["used_output_tokens"], 7)
 
     def test_chat_does_not_switch_after_words_were_produced(self):
         runtime, logs, _ = self.build()
