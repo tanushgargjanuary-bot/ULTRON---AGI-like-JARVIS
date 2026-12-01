@@ -909,7 +909,7 @@ class PlannerPostMortemTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["domain"], "planner")
         self.assertIn("private_tool", rows[0]["trigger"])
-        self.assertEqual(rows[0]["hits"], 1)
+        self.assertEqual(rows[0]["occurrences"], 2)
         stored = json.dumps(rows)
         self.assertNotIn("PRIVATE_USER_GOAL", stored)
         self.assertNotIn("secret-value", stored)
