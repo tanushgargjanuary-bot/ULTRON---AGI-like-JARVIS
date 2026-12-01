@@ -86,7 +86,7 @@ class RoutingRuntimeTests(unittest.TestCase):
             ],
             response_tokens_details=[SimpleNamespace(modality="AUDIO", token_count=7)],
         )
-        live._record_gemini_usage(usage)
+        asyncio.run(live._record_gemini_usage(usage))
         row = ledger.snapshot()["gemini_live"]
         self.assertEqual(row["used_requests"], 1)
         self.assertEqual(row["used_tokens"], 30)
@@ -107,7 +107,7 @@ class RoutingRuntimeTests(unittest.TestCase):
             total_token_count=14,
             prompt_tokens_details=None,
         )
-        live._record_gemini_usage(missing)
+        asyncio.run(live._record_gemini_usage(missing))
         row = missing_ledger.snapshot()["gemini_live"]
         self.assertEqual(row["used_requests"], 1)
         self.assertEqual(row["used_tokens"], 14)
