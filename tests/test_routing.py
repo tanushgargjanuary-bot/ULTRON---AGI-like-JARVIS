@@ -250,6 +250,26 @@ class RoutingTableTests(unittest.TestCase):
         value.record_limit(Route("Groq", "m"), 60)
         self.assertEqual(value.choose(Purpose.CONVERSATION).provider, "Google AI Studio")
 
+    def test_cost_meter_receives_only_reported_token_usage(self):
+        value = self.build()
+        route = Route("Groq", "llama-70b")
+        calls = []
+
+        class Meter:
+            def record(self, *args):
+                calls.append(args)
+                return {"priced": True}
+
+        value.cost_meter = Meter()
+        result = value.record_use(route, requests=1)
+        self.assertIsNone(result)
+        self.assertEqual(calls, [])
+        result = value.record_use(
+            route, requests=0, tokens=30, input_tokens=20, output_tokens=10
+        )
+        self.assertEqual(result, {"priced": True})
+        self.assertEqual(calls, [("Groq", "llama-70b", 20, 10)])
+
     def test_describe_mentions_each_purpose_and_raw_usage_vector(self):
         value = self.build()
         route = value.set_route(Purpose.CONVERSATION, "Groq", "m")
