@@ -81,13 +81,15 @@ class RoutedLLM:
 
     def __init__(self, table: RoutingTable, clients: dict[str, Any],
                  provider_ids: dict[str, str], *, log: Callable[[str], None] | None = None,
-                 persist: Callable[[str], None] | None = None) -> None:
+                 persist: Callable[[str], None] | None = None,
+                 on_cost_warning: Callable[[dict], None] | None = None) -> None:
         self.table = table
         self._clients = {str(key).lower(): value for key, value in clients.items()}
         self._provider_ids = {str(key).lower(): str(value)
                               for key, value in provider_ids.items()}
         self._log = log or (lambda _message: None)
         self._persist = persist or (lambda _provider_id: None)
+        self._on_cost_warning = on_cost_warning or (lambda _warning: None)
         self._caps = self._shared_caps()
 
     def _shared_caps(self) -> dict:
@@ -197,7 +199,7 @@ class RoutedLLM:
                     usage = event.get("usage") if isinstance(event, dict) else None
                     if isinstance(usage, dict):
                         input_tokens, output_tokens, total_tokens, units = _usage_counts(usage)
-                        await asyncio.to_thread(
+                        cost_result = await asyncio.to_thread(
                             self.table.record_use,
                             route,
                             0 if request_recorded else 1,
@@ -207,6 +209,12 @@ class RoutedLLM:
                             units,
                         )
                         request_recorded = True
+                        warning = cost_result.get("warning") if cost_result else None
+                        if warning:
+                            try:
+                                self._on_cost_warning(warning)
+                            except Exception:
+                                self._log("SYS: Cost warning callback failed.")
                         if not announced:
                             self._announce(route)
                             announced = True
