@@ -160,12 +160,14 @@ class QuotaLedger:
         if self._path is None or not self._path.is_file():
             return
         try:
+            if self._path.stat().st_size > 1_048_576:
+                raise ValueError("quota ledger exceeds 1 MiB")
             data = json.loads(self._path.read_text(encoding="utf-8"))
             if not isinstance(data, dict) or data.get("version") != 1:
                 raise ValueError("unsupported quota ledger format")
             raw_groups = data.get("groups")
-            if not isinstance(raw_groups, dict):
-                raise ValueError("quota ledger groups must be an object")
+            if not isinstance(raw_groups, dict) or len(raw_groups) > 100:
+                raise ValueError("quota ledger groups must be an object with at most 100 entries")
             today = self._today()
             rolled = False
             for name, raw in raw_groups.items():
@@ -286,11 +288,13 @@ class QuotaLedger:
             entry.used_input_tokens += incoming_input
             entry.used_output_tokens += incoming_output
             if isinstance(units, dict):
-                for key, value in units.items():
+                for index, (key, value) in enumerate(units.items()):
+                    if index >= 64:
+                        break
                     if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,48}", key):
                         continue
                     try:
-                        amount = max(0, int(value))
+                        amount = min(1_000_000_000_000, max(0, int(value)))
                     except (TypeError, ValueError, OverflowError):
                         continue
                     entry.usage_units[key] = entry.usage_units.get(key, 0) + amount
