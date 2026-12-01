@@ -124,6 +124,8 @@ class CustomService:
             "run_shell",
             "get_active_window",
             "take_screenshot",
+            # Read-only inspection, same rule as the two above it.
+            "background_status",
         ):
             definition = source_registry.get(name)
             raw.register(

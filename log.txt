@@ -1,3 +1,50 @@
+=== 2026-12-01 — PR #21 merged up to main again (45302d1), one generated conflict ===
+
+DONE
+  - Merged main (45302d1) into feat/computer-use-skills (9e7eccd), which had gone CONFLICTING/DIRTY when PRs #56 and #58 landed on main.
+  - docs/MAP.md was the only conflict: it is generated, so main's copy was taken and python scripts/map.py --write regenerated it over the merged tree. Nothing was hand-merged and no code conflict existed; main.py, providers/engine_pipeline.py, tests/test_routing_runtime.py and actions/reminder.py auto-merged.
+  - MAP.md differs from main by four lines, all line counts of modules this branch changed (situation.py 528).
+
+CHECKS
+  - python scripts/fast_verify.py on the merged tree: PASS, 6/6 checks, 374 Python files, 0 provider requests.
+  - python scripts/lint_ratchet.py --base origin/main: OK, 13 changed Python files, 1 pre-existing finding.
+
+NOT VERIFIED
+  - Hosted required checks had not run on the merge commit when this record was written.
+  - test_automatic_session_summary_storage_is_disabled still errors locally with a UnicodeDecodeError; it does so identically on untouched main.
+
+=== 2026-12-01 — the hosted suite found three real defects in PR #21; all three fixed ===
+
+DONE
+  - Hosted linux job 142693491040 on the merge commit failed three tests that main has and the branch was written before: test_skill_applicability (the background_awareness skill calls a background_status tool that the service's registry never seeds), and two scan tests naming core/situation.py:370 and :456 as a failure caught and dropped.
+  - Seeded background_status in custom_jarvis/service.py beside get_active_window and take_screenshot, added it to the read-only set in custom_jarvis/runtime.py so an observation-only tool is not sent to the approval prompt, and added it to the seed list in tests/test_autonomy_upgrades.py so the mirror of the service stays a mirror.
+  - Both handlers in core/situation.py now leave a note through a module logger instead of dropping the error, matching core/failures.py. The rule was honoured, not relaxed: no test, threshold or suppression was changed.
+
+CHECKS
+  - tests.test_autonomy_upgrades and tests.test_suite_assistant: the three named tests now pass.
+  - python scripts/fast_verify.py: PASS, 6/6 checks, 374 Python files, 0 provider requests.
+  - python scripts/lint_ratchet.py --base origin/main: OK, 13 changed Python files, nothing got worse.
+
+NOT VERIFIED
+  - One unrelated test, test_automatic_session_summary_storage_is_disabled, errors on this Windows machine with a UnicodeDecodeError; it errors identically on untouched main (0f8e7b1), so it is local, not this branch.
+  - The hosted checks had not re-run on the fix commit when this record was written.
+
+=== 2026-12-01 — PR #21 brought up to main: OwnerFiles conflict closed, MAP regenerated ===
+
+DONE
+  - Merged main (0f8e7b1) into feat/computer-use-skills (d9fbbff) for PR #21, the written-skill layer: core/situation.py, core/skill_docs.py, actions/situation_report.py, actions/skill_guide.py, six skills/ entries, tests/test_situation.py and tests/test_skill_docs.py.
+  - Resolved the three conflicts by rule, not by hand: OwnerFiles/ULTIMATE_Context.md and OwnerFiles/history/session-log.md are deleted on main, so the merge accepts the deletion and the branch's edits to that tree are dropped; docs/MAP.md is generated, so it was regenerated with python scripts/map.py --write.
+  - The merge commit is the only new commit. The branch tip d9fbbff is its first parent, so the rollback path is git revert -m 1 <merge> or a push back to d9fbbff.
+  - Branch tidy: arena/850afbc9-ultron-agi-like-jarvis (0 commits of its own, already contained in main) and docs/agy-cli-cross-agent-handoff (every file already on main in a larger form) were tagged archive/2026-12-01/... and then deleted.
+
+CHECKS
+  - python -m unittest tests.test_situation tests.test_skill_docs tests.test_doc_references on the merged tree: PASS, 42 tests.
+  - docs/MAP.md after regeneration: 0 conflict markers, core/ reads 85 modules / 24,471 lines, and the five new modules appear with the tests that name them.
+
+NOT VERIFIED
+  - Full scripts/verify.py and scripts/proof_gate.py were not run for this merge, and no hosted required check had run on the merge commit when this record was written.
+  - No computer-use, OCR, or drive-wide file access was exercised against a real desktop.
+
 === 2026-12-01 — Live-state refresh and the routing-wiring finding (docs only) ===
 
 DONE

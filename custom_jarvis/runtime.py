@@ -43,6 +43,7 @@ class ControlledRegistry:
             "find_files",
             "get_active_window",
             "take_screenshot",
+            "background_status",
             "web_search",
             "fetch_web_page",
         }
