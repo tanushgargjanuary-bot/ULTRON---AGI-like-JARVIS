@@ -1,3 +1,18 @@
+=== 2026-12-01 — Live-state refresh and the routing-wiring finding (docs only) ===
+
+DONE
+  - Re-read live GitHub state: main is 85428e086c853abf7e96d394e9411c5815342083, the merge of PR #54. PR #53 and PR #54 both merged on 2026-12-01.
+  - Refreshed the dated snapshot in docs/specifications/SYSTEM_OVERVIEW.md and docs/NEXT_CHECKPOINTS.md.
+  - Recorded that issue #3's premise ("core/routing.py is built, tested, and never called") is out of date: main.py builds a RoutingTable and a RoutedLLM for the pipeline engine, and core/intent_router.py, named in that issue, does not exist.
+
+CHECKS
+  - python scripts/fast_verify.py on 85428e0: PASS (6/6 checks, 368 Python files parsed, 0 provider requests).
+  - Hosted checks on 85428e0 read back as success: fast offline gate 46621643455, linux and windows verify 46621643342, fresh install 46621643093, archive 46621643368.
+  - Not run: scripts/verify.py (full suite), scripts/proof_gate.py, native build, owner-machine checks.
+
+NOT VERIFIED
+  - Documentation only; no runtime code changed. The routing wiring was read, not exercised in a live pipeline session.
+
 === 2026-12-01 · Herdr Lead Architect bootstrap & docs/AGY_CLI.md update ===
 
 DONE

@@ -1,14 +1,16 @@
 # ULTRON — canonical project handoff
 
-> **Current operating snapshot — 2026-11-30.** Live state checked after PR #52 merged. Recheck before acting.
+> **Current operating snapshot — 2026-12-01.** Live state read from GitHub on 2026-12-01 after PR #54 merged. Recheck before acting.
 >
-> - `main` at start of AES adoption: `5029b1208ea30da3e1bb45da3d1e468feedde39e`.
-> - PR #52 (Antigravity CLI handoff) merged as that commit. PR #53 (AES task-contract adoption) is open; head `ce27e69401fb15f389a6d0cd66a6886d445e4d0e`; fast branch checks were in progress at the time of this snapshot.
-> - Latest main fast gate passed [46303920330](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46303920330); archive check passed [46303720345](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46303720345); full verify [46303720340](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46303720340) was still running.
-> - PR #21 remains open but is 106 commits behind main and its verify run failed; do not merge as-is. PR #41 remains open, is 82 commits behind, and is not mergeable; its Pillow 13 update drops Python 3.10 support and its broad SDK/dependency ranges need compatibility review.
-> - Owner-machine hardware/provider checks remain unverified. No AOC MCP runtime or native harness adapter is enabled by the AES adoption.
+> - `main` is `85428e086c853abf7e96d394e9411c5815342083`, the merge of PR #54. PR #53 (AES task-contract adoption) merged as `8583544aadf69f912cb2ed3a13b0d5755e472d5f`; PR #54 (code comments and the `docs/MAP.md` update) merged as `85428e0`.
+> - Every check on `85428e0` read back as success: [fast offline gate](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643455), [Linux and Windows verify](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643342), [fresh install on Python 3.11, 3.12 and 3.13](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643093), and [archive check](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643368).
+> - Open pull requests read live: #21 (computer awareness and written skills) and #41 (Dependabot dependency ceilings). Both were far behind `main` in the 2026-11-30 audit. Neither was re-tested for mergeability for this snapshot, so do not merge either as-is; #41 is the owner's decision.
+> - Live branches observed: `main`, `arena/850afbc9-ultron-agi-like-jarvis`, `dependabot/pip/python-all-28a362de89`, `docs/agy-cli-cross-agent-handoff`, and `feat/computer-use-skills`. `arena/8c75f708-ultron-agi-like-jarvis` is gone: its work merged as PR #54.
+> - Issue #3's premise is out of date. At `85428e0`, `core/routing.py` is called by the pipeline path in `main.py` (a `RoutingTable` near line 2820 and a `RoutedLLM` near line 2931), and that path is skipped when the engine is not `pipeline`. The issue's other named file, `core/intent_router.py`, does not exist. Re-scope the issue before working on it.
+> - Owner-machine hardware and provider checks remain unverified. No AOC MCP runtime or native harness adapter is enabled by the AES adoption.
 >
-> **Current operating snapshot — 2026-11-29.** The live state was checked against GitHub before this handoff change. This snapshot is evidence from the listed base commit, not a promise that branch refs are unchanged; every new agent must re-read live GitHub state before acting.
+
+> **Previous operating snapshot — 2026-11-29.** The live state was checked against GitHub before this handoff change. This snapshot is evidence from the listed base commit, not a promise that branch refs are unchanged; every new agent must re-read live GitHub state before acting.
 >
 > - Repository: `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`; permanent integration branch: `main`.
 > - Main commit inspected: `51990d545e27354cea134a50d89f83f7f1f60b27`.

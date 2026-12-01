@@ -1497,3 +1497,17 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Asked for.** Bootstrap `C:\dev\ultron`, update `docs/AGY_CLI.md` to defer branch/PR policy to `AGENTS.md`/`DECISIONS.md` and document the Herdr + `opencode run` workflow, and audit PR #53.
 **Built.** Updated `docs/AGY_CLI.md` (lines 68 and 81–91). Verified `uv run python scripts/fast_verify.py` (6/6 checks passed, 368 files parsed) and `git diff --check`.
 **Left.** Review PR #53 audit and decide on merge.
+
+---
+
+## 2026-12-01 — live-state refresh; the issue #3 premise is no longer true (docs only)
+
+**Asked for.** Work in the shared repository safely while other agents work on their own branches.
+
+**What changed.** Refreshed the dated snapshots in `docs/specifications/SYSTEM_OVERVIEW.md` and `docs/NEXT_CHECKPOINTS.md` against live GitHub state on 2026-12-01. Recorded that PR #53 and PR #54 merged, that `main` is `85428e086c853abf7e96d394e9411c5815342083`, and that `docs/agy-cli-cross-agent-handoff` exists as a live branch. Recorded that `core/routing.py` now has a caller: the pipeline path in `main.py` builds a `RoutingTable` (near line 2820) and a `RoutedLLM` (near line 2931). Issue #3's "built, tested, and never called" premise is therefore out of date, and `core/intent_router.py`, which that issue names, does not exist in the tree.
+
+**Safety boundary.** Documentation only. No runtime code, tests, workflows, dependencies, credentials, owner data, or referee files changed. The work sits on a short-lived branch and never writes to `main` or to another agent's branch.
+
+**Evidence.** `python scripts/fast_verify.py` on `85428e0`: PASS, 6/6 checks, 368 Python files parsed, 0 provider requests. Hosted checks on the same SHA read back as success: fast offline gate 46621643455, linux and windows verify 46621643342, fresh install 46621643093, archive 46621643368.
+
+**Not verified.** Full `scripts/verify.py` and `scripts/proof_gate.py` were not run for this docs-only change. The routing path was read, not exercised in a live pipeline session. Owner-machine checks (audio, camera, display, GPU, provider keys) remain open.
