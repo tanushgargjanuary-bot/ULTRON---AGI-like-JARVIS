@@ -80,7 +80,11 @@ class RoutingRuntimeTests(unittest.TestCase):
             response_token_count=7,
             thoughts_token_count=2,
             total_token_count=30,
-            prompt_tokens_details=[SimpleNamespace(token_count=18)],
+            prompt_tokens_details=[
+                SimpleNamespace(modality="TEXT", token_count=16),
+                SimpleNamespace(modality="AUDIO", token_count=2),
+            ],
+            response_tokens_details=[SimpleNamespace(modality="AUDIO", token_count=7)],
         )
         live._record_gemini_usage(usage)
         row = ledger.snapshot()["gemini_live"]
@@ -89,6 +93,9 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(row["used_input_tokens"], 23)
         self.assertEqual(row["used_output_tokens"], 7)
         self.assertEqual(row["usage_units"]["thoughts_tokens"], 2)
+        self.assertEqual(row["usage_units"]["prompt_text_tokens"], 16)
+        self.assertEqual(row["usage_units"]["prompt_audio_tokens"], 2)
+        self.assertEqual(row["usage_units"]["response_audio_tokens"], 7)
         self.assertEqual(row["usage_units"]["unclassified_prompt_tokens"], 2)
 
         missing_ledger = QuotaLedger(today=lambda: "2026-12-01")
