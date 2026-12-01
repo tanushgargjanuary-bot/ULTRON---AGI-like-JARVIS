@@ -1511,3 +1511,17 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Evidence.** `python scripts/fast_verify.py` on `85428e0`: PASS, 6/6 checks, 368 Python files parsed, 0 provider requests. Hosted checks on the same SHA read back as success: fast offline gate 46621643455, linux and windows verify 46621643342, fresh install 46621643093, archive 46621643368.
 
 **Not verified.** Full `scripts/verify.py` and `scripts/proof_gate.py` were not run for this docs-only change. The routing path was read, not exercised in a live pipeline session. Owner-machine checks (audio, camera, display, GPU, provider keys) remain open.
+## 2026-12-01 — PR #59 (unified undo) merged up to main (45302d1)
+
+**Asked for.** Merge, and do everything possible.
+
+**What changed.** `main` moved to `45302d1` (#57, #58) under PR #59, which turned it `CONFLICTING/DIRTY`. The only contested file was `docs/MAP.md`, which is generated, so main's copy was taken and `python scripts/map.py --write` regenerated it over the merged tree; the code merged cleanly. The regenerated map shows this branch's own change and nothing else: `core/undo.py` 23,790 → 23,880 lines, `providers/engine_pipeline.py` 1,336 → 1,363, `tests/` 36,541 → 36,645.
+
+**Safety boundary.** No force-push and no rewrite; the first parent of the merge commit is the old tip `525ce64`, so `git revert -m 1 <merge>` is the rollback path. No test, workflow or referee file was touched.
+
+**Evidence.** `scripts/fast_verify.py`: PASS, 6/6, 369 files, 0 provider requests. `docs/MAP.md`: 0 conflict markers after regeneration.
+
+**Not verified.** Hosted required checks had not run on the merge commit when this record was written; nothing here exercises a real undo on a real desktop.
+
+---
+

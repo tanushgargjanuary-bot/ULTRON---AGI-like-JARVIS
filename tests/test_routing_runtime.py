@@ -132,12 +132,14 @@ class RoutingRuntimeTests(unittest.TestCase):
 
         async def run_turn():
             await engine.flush_microphone()
-            return [await engine._queue.get(), await engine._queue.get()]
+            return [await engine._queue.get(), await engine._queue.get(),
+                    await engine._queue.get()]
 
         events = asyncio.run(run_turn())
         self.assertEqual(events[0].server_content.input_transcription.text, "use Ollama")
         self.assertEqual(events[1].server_content.output_transcription.text,
                          "Conversation model switched to Ollama/qwen-coder.")
+        self.assertTrue(events[2].server_content.turn_complete)
         self.assertEqual(engine._history, [
             {"role": "user", "content": "keep this prior question"},
             {"role": "assistant", "content": "and its answer"},
@@ -264,6 +266,108 @@ class RoutingRuntimeTests(unittest.TestCase):
 
         with self.assertRaises(Refusal):
             asyncio.run(_collect(runtime))
+
+    def test_pipeline_intercepts_typed_route_switch_without_spending_quota(self):
+        runtime, _logs, persisted = self.build()
+        engine = PipelineEngine(runtime)
+        engine._history = [
+            {"role": "user", "content": "prior question"},
+            {"role": "assistant", "content": "prior answer"},
+        ]
+
+        async def run_turn():
+            await engine.send_client_content(
+                turns={"role": "user", "parts": [{"text": "use Ollama"}]},
+                turn_complete=True,
+            )
+            return [await engine._queue.get(), await engine._queue.get()]
+
+        events = asyncio.run(run_turn())
+        self.assertIsNone(events[0].server_content.input_transcription)
+        self.assertEqual(events[0].server_content.output_transcription.text,
+                         "Conversation model switched to Ollama/qwen-coder.")
+        self.assertTrue(events[1].server_content.turn_complete)
+        self.assertEqual(runtime.table.route_for(Purpose.CONVERSATION),
+                         Route("Ollama", "qwen-coder"))
+        self.assertEqual(persisted, ["openai_compat@ollama"])
+        self.assertEqual(runtime._clients["groq"].tries, 0)
+        self.assertEqual(runtime._clients["ollama"].tries, 0)
+        self.assertEqual(runtime.table.ledger.snapshot(), {})
+        self.assertEqual(engine._history[-2:], [
+            {"role": "user", "content": "use Ollama"},
+            {"role": "assistant", "content": "Conversation model switched to Ollama/qwen-coder."},
+        ])
+
+    def test_pipeline_syncs_vision_capability_after_route_switch_and_failover(self):
+        runtime, _logs, _ = self.build()
+        runtime._clients["groq"] = FakeLLM("llama-vision", vision=True)
+        runtime._clients["ollama"] = FakeLLM("qwen-coder", vision=False)
+        engine = PipelineEngine(runtime)
+        self.assertTrue(engine.caps["vision"])
+
+        async def run_turns():
+            await engine.send_client_content(
+                turns={"role": "user", "parts": [{"text": "use Ollama"}]},
+                turn_complete=True,
+            )
+            await engine._queue.get()
+            await engine._queue.get()
+            await engine.send_client_content(
+                turns={"role": "user", "parts": [
+                    {"inline_data": {"mime_type": "image/png", "data": "AAAA"}},
+                    {"text": "what is this?"},
+                ]},
+                turn_complete=True,
+            )
+            while True:
+                ev = await engine._queue.get()
+                if ev.server_content and ev.server_content.turn_complete:
+                    break
+
+        asyncio.run(run_turns())
+        self.assertFalse(engine.caps["vision"])
+        self.assertEqual(engine._history[-2]["role"], "user")
+        self.assertIsInstance(engine._history[-2]["content"], str)
+        self.assertIn("cannot see images", engine._history[-2]["content"])
+
+        # Automatic failover from vision-capable Groq to text-only Ollama also syncs caps.
+        runtime2, _logs2, _ = self.build()
+        runtime2.table.allow_local_fallback = True
+        runtime2._clients["groq"] = _QuotaLLM("llama-vision", vision=True)
+        runtime2._clients["ollama"] = FakeLLM("qwen-coder", vision=False)
+        engine2 = PipelineEngine(runtime2)
+        self.assertTrue(engine2.caps["vision"])
+
+        async def run_failover():
+            await engine2.send_client_content(
+                turns={"role": "user", "parts": [{"text": "hello"}]},
+                turn_complete=True,
+            )
+            while True:
+                ev = await engine2._queue.get()
+                if ev.server_content and ev.server_content.turn_complete:
+                    break
+
+        asyncio.run(run_failover())
+        self.assertFalse(engine2.caps["vision"])
+
+    def test_pipeline_speaks_routing_refusal_when_no_route_is_available(self):
+        runtime, _logs, _ = self.build()
+        for group in ("groq", "ollama", "google"):
+            runtime.table.ledger.block_for(group, 60.0)
+        engine = PipelineEngine(runtime)
+
+        async def run_turn():
+            await engine.send_client_content(
+                turns={"role": "user", "parts": [{"text": "hello"}]},
+                turn_complete=True,
+            )
+            return [await engine._queue.get(), await engine._queue.get()]
+
+        events = asyncio.run(run_turn())
+        spoken = events[0].server_content.output_transcription.text
+        self.assertIn("No provider is available for this request", spoken)
+        self.assertTrue(events[1].server_content.turn_complete)
 
 
 if __name__ == "__main__":

@@ -2878,8 +2878,11 @@ class JarvisLive:
             if active_label.lower() not in route_clients:
                 active_local = active_catalog.get("local") is True
                 route_table.add_provider(Provider(
-                    active_label, quota_group=llm_id, local=active_local,
+                    active_label,
+                    quota_group=str(active_catalog.get("quota_group") or llm_id),
+                    local=active_local,
                     paid=not active_local,
+                    shares_data=bool(active_catalog.get("shares_data", False)),
                 ))
                 route_clients[active_label.lower()] = active_client
                 route_ids[active_label.lower()] = llm_id

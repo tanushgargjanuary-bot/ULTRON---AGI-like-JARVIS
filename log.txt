@@ -1,3 +1,16 @@
+=== 2026-12-01 — PR #59 (unified undo) merged up to main (45302d1) ===
+
+DONE
+  - Merged main (45302d1) into feat/issue-5-undo (525ce64). docs/MAP.md was the only conflict and it is generated: main's copy was taken and scripts/map.py --write regenerated it. Code auto-merged (main.py, providers/engine_pipeline.py, tests/test_routing_runtime.py, actions/reminder.py).
+  - MAP reports the branch's own change honestly: core/undo.py +90 lines (23,790 to 23,880), providers/engine_pipeline.py 1,336 to 1,363, tests 36,541 to 36,645.
+
+CHECKS
+  - python scripts/fast_verify.py: PASS, 6/6 checks, 369 Python files, 0 provider requests.
+  - python scripts/lint_ratchet.py --base origin/main: see the push gate; no new findings expected in the merged files.
+
+NOT VERIFIED
+  - Hosted required checks had not run on the merge commit when this record was written.
+
 === 2026-12-01 — Live-state refresh and the routing-wiring finding (docs only) ===
 
 DONE
