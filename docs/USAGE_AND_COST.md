@@ -40,7 +40,19 @@ different currencies.
 
 ## Current implementation boundary
 
-The cost calculation engine and persistence tests are being added in the
-`feat/model-cost-meter` branch. It is not yet connected to every provider or
-the spoken warning path. Do not treat it as operational until that integration
-and hosted verification are complete.
+The cost meter is integrated with the routed pipeline providers and Gemini Live.
+OpenAI-compatible streaming providers must opt in to usage reporting with
+`include_usage: true` in their provider configuration; unsupported endpoints
+should leave it disabled. Gemini Live uses its final UsageMetadata. A missing
+provider usage event is never replaced with a guessed token count.
+
+The configured warning threshold and 100% cap event are each emitted once per
+day. The shared engine session receives a short spoken notice and the HUD log
+shows the same event. This is a warning, not a hard spending stop: provider
+billing can differ from estimates, and unpriced requests are excluded from the
+estimated total and counted separately. Pricing configuration is loaded when
+the meter is first initialized; restart ULTRON after editing the pricing file.
+
+The feature remains subject to hosted Linux/Windows verification before merge
+and a later owner-machine check of actual spoken output and provider billing
+against a provider invoice.
