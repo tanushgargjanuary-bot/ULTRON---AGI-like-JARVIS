@@ -248,12 +248,15 @@ class RoutingTableTests(unittest.TestCase):
         value.record_limit(Route("Groq", "m"), 60)
         self.assertEqual(value.choose(Purpose.CONVERSATION).provider, "Google AI Studio")
 
-    def test_describe_mentions_each_purpose(self):
+    def test_describe_mentions_each_purpose_and_raw_usage_vector(self):
         value = self.build()
-        value.set_route(Purpose.CONVERSATION, "Groq", "m")
+        route = value.set_route(Purpose.CONVERSATION, "Groq", "m")
+        value.record_use(route, requests=1, tokens=30,
+                         input_tokens=20, output_tokens=10)
         text = routing.describe(value)
         self.assertIn("conversation", text)
         self.assertIn("critic", text)
+        self.assertIn("30 tokens (20 in / 10 out)", text)
 
 
 class SwitchParsingTests(unittest.TestCase):
