@@ -2828,72 +2828,15 @@ class JarvisLive:
         return self._quota_ledger
 
     async def _record_gemini_usage(self, usage) -> None:
-        """Record the final Gemini Live usage vector without retaining conversation data."""
-        def count(name: str) -> int:
-            try:
-                return max(0, int(getattr(usage, name, 0) or 0))
-            except (TypeError, ValueError, OverflowError):
-                return 0
+        """Persist a final Gemini Live usage vector without conversation content."""
+        from core.usage_accounting import gemini_live_usage_vector
 
-        prompt = count("prompt_token_count")
-        tool_prompt = count("tool_use_prompt_token_count")
-        response = count("response_token_count")
-        thoughts = count("thoughts_token_count")
-        reported_total = count("total_token_count")
-        def modality_units(prefix: str, details) -> tuple[int, bool]:
-            total = 0
-            available = bool(details)
-            for detail in details or []:
-                try:
-                    value = max(0, int(getattr(detail, "token_count", 0) or 0))
-                except (TypeError, ValueError, OverflowError):
-                    continue
-                total += value
-                raw_modality = getattr(detail, "modality", "")
-                modality = str(getattr(raw_modality, "value", raw_modality) or "").lower()
-                if modality.isalnum():
-                    units[f"{prefix}_{modality}_tokens"] = (
-                        units.get(f"{prefix}_{modality}_tokens", 0) + value
-                    )
-            return total, available
-
-        units = {
-            "prompt_tokens": prompt,
-            "tool_use_prompt_tokens": tool_prompt,
-            "response_tokens": response,
-            "thoughts_tokens": thoughts,
-            "reported_total_tokens": reported_total,
-            "cached_content_tokens": count("cached_content_token_count"),
-        }
-        detailed_prompt, prompt_details_available = modality_units(
-            "prompt", getattr(usage, "prompt_tokens_details", None)
-        )
-        _detailed_response, response_details_available = modality_units(
-            "response", getattr(usage, "response_tokens_details", None)
-        )
-        _detailed_tool_prompt, tool_details_available = modality_units(
-            "tool_prompt", getattr(usage, "tool_use_prompt_tokens_details", None)
-        )
-        units["prompt_breakdown_available"] = int(prompt_details_available)
-        units["response_breakdown_available"] = int(response_details_available)
-        units["tool_prompt_breakdown_available"] = int(tool_details_available)
-        if prompt_details_available:
-            units["unclassified_prompt_tokens"] = max(0, prompt - detailed_prompt)
-        input_tokens = prompt + tool_prompt
-        total = reported_total or input_tokens + response + thoughts
-        if total <= 0:
+        vector = gemini_live_usage_vector(usage)
+        if vector is None:
             return
         try:
             ledger = self._get_quota_ledger()
-            await asyncio.to_thread(
-                ledger.record,
-                "gemini_live",
-                1,
-                total,
-                input_tokens,
-                response,
-                units,
-            )
+            await asyncio.to_thread(ledger.record, "gemini_live", **vector)
         except Exception as error:
             writer = getattr(getattr(self, "ui", None), "write_log", None)
             if writer:
