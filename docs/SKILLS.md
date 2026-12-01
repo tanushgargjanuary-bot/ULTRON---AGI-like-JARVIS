@@ -80,7 +80,7 @@ nothing recorded why the last attempt failed.
 
 ## What ships in this build
 
-**Twelve new tools** (in the `custom_jarvis` registry the model already calls):
+**Thirteen new tools** (in the `custom_jarvis` registry the model already calls):
 
 | Tool | Reads/writes | What it is for |
 | --- | --- | --- |
@@ -89,6 +89,7 @@ nothing recorded why the last attempt failed.
 | `open_predictions` | reads | what it still owes an answer to |
 | `calibration_report` | reads | accuracy, lower bound, Brier, overconfident buckets |
 | `coverage_report` | reads | supplied domains with no evidence, pending-only data, or resolved evidence |
+| `decide` | reads | candidate actions ranked by expected value and risk |
 | `self_review` | reads | calibration + applicable lessons + the buckets to watch |
 | `record_lesson` | writes | one mistake, one rule |
 | `recall_lessons` | reads | rules ranked against a task about to start |
