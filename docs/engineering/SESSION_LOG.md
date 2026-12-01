@@ -1476,3 +1476,12 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Evidence at start of this task.** Main commit inspected: `51990d545e27354cea134a50d89f83f7f1f60b27`. Full Linux/Windows verify, fast gate, Windows Rust build and archive check passed on that commit (runs `46242605315`, `46242605365`, `46242605335`, `46242605320`). Existing open PRs: #21 and #41. The documentation/comment branch had two fast-gate failures because `docs/MAP.md` was stale.
 
 **Limits.** This is a rules-and-documentation integration. It does not install Antigravity CLI, clone the repository to the owner's PC, measure RAM use, or prove that the owner has the CLI command available. Recheck exact branch/PR/CI state after this change is pushed.
+
+
+---
+
+## 2026-12-01 — Herdr Lead Architect bootstrap & `docs/AGY_CLI.md` update
+
+**Asked for.** Bootstrap `C:\dev\ultron`, update `docs/AGY_CLI.md` to defer branch/PR policy to `AGENTS.md`/`DECISIONS.md` and document the Herdr + `opencode run` workflow, and audit PR #53.
+**Built.** Updated `docs/AGY_CLI.md` (lines 68 and 81–91). Verified `uv run python scripts/fast_verify.py` (6/6 checks passed, 368 files parsed) and `git diff --check`.
+**Left.** Review PR #53 audit and decide on merge.

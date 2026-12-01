@@ -1,3 +1,14 @@
+=== 2026-12-01 · Herdr Lead Architect bootstrap & docs/AGY_CLI.md update ===
+
+DONE
+  - Bootstrapped C:\dev\ultron with uv venv (97 packages from requirements.txt).
+  - Updated docs/AGY_CLI.md to defer branch/PR policy to AGENTS.md and DECISIONS.md, and added Section 6 (Herdr + headless opencode run workflow).
+  - Audited PR #53 (Adopt AES task contract without weakening ULTRON proof gates).
+
+CHECKS
+  - uv run python scripts/fast_verify.py: PASS (6/6 checks, 368 Python files parsed).
+  - git diff --check: PASS.
+
 === 2026-11-29 · Antigravity CLI and cross-agent handoff ===
 
 The owner wants to move ULTRON work to Antigravity CLI and keep project context across agent/chat changes.
