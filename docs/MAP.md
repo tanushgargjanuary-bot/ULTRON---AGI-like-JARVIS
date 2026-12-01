@@ -257,7 +257,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 135 modules, 37,229 lines
+## `tests/` — 135 modules, 37,230 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -355,7 +355,7 @@ edit the module docstring instead and run it again.
 | `test_readme.py` | 152 | tests/test_readme.py — the front page must not claim anything the tree lacks. | test_readme, test_verify_script |
 | `test_removed_features.py` | 144 | What the owner took out stays out. | — |
 | `test_repair_judgment.py` | 717 | Judgment gates, real file outcomes, fault injection and generated lifecycle tests. | — |
-| `test_routing.py` | 361 | Offline tests for provider routing and voice switching (core/routing.py). | — |
+| `test_routing.py` | 362 | Offline tests for provider routing and voice switching (core/routing.py). | — |
 | `test_routing_runtime.py` | 516 | Tests for provider routing at run time. | — |
 | `test_runtime_files_ignored.py` | 213 | Every file the app can leave in the project folder is ignored by git, or this fails. | — |
 | `test_schedule_packs.py` | 354 | tests/test_schedule_packs.py — the queue, the packs, and the GitHub reminders. | test_schedule_packs |
