@@ -297,6 +297,26 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(snapshot["ollama"]["used_requests"], 1)
         self.assertTrue(any("Groq" in line and "quota" in line for line in logs))
 
+    def test_cost_warning_callback_receives_threshold_crossing(self):
+        runtime, _logs, _ = self.build()
+        warnings = []
+
+        class Meter:
+            def record(self, provider, model, input_tokens, output_tokens):
+                return {"warning": {
+                    "threshold_percent": 80,
+                    "currency": "USD",
+                    "spent_micros": 8000,
+                    "cap_micros": 10000,
+                }}
+
+        runtime.table.cost_meter = Meter()
+        runtime._on_cost_warning = warnings.append
+        runtime._clients["groq"] = _UsageLLM("llama-70b")
+        asyncio.run(_collect(runtime))
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]["threshold_percent"], 80)
+
     def test_usage_events_update_token_vectors_without_reaching_the_pipeline(self):
         runtime, _logs, _ = self.build()
         runtime._clients["groq"] = _UsageLLM("llama-70b")
