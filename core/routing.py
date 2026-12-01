@@ -112,6 +112,8 @@ class QuotaGroup:
     tokens_per_day: Optional[int] = None
     used_requests: int = 0
     used_tokens: int = 0
+    used_input_tokens: int = 0
+    used_output_tokens: int = 0
     blocked_until: float = 0.0
     day: str = ""
 
@@ -168,8 +170,10 @@ class QuotaLedger:
                 day = str(raw.get("day") or "")
                 requests = max(0, int(raw.get("used_requests", 0)))
                 tokens = max(0, int(raw.get("used_tokens", 0)))
+                input_tokens = max(0, int(raw.get("used_input_tokens", 0)))
+                output_tokens = max(0, int(raw.get("used_output_tokens", 0)))
                 if day != today:
-                    requests = tokens = 0
+                    requests = tokens = input_tokens = output_tokens = 0
                     day = today
                     rolled = True
                 group = QuotaGroup(
@@ -178,6 +182,8 @@ class QuotaLedger:
                     tokens_per_day=self._optional_limit(raw.get("tokens_per_day")),
                     used_requests=requests,
                     used_tokens=tokens,
+                    used_input_tokens=input_tokens,
+                    used_output_tokens=output_tokens,
                     day=day,
                 )
                 self._groups[name] = group
@@ -211,6 +217,8 @@ class QuotaLedger:
                     "day": group.day,
                     "used_requests": group.used_requests,
                     "used_tokens": group.used_tokens,
+                    "used_input_tokens": group.used_input_tokens,
+                    "used_output_tokens": group.used_output_tokens,
                     "requests_per_day": group.requests_per_day,
                     "tokens_per_day": group.tokens_per_day,
                 }
@@ -250,13 +258,19 @@ class QuotaLedger:
             self._save()
             return group
 
-    def record(self, group: str, requests: int = 1, tokens: int = 0) -> None:
-        """Add non-negative usage and persist the day's counters."""
+    def record(self, group: str, requests: int = 1, tokens: int = 0,
+               input_tokens: int = 0, output_tokens: int = 0) -> None:
+        """Add request and token-vector usage, then persist the day's counters."""
         with self._lock:
             entry = self._groups.setdefault(group, QuotaGroup(name=group))
             entry.roll(self._today())
+            incoming = max(0, int(tokens))
+            incoming_input = max(0, int(input_tokens))
+            incoming_output = max(0, int(output_tokens))
             entry.used_requests += max(0, int(requests))
-            entry.used_tokens += max(0, int(tokens))
+            entry.used_tokens += incoming or incoming_input + incoming_output
+            entry.used_input_tokens += incoming_input
+            entry.used_output_tokens += incoming_output
             self._save()
 
     def block_for(self, group: str, seconds: float) -> None:
