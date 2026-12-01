@@ -304,6 +304,39 @@ class Ledger:
                 self._save()
         return chosen
 
+    def record_post_mortem(self, tool_name: str, attempts: int = 1) -> dict:
+        """Record a terminal planner failure without retaining user task data.
+
+        Only the tool identifier and attempt count are stored. Goals, arguments,
+        file paths and raw error text can contain private content and are omitted.
+        Repeated failures at the same tool update one bounded lesson instead of
+        filling the ledger with duplicates.
+        """
+        name = re.sub(r"[^a-z0-9_.-]+", "", str(tool_name or "").strip().lower())[:60]
+        name = name or "unknown_tool"
+        try:
+            count = max(1, min(int(attempts), MAX_ATTEMPTS_PER_STRATEGY))
+        except (TypeError, ValueError, OverflowError):
+            count = 1
+        trigger = f"planner terminal failure at {name}"
+        rule = (
+            "Do not repeat the same tool call unchanged; inspect the failure "
+            "evidence and validate preconditions before retrying or choosing "
+            "an alternative."
+        )
+        mistake = f"The {name} step ended in failure after {count} attempt(s)."
+        with self._lock:
+            for row in reversed(self._data["lessons"]):
+                if (row.get("domain") == "planner"
+                        and row.get("trigger") == trigger
+                        and row.get("rule") == rule):
+                    row["mistake"] = mistake
+                    row["hits"] = int(row.get("hits", 0)) + 1
+                    row["last_seen"] = time.time()
+                    self._save()
+                    return row
+            return self.record_lesson(trigger, mistake, rule, domain="planner")
+
     # --------------------------------------------------------------- strategies
     def record_attempt(self, task_type: str, strategy: str, success: bool) -> dict:
         kind = str(task_type or "general").strip().lower()[:40] or "general"
