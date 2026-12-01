@@ -36,6 +36,9 @@ COST
 from __future__ import annotations
 
 import hashlib
+import os
+import secrets
+import stat
 import threading
 import time
 from dataclasses import dataclass, field
@@ -132,6 +135,36 @@ def clear() -> None:
         _stack.clear()
 
 
+
+def _assert_no_symlink_components(path: Path) -> None:
+    """Reject symlinks in every existing component without resolving through them."""
+    target = Path(os.path.abspath(os.fspath(path)))
+    current = Path(target.anchor)
+    for part in target.parts[1:]:
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            raise OSError(f"refusing symlink path component: {current}")
+
+
+def _identity(path: Path) -> tuple[int, int, int]:
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise OSError(f"refusing non-regular or symlink target: {path}")
+    return info.st_dev, info.st_ino, info.st_mode
+
+
+def _parent_identity(path: Path) -> tuple[int, int]:
+    parent = path.parent
+    _assert_no_symlink_components(parent)
+    info = parent.stat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise OSError(f"parent is not a directory: {parent}")
+    return info.st_dev, info.st_ino
+
 def file_fingerprint(path: Path) -> tuple[int, str]:
     """Return `(size, sha256_hex)` for an existing file without loading it all at once."""
     target = Path(path)
@@ -153,14 +186,22 @@ def snapshot_file(
     larger than `max_bytes` so an undo snapshot should not be held in RAM.
     """
     target = Path(path)
-    if not target.exists():
-        return True, None
     try:
-        if not target.is_file() or target.stat().st_size > max_bytes:
+        _assert_no_symlink_components(target)
+        try:
+            info = target.lstat()
+        except FileNotFoundError:
+            return True, None
+        if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:
             return False, None
-        return True, target.read_bytes()
+        with target.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino):
+                return False, None
+            return True, stream.read()
     except OSError:
         return False, None
+
 
 
 def push_file_write_undo(
@@ -172,35 +213,57 @@ def push_file_write_undo(
     verify_unchanged: bool = True,
     push_fn: Callable[[str, Callable[[], str]], bool] = push_undo,
 ) -> bool:
-    """Register a conflict-safe undo entry for a file write (`before` is `None` if new)."""
-    target = Path(path)
-    expected_after = after
-    if expected_after is None and verify_unchanged:
-        try:
-            if target.is_file():
-                expected_after = file_fingerprint(target)
-        except OSError:
-            expected_after = None
+    """Register a conflict-safe, symlink-rejecting undo entry for a file write."""
+    target = Path(os.path.abspath(os.fspath(path)))
+    try:
+        _assert_no_symlink_components(target)
+        parent_before = _parent_identity(target)
+        target_identity = _identity(target)
+        expected_after = after if after is not None else (
+            file_fingerprint(target) if verify_unchanged else None
+        )
+    except OSError as error:
+        print(f"[Undo] refusing unsafe file undo registration for {target}: {error}")
+        return False
 
     def _undo_file_write() -> str:
-        if target.exists():
+        try:
+            _assert_no_symlink_components(target)
+            if _parent_identity(target) != parent_before:
+                return f"Parent directory for '{target.name}' changed; left untouched."
+            if _identity(target) != target_identity:
+                return f"'{target.name}' was replaced; left untouched."
             if verify_unchanged and expected_after is not None:
-                if not target.is_file():
-                    return f"'{target.name}' is no longer a file; left untouched."
                 if file_fingerprint(target) != expected_after:
                     return f"'{target.name}' changed after it was written; left untouched."
+
             if before is None:
                 target.unlink()
                 return f"Removed '{target.name}'."
-            target.write_bytes(before)
+
+            temp = target.parent / f".{target.name}.undo-{secrets.token_hex(8)}"
+            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+            if hasattr(os, "O_NOFOLLOW"):
+                flags |= os.O_NOFOLLOW
+            fd = os.open(temp, flags, 0o600)
+            try:
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(before)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                _assert_no_symlink_components(target)
+                if _parent_identity(target) != parent_before or _identity(target) != target_identity:
+                    temp.unlink(missing_ok=True)
+                    return f"'{target.name}' changed during restore; left untouched."
+                os.replace(temp, target)
+            except Exception:
+                temp.unlink(missing_ok=True)
+                raise
             return f"Restored the previous contents of '{target.name}'."
-        if before is None:
-            return f"'{target.name}' is already gone."
-        if verify_unchanged and expected_after is not None:
+        except FileNotFoundError:
             return f"'{target.name}' is no longer there; left untouched."
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(before)
-        return f"Restored the previous contents of '{target.name}'."
+        except OSError as error:
+            return f"Could not safely undo '{target.name}': {error}"
 
     return push_fn(label, _undo_file_write)
 
