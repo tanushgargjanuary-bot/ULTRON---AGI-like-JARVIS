@@ -258,8 +258,11 @@ class QuotaLedger:
             if temporary is not None:
                 try:
                     temporary.unlink(missing_ok=True)
-                except OSError:
-                    pass
+                except OSError as cleanup_error:
+                    logger.debug(
+                        "Quota ledger temporary file cleanup failed (%s)",
+                        type(cleanup_error).__name__,
+                    )
 
     def configure(self, name: str, requests_per_day: Optional[int] = None,
                   tokens_per_day: Optional[int] = None) -> QuotaGroup:
