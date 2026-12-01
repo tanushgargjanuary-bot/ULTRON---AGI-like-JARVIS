@@ -794,10 +794,10 @@ class AutonomousPlanner:
         # Use the evidence-grounded status for speech as well; a generated summary
         # must not accidentally turn "tool executed" into "goal verified".
         companion_spoken = final_message
+        self._record_post_mortem(plan)
         goal_verification = verify_goal(
             infer_goal_assertions(goal, plan.steps, workspace), workspace, plan.steps
         )
-        self._record_post_mortem(plan)
         return PlanExecutionResult(
             goal=goal,
             intent=intent_result,
