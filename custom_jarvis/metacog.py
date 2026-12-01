@@ -214,16 +214,39 @@ class Ledger:
         self._data["predictions"] = [row for row in rows if id(row) not in drop]
 
     # ------------------------------------------------------------- calibration
-    def calibration(self, domain: str = "") -> dict:
-        """Brier score, reliability buckets, and an honest lower bound."""
+    def calibration(self, domain: str = "", days: int | None = None) -> dict:
+        """Brier score, reliability buckets, and an honest lower bound.
+
+        When `days` is supplied, include only predictions resolved within that
+        many days. Resolution time is used rather than creation time: an old
+        prediction resolved today is evidence about today's calibration.
+        """
         wanted = str(domain or "").strip().lower()
-        rows = [row for row in self._data["predictions"]
-                if row.get("outcome") and (not wanted or row.get("domain") == wanted)]
+        window = None
+        if days is not None:
+            try:
+                window = int(days)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("days must be an integer from 1 to 3650") from exc
+            if window < 1 or window > 3650:
+                raise ValueError("days must be an integer from 1 to 3650")
+            cutoff = time.time() - window * 86400
+        else:
+            cutoff = None
+        rows = [
+            row for row in self._data["predictions"]
+            if row.get("outcome")
+            and (not wanted or row.get("domain") == wanted)
+            and (
+                cutoff is None
+                or float(row.get("resolved", 0.0) or 0.0) >= cutoff
+            )
+        ]
         if not rows:
             return {
-                "domain": wanted or "all", "n": 0,
+                "domain": wanted or "all", "window_days": window, "n": 0,
                 "reliability": None, "lower_bound": None, "brier": None,
-                "verdict": "no resolved predictions yet — nothing to be confident about",
+                "verdict": "no resolved predictions in this period — nothing to be confident about",
                 "buckets": [],
             }
         hits = sum(OUTCOMES[row["outcome"]] == 1.0 for row in rows)
@@ -231,7 +254,7 @@ class Ledger:
                     for row in rows) / len(rows)
         bound = wilson_lower(hits, len(rows))
         return {
-            "domain": wanted or "all", "n": len(rows), "hits": hits,
+            "domain": wanted or "all", "window_days": window, "n": len(rows), "hits": hits,
             "accuracy": round(hits / len(rows), 3),
             "lower_bound": round(bound, 3), "brier": round(brier, 4),
             "verdict": _calibration_verdict(bound),
