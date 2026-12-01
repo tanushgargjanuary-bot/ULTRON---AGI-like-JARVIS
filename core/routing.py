@@ -124,6 +124,8 @@ class QuotaGroup:
             self.day = today
             self.used_requests = 0
             self.used_tokens = 0
+            self.used_input_tokens = 0
+            self.used_output_tokens = 0
 
     def exhausted(self, now: float) -> bool:
         """True when the group is paused for now (a rate-limit pause is still running) or has used its
@@ -189,7 +191,7 @@ class QuotaLedger:
                 self._groups[name] = group
             if rolled:
                 self._save()
-        except (OSError, TypeError, ValueError, json.JSONDecodeError) as error:
+        except (OSError, TypeError, ValueError, OverflowError, json.JSONDecodeError) as error:
             logger.warning("Quota ledger could not be loaded (%s)", type(error).__name__)
             try:
                 backup = self._path.with_name(
@@ -404,13 +406,14 @@ class RoutingTable:
             )
         return options[0]
 
-    def record_use(self, route: Route, requests: int = 1, tokens: int = 0) -> None:
-        """Count a request and its tokens against the quota group of the route's provider. A provider
-        that is not configured is ignored.
-        """
+    def record_use(self, route: Route, requests: int = 1, tokens: int = 0,
+                   input_tokens: int = 0, output_tokens: int = 0) -> None:
+        """Count requests and raw token units against the provider's shared quota group."""
         provider = self.provider(route.provider)
         if provider is not None:
-            self.ledger.record(provider.quota_group, requests, tokens)
+            self.ledger.record(
+                provider.quota_group, requests, tokens, input_tokens, output_tokens
+            )
 
     def record_limit(self, route: Route, retry_after: float) -> None:
         """Honour a 429 on the whole quota group, not just the key that hit it."""
