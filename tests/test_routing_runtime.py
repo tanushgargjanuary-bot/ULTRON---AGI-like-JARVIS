@@ -113,6 +113,50 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertNotIn("unclassified_prompt_tokens", missing_row["usage_units"])
         self.assertEqual(missing_row["usage_units"]["prompt_breakdown_available"], 0)
 
+    def test_gemini_live_records_priced_usage_and_announces_the_cap(self):
+        from main import JarvisLive
+
+        ledger_calls = []
+        cost_calls = []
+        spoken = []
+        logs = []
+
+        class Ledger:
+            def record(self, *args, **kwargs):
+                ledger_calls.append((args, kwargs))
+
+        class Meter:
+            def record(self, *args):
+                cost_calls.append(args)
+                return {"warning": {
+                    "threshold_percent": 100,
+                    "currency": "USD",
+                    "spent_micros": 10000,
+                    "cap_micros": 10000,
+                }}
+
+        host = SimpleNamespace(
+            _get_quota_ledger=lambda: Ledger(),
+            _get_cost_meter=lambda: Meter(),
+            _live_model="gemini-live-test",
+            ui=SimpleNamespace(write_log=logs.append),
+            plugin_say=spoken.append,
+            _announce_cost_warning=JarvisLive._announce_cost_warning,
+        )
+        usage = SimpleNamespace(
+            prompt_token_count=20,
+            tool_use_prompt_token_count=0,
+            response_token_count=5,
+            thoughts_token_count=0,
+            total_token_count=25,
+            prompt_tokens_details=None,
+        )
+        asyncio.run(JarvisLive._record_gemini_usage(host, usage))
+        self.assertEqual(len(ledger_calls), 1)
+        self.assertEqual(cost_calls, [("Gemini", "gemini-live-test", 20, 5)])
+        self.assertEqual(len(spoken), 1)
+        self.assertIn("100%", logs[0])
+
     def test_openai_usage_reporting_is_opt_in_for_compatible_endpoints(self):
         from providers.llm_openai import OpenAICompatLLM
 
