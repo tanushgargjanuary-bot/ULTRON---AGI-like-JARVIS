@@ -79,6 +79,8 @@ class CostMeter:
                 effective = str(item.get("effective_date", "")).strip()
                 if not source or not effective:
                     raise ValueError(f"{key}: source and effective_date are required")
+                if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", effective):
+                    raise ValueError(f"{key}: effective_date must use YYYY-MM-DD")
                 date.fromisoformat(effective)
                 rates[key.casefold()] = {
                     "input": self._money(item.get("input_per_million"), f"{key}.input_per_million"),
@@ -186,6 +188,11 @@ class CostMeter:
             day = self._day()
             key = f"{provider}/{model}"
             rate = self._pricing["rates"].get(key.casefold())
+            if key not in day["by_model"] and len(day["by_model"]) >= _MAX_MODELS:
+                day["unpriced_requests"] = min(10**9, day["unpriced_requests"] + 1)
+                self._save()
+                return {"priced": False, "reason": "daily model ledger limit reached",
+                        "currency": day["currency"]}
             row = day["by_model"].setdefault(key, {
                 "requests": 0, "input_tokens": 0, "output_tokens": 0, "cost_micros": 0,
             })
