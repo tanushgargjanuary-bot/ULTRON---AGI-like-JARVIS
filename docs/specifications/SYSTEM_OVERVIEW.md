@@ -1,14 +1,17 @@
 # ULTRON — canonical project handoff
 
-> **Current operating snapshot — 2026-12-01.** Live state read from GitHub on 2026-12-01 after PR #54 merged. Recheck before acting.
+> **Baseline reset — 2026-12-01 20:xx IST.** Verified live after PR #56 merged. This section supersedes the stale 2026-12-01 snapshot above; recheck GitHub before acting.
 >
-> - `main` is `85428e086c853abf7e96d394e9411c5815342083`, the merge of PR #54. PR #53 (AES task-contract adoption) merged as `8583544aadf69f912cb2ed3a13b0d5755e472d5f`; PR #54 (code comments and the `docs/MAP.md` update) merged as `85428e0`.
-> - Every check on `85428e0` read back as success: [fast offline gate](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643455), [Linux and Windows verify](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643342), [fresh install on Python 3.11, 3.12 and 3.13](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643093), and [archive check](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643368).
-> - Open pull requests read live: #21 (computer awareness and written skills) and #41 (Dependabot dependency ceilings). Both were far behind `main` in the 2026-11-30 audit. Neither was re-tested for mergeability for this snapshot, so do not merge either as-is; #41 is the owner's decision.
-> - Live branches observed: `main`, `arena/850afbc9-ultron-agi-like-jarvis`, `dependabot/pip/python-all-28a362de89`, `docs/agy-cli-cross-agent-handoff`, and `feat/computer-use-skills`. `arena/8c75f708-ultron-agi-like-jarvis` is gone: its work merged as PR #54.
-> - Issue #3's premise is out of date. At `85428e0`, `core/routing.py` is called by the pipeline path in `main.py` (a `RoutingTable` near line 2820 and a `RoutedLLM` near line 2931), and that path is skipped when the engine is not `pipeline`. The issue's other named file, `core/intent_router`, does not exist. Re-scope the issue before working on it.
-> - Owner-machine hardware and provider checks remain unverified. No AOC MCP runtime or native harness adapter is enabled by the AES adoption.
+> - `main`: `bbc20a558f0ac720c7dc4c4988bd0673688b8209` (PR #56, reminder scheduler wording). The merge is verified on GitHub; post-merge Actions results were not returned by the workflow query, so do not claim post-merge CI is green.
+> - Protected branch checks read live: `fast offline gate`, `linux — suite and instruments`, and `windows — the machine the claims are about`. Do not bypass them.
+> - Open work reviewed: PR #58 routing (#3), PR #59 unified undo (#5), PR #21 situation-awareness/skills, PR #41 dependency ceilings.
+> - PR #58 and #59 both target main at `0f8e7b1`; their heads have green `verify` and Reviewdog workflows, but their fast branch checks were skipped. No proof of the three required main checks on these PR heads was returned. PR #58 is a small candidate but must satisfy branch protection before merge.
+> - PR #59 is **not approved for merge**: `core/undo.py` snapshots a path and later reopens it for undo without rejecting symlinks or pinning the resolved inode/path. A path replaced with a symlink can redirect the restore/unlink outside the original target. Require symlink-safe path identity, atomic restore, and adversarial tests before integration.
+> - PR #21 contains useful read-only situation awareness and bounded skill-document loading, but also changes many runtime/docs files and includes `log.txt`; rebase/re-scope and omit historical-log churn before integration.
+> - PR #41 broadens major dependency upper bounds (`google-genai <4`, `Pillow <14`, `opencv-python <6`, `cryptography <51`). Fresh-install CI passed on its branch, but compatibility review is still required; keep owner approval for dependency-policy changes.
+> - Hosted CI is not owner-machine evidence. Real microphone/camera, UI, desktop-control, provider credentials, model routing/failover, Windows/Linux install, and recovery workflows still need an owner-machine smoke pass.
 >
+
 
 > **Previous operating snapshot — 2026-11-29.** The live state was checked against GitHub before this handoff change. This snapshot is evidence from the listed base commit, not a promise that branch refs are unchanged; every new agent must re-read live GitHub state before acting.
 >
