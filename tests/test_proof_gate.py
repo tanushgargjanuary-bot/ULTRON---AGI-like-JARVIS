@@ -112,6 +112,7 @@ class ClaimTableTests(unittest.TestCase):
         env = dict(os.environ, PYTHONUTF8="1")
         done = subprocess.run([sys.executable, str(SCRIPTS / "proof_gate.py"),
                                "--only", "persona"], capture_output=True, text=True,
+                              encoding="utf-8", errors="replace",
                               timeout=300, cwd=str(ROOT), env=env)
         self.assertEqual(done.returncode, 0, done.stderr[-600:])
         self.assertIn("PROOF GATE", done.stdout)

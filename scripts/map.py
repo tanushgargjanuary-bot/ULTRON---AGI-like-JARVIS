@@ -168,6 +168,12 @@ def main(argv: list[str]) -> int:
     returns 1 when there are some.
     """
     text, problems = report()
+    # Windows consoles can use a legacy code page that cannot encode every
+    # character in the generated map. Preserve those characters as escapes
+    # instead of letting a diagnostic print fail the organisation check.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
     print(text)
     if "--write" in argv:
         target = ROOT / "docs" / "MAP.md"

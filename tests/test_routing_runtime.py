@@ -1,7 +1,9 @@
 """Tests for provider routing at run time."""
 
 import asyncio
+import ast
 import unittest
+from pathlib import Path
 
 from core.routing import Fallback, Provider, Purpose, Refusal, Route, RoutingTable
 from core.routing_runtime import RoutedLLM, configured_slot_id
@@ -89,8 +91,56 @@ class RoutingRuntimeTests(unittest.TestCase):
         runtime, logs, _ = self.build()
         selected = [runtime.select(p)[0].describe() for p in Purpose]
         self.assertEqual(selected, ["Groq/llama-70b", "Ollama/qwen-coder", "Google AI Studio/gemma"])
-        self.assertEqual(len(logs), 3)
-        self.assertIn("purpose=critic", logs[-1])
+        self.assertEqual(logs, [
+            "ROUTE: purpose=conversation model=Groq/llama-70b",
+            "ROUTE: purpose=evolution model=Ollama/qwen-coder",
+            "ROUTE: purpose=critic model=Google AI Studio/gemma",
+        ])
+
+    def test_application_wires_the_router_into_the_pipeline(self):
+        """Keep main.py's provider route connected to every pipeline request."""
+        source = (Path(__file__).resolve().parents[1] / "main.py").read_text(
+            encoding="utf-8")
+        tree = ast.parse(source)
+        methods = {
+            node.name: node for node in ast.walk(tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        }
+
+        resolve = methods["_resolve_engine_caps"]
+        self.assertTrue(any(
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "RoutedLLM"
+            for node in ast.walk(resolve)
+        ))
+        self.assertTrue(any(
+            isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Attribute)
+                    and isinstance(target.value, ast.Name)
+                    and target.value.id == "self"
+                    and target.attr == "_routing_runtime"
+                    for target in node.targets)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "llm"
+            for node in ast.walk(resolve)
+        ))
+
+        open_session = methods["_open_session"]
+        pipeline_call = next(
+            node for node in ast.walk(open_session)
+            if isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "PipelineEngine"
+        )
+        first_arg = pipeline_call.args[0]
+        self.assertIsInstance(first_arg, ast.BoolOp)
+        self.assertIsInstance(first_arg.op, ast.Or)
+        self.assertIsInstance(first_arg.values[0], ast.Name)
+        self.assertEqual(first_arg.values[0].id, "routed_llm")
+        self.assertIsInstance(first_arg.values[1], ast.Call)
+        self.assertIsInstance(first_arg.values[1].func, ast.Name)
+        self.assertEqual(first_arg.values[1].func.id, "part")
 
     def test_voice_switch_updates_live_route_and_persists_provider_id(self):
         runtime, logs, persisted = self.build()

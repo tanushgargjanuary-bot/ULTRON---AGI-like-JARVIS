@@ -8,6 +8,8 @@ neither. The last line is read by whoever ran the check, as the answer.
 from __future__ import annotations
 
 import importlib.util
+import os
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -36,6 +38,21 @@ class TheClosingLine(unittest.TestCase):
 
     def test_a_problem_says_nothing_comforting(self):
         self.assertEqual(map_script.closing(WITH_GAPS, ["core/c.py: no docstring"]), "")
+
+    def test_legacy_console_encoding_does_not_crash_the_cli(self):
+        env = dict(os.environ, PYTHONIOENCODING="cp1252:strict", PYTHONUTF8="0")
+        done = subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "map.py")],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=30,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr[-600:])
+        self.assertIn(r"\u2192", done.stdout)
 
 
 if __name__ == "__main__":
