@@ -315,7 +315,7 @@ class Ledger:
         name = re.sub(r"[^a-z0-9_.-]+", "", str(tool_name or "").strip().lower())[:60]
         name = name or "unknown_tool"
         try:
-            count = max(1, min(int(attempts), MAX_ATTEMPTS_PER_STRATEGY))
+            count = max(1, min(int(attempts), 999))
         except (TypeError, ValueError, OverflowError):
             count = 1
         trigger = f"planner terminal failure at {name}"
