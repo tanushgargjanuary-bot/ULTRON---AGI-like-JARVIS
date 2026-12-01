@@ -29,6 +29,7 @@ from custom_jarvis.goal_verifier import (
 )
 from custom_jarvis.hot_repair import ContractCase, HotRepairManager
 from custom_jarvis.knowledge import KnowledgeStore
+from custom_jarvis.metacog import Ledger
 from custom_jarvis.planner import AutonomousPlanner, PlanStep, StepStatus
 from custom_jarvis.preflight import (
     CausalGraphTracker,
