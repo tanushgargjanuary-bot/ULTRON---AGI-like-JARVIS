@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "currency": "USD",
+  "daily_cap": null,
+  "warning_percent": 80,
+  "rates": {
+    "provider-name/model-id": {
+      "input_per_million": "0",
+      "output_per_million": "0",
+      "source": "Replace with the provider's official pricing URL",
+      "effective_date": "2026-12-02"
+    }
+  }
+}
