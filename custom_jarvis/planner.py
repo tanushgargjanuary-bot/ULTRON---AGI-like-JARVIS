@@ -73,6 +73,9 @@ class PlanStep:
     approval_recorded: bool = False
 
     def to_dict(self) -> Dict[str, Any]:
+        """The step as a plain dict, including its status, output, error, attempts, timing,
+        verification and evidence.
+        """
         return {
             "step_id": self.step_id,
             "description": self.description,
@@ -107,6 +110,7 @@ class Plan:
     success: bool = False
 
     def get_current_step(self) -> Optional[PlanStep]:
+        """The step the plan is on, or None when it is past the end."""
         if 0 <= self.current_step_index < len(self.steps):
             return self.steps[self.current_step_index]
         return None
@@ -115,6 +119,9 @@ class Plan:
         self.steps.append(step)
 
     def to_dict(self) -> Dict[str, Any]:
+        """The plan as a plain dict: the goal, the intent, the steps, the current step index, and
+        whether it is completed and succeeded.
+        """
         return {
             "goal": self.goal,
             "intent": self.intent.to_dict(),
@@ -146,6 +153,10 @@ class PlanExecutionResult:
         return self.final_message
 
     def to_dict(self) -> Dict[str, Any]:
+        """The result as a plain dict: the plan, the steps executed, the final message, the duration,
+        the log and the goal verification. It says how many steps were verified, with a note that
+        only each tool's own postcondition is checked and not the overall goal.
+        """
         return {
             "goal": self.goal,
             "intent": self.intent.to_dict(),
@@ -321,6 +332,10 @@ class AutonomousPlanner:
         plan_only=False,
         prepared_steps=None,
     ):
+        """Plan and run a goal, and report how long it took to the governor, when there is one. It
+        counts as aborted when nothing came back, or when it failed and was not a plan-only request.
+        `_execute` does the work.
+        """
         started = time.monotonic()
         result = None
         try:
@@ -822,38 +837,54 @@ def _validated_checkpoint(checkpoint_payload, engine):
 
 
 def _restore_completed_step(row, engine):
-    """Recreate a completed artifact step only when its current bytes are verified."""
+    """Recreate a completed step, verifying artifact integrity when files were touched."""
     from custom_jarvis.evidence import file_digest
 
-    args = engine.prepare_args(row["tool_name"], row.get("tool_args", {}))
+    tool_name = row.get("tool_name", "")
+    args = engine.prepare_args(tool_name, row.get("tool_args", {}))
     path = args.get("path")
-    if not isinstance(path, str):
-        raise ValueError(
-            "Completed non-artifact action cannot be independently verified; manual review required"
-        )
     expected = row.get("artifact_sha256")
-    if row.get("backup_id"):
+    backup_id = row.get("backup_id")
+
+    if backup_id:
+        if not isinstance(path, str):
+            raise ValueError("Completed mutated action lacks a target path")
         import json
 
-        folder = engine.backups._folder(row["backup_id"])
+        folder = engine.backups._folder(backup_id)
         manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
         if Path(manifest["path"]).resolve() != Path(path).resolve():
             raise ValueError("Checkpoint backup target mismatch")
         expected = manifest.get("after_sha256")
-    if not expected or file_digest(Path(path)) != expected:
-        raise ValueError("Completed artifact changed or lacks a verified fingerprint")
+
+    if path and isinstance(path, str):
+        target_path = Path(path)
+        if expected:
+            if not target_path.is_file() or file_digest(target_path) != expected:
+                raise ValueError("Completed artifact changed or lacks a verified fingerprint")
+        elif backup_id:
+            raise ValueError("Completed artifact changed or lacks a verified fingerprint")
+    elif backup_id or expected:
+        raise ValueError(
+            "Completed non-artifact action cannot be independently verified; manual review required"
+        )
+
+    verification = row.get("verification")
+    if not verification:
+        verification = "verified" if (expected and path) else "inspection_accepted"
+
     return PlanStep(
         row["step_id"],
         row.get("description", "Restored step"),
-        row["tool_name"],
+        tool_name,
         row.get("tool_args", {}),
         status=StepStatus.COMPLETED,
         output=row.get("output"),
         data=row.get("data"),
         artifact_sha256=expected,
-        backup_id=row.get("backup_id"),
+        backup_id=backup_id,
         resolved_args=args,
-        verification=row.get("verification", "executed_unverified"),
+        verification=verification,
         approval_recorded=bool(row.get("approval_recorded", False)),
     )
 

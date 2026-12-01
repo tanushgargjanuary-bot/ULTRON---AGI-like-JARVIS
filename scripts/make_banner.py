@@ -47,6 +47,9 @@ def _arc(draw, cx, cy, radius, start, span, colour, width=2):
 
 
 def frame(index: int):
+    """Draw frame `index` of the banner animation: rings drifting at three speeds, a core that breathes
+    with the state, and the three state labels with the current one lit, under a caption.
+    """
     from PIL import Image, ImageDraw
 
     image = Image.new("RGB", (WIDTH, HEIGHT), BACKGROUND)
@@ -91,6 +94,9 @@ def frame(index: int):
 
 
 def main() -> int:
+    """Write the animated banner GIF (`FRAMES` frames). It needs Pillow; when that is missing it says
+    how to install it and returns 1.
+    """
     try:
         from PIL import Image           # noqa: F401
     except ImportError:

@@ -16,12 +16,20 @@ from custom_jarvis.evidence import bounded_text, file_digest
 
 @dataclass(frozen=True)
 class GoalAssertion:
+    """One independent check of a plan's result: a kind (such as file exists, file contents, valid
+    Python or valid JSON), the target path, and the expected value.
+    """
+
     kind: str
     target: str
     expected: Any = None
 
 
 def infer_goal_assertions(goal, steps, workspace):
+    """Work out independent checks from what a plan wrote or inspected: a written file should exist and
+    match what was written (its hash, or the appended text at its end), and an inspected Python or
+    JSON file should parse. The last write to a path wins, and paths with placeholders are skipped.
+    """
     assertions = []
     # Last write wins when a plan deliberately updates the same artifact twice.
     writes = {}
@@ -60,6 +68,13 @@ def infer_goal_assertions(goal, steps, workspace):
 
 
 def verify_goal(assertions, workspace, step_results):
+    """Run the assertions against the real files in the workspace and report each with whether it
+    passed, without trusting what the tools said.
+
+    It needs a workspace, and a target outside it fails. The kinds are file exists, file hash or
+    digest, file contains, file ends with, valid Python and valid JSON. With no assertions it says
+    that only the tools' own postconditions were checked.
+    """
     details = []
     root = Path(workspace).resolve() if workspace is not None else None
     for item in assertions:

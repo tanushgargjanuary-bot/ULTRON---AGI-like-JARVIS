@@ -10,6 +10,10 @@ from typing import Any
 
 @dataclass(frozen=True)
 class Skill:
+    """A named, fixed sequence of tool calls (`calls`) with a purpose; `plan` turns it into steps for a
+    workspace. A skill may need a target file, marker files in the workspace, or a platform.
+    """
+
     identity: str
     title: str
     purpose: str
@@ -19,6 +23,10 @@ class Skill:
     platform_required: str | None = None
 
     def plan(self, workspace: Path, target: str = "README.md") -> list[dict[str, Any]]:
+        """Turn the skill into plan steps for a workspace: one step per call. An argument written
+        `@workspace` or `@target` is replaced by the workspace path or by the path of the target
+        file (`README.md` by default), and other arguments are copied.
+        """
         context = {
             "workspace": str(workspace.resolve()),
             "target": str((workspace / target).resolve()),
@@ -479,6 +487,10 @@ def unregister(identity: str) -> bool:
 
 
 def judge_skill_applicability(skill, workspace):
+    """Say whether a skill can run here, and what is missing when it cannot: a workspace directory, its
+    marker files, the right platform, a `git` binary and a `.git` folder for git skills, and Windows
+    UI Automation for accessibility skills.
+    """
     import os
     import shutil
 
@@ -510,6 +522,13 @@ def judge_skill_applicability(skill, workspace):
 
 
 def compile_procedure_to_skill(procedure_row, available_tools):
+    """Turn an approved procedure into a skill. Only an approved procedure of at most 12,000 characters
+    can be compiled.
+
+    When its instructions are a JSON list of up to 24 calls, each must name an available tool and
+    give a dict of arguments, or `ValueError` is raised. Instructions that are not such a list are
+    handled separately, and arguments are never invented for a command embedded in prose.
+    """
     import json
     import re
 

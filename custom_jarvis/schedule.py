@@ -67,6 +67,9 @@ class Queue:
             self._cards, self._shown = {}, {}
 
     def _save(self) -> None:
+        """Save the cards and the times they were shown to the queue's file atomically. Does nothing
+        without a path, and ignores a write failure.
+        """
         if not self.path:
             return
         try:
@@ -134,6 +137,7 @@ class Queue:
         return ranked[: max(1, int(limit))]
 
     def mark_shown(self, identities: list[str], now: float | None = None) -> None:
+        """Record that cards were shown now (or at `now`), for the cards that exist, and save."""
         moment = time.time() if now is None else float(now)
         for identity in identities:
             if str(identity) in self._cards:
@@ -141,6 +145,7 @@ class Queue:
         self._save()
 
     def forget(self, identity: str) -> bool:
+        """Remove a card and the time it was shown, and save. Always returns True."""
         key = str(identity or "")
         self._cards.pop(key, None)
         self._shown.pop(key, None)

@@ -20,6 +20,9 @@ DEFAULT_LIFETIME = 7 * 24 * 60 * 60
 
 
 def fingerprint(value: Any) -> str:
+    """A SHA-256 fingerprint of any bounded JSON value, with sorted keys and compact separators, so
+    equal data always gives the same fingerprint.
+    """
     return hashlib.sha256(
         json.dumps(
             bounded(value), sort_keys=True, allow_nan=False, separators=(",", ":")
@@ -29,6 +32,13 @@ def fingerprint(value: Any) -> str:
 
 @lru_cache(maxsize=32)
 def _compiled_validator(encoded_schema: str):
+    """A JSON Schema validator for a schema given as canonical JSON text, built once and cached (32
+    entries).
+
+    It parses its own copy, so a later change to the caller's schema cannot alter a cached
+    validator, and using the text as the cache key means a nested edit gives a new validator.
+    `jsonschema` is imported here and not at startup.
+    """
     # Lazy import: ordinary native startup does not need the repair validator.
     # Parse an owned snapshot so later caller mutations cannot change a cached
     # validator. Content keys invalidate on nested schema edits, not just identity.
@@ -40,6 +50,11 @@ def _compiled_validator(encoded_schema: str):
 
 
 def validate_arguments(arguments: dict, schema: dict | None) -> None:
+    """Check tool arguments against the tool's schema, and require that every argument is declared in
+    the schema's properties, because a tool handler cannot accept extra keywords even when the
+    schema leaves them open. Raises `AdapterError` otherwise. With no schema (library tests) it
+    accepts anything.
+    """
     if schema is None:
         return  # Unbound library tests; the application always supplies a schema.
     from jsonschema.exceptions import SchemaError, ValidationError
@@ -63,6 +78,10 @@ def validate_arguments(arguments: dict, schema: dict | None) -> None:
 
 @dataclass(frozen=True)
 class RepairDecision:
+    """What to do about a call and why: `action` (`apply`, `no_repair`, `abstain` or `block`), a
+    machine-readable `reason`, and the adapter version, with `to_dict`.
+    """
+
     action: str
     reason: str
     version: str | None = None
@@ -74,6 +93,14 @@ class RepairDecision:
 def judge(
     entry: dict | None, arguments: dict, context_key: str, now: float | None = None
 ) -> RepairDecision:
+    """Decide whether an active repair may be applied to these arguments. Returns `no_repair` when
+    there is no entry.
+
+    It abstains, with a reason code, for an unknown policy version, a quarantined entry, an invalid
+    or passed expiry, a changed workspace, schema or implementation (`context_key`), an input nobody
+    reviewed, and an input whose reviewed output is unchanged. It applies a repair only for an
+    exactly reviewed contract.
+    """
     if entry is None:
         return RepairDecision("no_repair", "NO_ACTIVE_REPAIR")
     version = entry["current"]

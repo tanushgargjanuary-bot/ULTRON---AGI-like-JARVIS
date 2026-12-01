@@ -36,6 +36,10 @@ def _safe_label(value: object, limit: int = 100) -> str:
 
 
 def _render(models: list[LocalModelInfo]) -> str:
+    """List the local models found (at most 40) with provider, whether each is running or only on disk,
+    size in billions of parameters, tier and abilities (vision, code), and note how many were left
+    out.
+    """
     lines = [f"Local model inventory: {len(models)} model(s) found."]
     for model in models[:40]:
         name = _safe_label(model.name)
@@ -56,6 +60,7 @@ def _render(models: list[LocalModelInfo]) -> str:
 
 def run(parameters: dict, player=None, session_memory=None) -> str:
     """Return model inventory only; configuration and activation are not supported."""
+    parameters = parameters or {}
     action = str((parameters or {}).get("action") or "status").strip().lower()
     if action != "status":
         return "This plugin supports read-only status only. It cannot configure or activate models."

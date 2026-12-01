@@ -58,6 +58,8 @@ _CUSTOM_KEEP = ("knowledge.sqlite3", "workspace.json", "approved-insights.json")
 
 
 class MigrationError(Exception):
+    """Raised when the migration cannot go on, with a sentence for the user."""
+
     pass
 
 
@@ -71,6 +73,9 @@ def custom_state_dir() -> Path:
 
 
 def _resolve(path: str) -> Path:
+    """Resolve a path to an existing folder, or raise `MigrationError` saying it was not found or is
+    not a folder.
+    """
     candidate = Path(path).expanduser()
     try:
         resolved = candidate.resolve(strict=True)
@@ -209,6 +214,10 @@ def plan(source: Path, target: Path, include_keys: bool, keep_name: bool) -> dic
 
 
 def apply(plan_data: dict, dry_run: bool = False) -> list[str]:
+    """Carry out a migration plan, or with `dry_run` only report it. JSON files are rewritten
+    atomically from the adapted payload and other files are copied. An existing target is backed up
+    first. Returns one line per step.
+    """
     report: list[str] = []
     for step in plan_data["steps"]:
         source: Path = step["source"]
@@ -233,6 +242,11 @@ def apply(plan_data: dict, dry_run: bool = False) -> list[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line: copy an old JARVIS or MARK install's config, memory and custom state into this one
+    (`--from`, `--to`). API keys are blanked unless `--include-keys` is given, the assistant is
+    renamed unless `--keep-name` is given, and `--dry-run` writes nothing. Returns 2 when a path is
+    not usable and 3 when there is nothing to migrate.
+    """
     parser = argparse.ArgumentParser(
         description="Copy a previous JARVIS/MARK install's data into Ultron."
     )

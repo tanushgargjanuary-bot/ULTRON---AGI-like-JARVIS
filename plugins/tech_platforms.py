@@ -52,6 +52,11 @@ def _cache():
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: read one public source (`hackernews`, `stackexchange`, `pypi` or
+    `npm`) and say the answer in a few lines. `query` is a search phrase or a package name, and
+    `limit` defaults to 6. A source that cannot be reached returns its note and never an empty list.
+    """
+    parameters = parameters or {}
     source = str(parameters.get("source") or "").strip().lower()
     query = str(parameters.get("query") or "").strip()
     limit = parameters.get("limit") or 6

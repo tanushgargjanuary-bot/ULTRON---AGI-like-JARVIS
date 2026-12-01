@@ -1,3 +1,640 @@
+=== 2026-12-01 — PR #21 brought up to main: OwnerFiles conflict closed, MAP regenerated ===
+
+DONE
+  - Merged main (0f8e7b1) into feat/computer-use-skills (d9fbbff) for PR #21, the written-skill layer: core/situation.py, core/skill_docs.py, actions/situation_report.py, actions/skill_guide.py, six skills/ entries, tests/test_situation.py and tests/test_skill_docs.py.
+  - Resolved the three conflicts by rule, not by hand: OwnerFiles/ULTIMATE_Context.md and OwnerFiles/history/session-log.md are deleted on main, so the merge accepts the deletion and the branch's edits to that tree are dropped; docs/MAP.md is generated, so it was regenerated with python scripts/map.py --write.
+  - The merge commit is the only new commit. The branch tip d9fbbff is its first parent, so the rollback path is git revert -m 1 <merge> or a push back to d9fbbff.
+  - Branch tidy: arena/850afbc9-ultron-agi-like-jarvis (0 commits of its own, already contained in main) and docs/agy-cli-cross-agent-handoff (every file already on main in a larger form) were tagged archive/2026-12-01/... and then deleted.
+
+CHECKS
+  - python -m unittest tests.test_situation tests.test_skill_docs tests.test_doc_references on the merged tree: PASS, 42 tests.
+  - docs/MAP.md after regeneration: 0 conflict markers, core/ reads 85 modules / 24,471 lines, and the five new modules appear with the tests that name them.
+
+NOT VERIFIED
+  - Full scripts/verify.py and scripts/proof_gate.py were not run for this merge, and no hosted required check had run on the merge commit when this record was written.
+  - No computer-use, OCR, or drive-wide file access was exercised against a real desktop.
+
+=== 2026-12-01 — Live-state refresh and the routing-wiring finding (docs only) ===
+
+DONE
+  - Re-read live GitHub state: main is 85428e086c853abf7e96d394e9411c5815342083, the merge of PR #54. PR #53 and PR #54 both merged on 2026-12-01.
+  - Refreshed the dated snapshot in docs/specifications/SYSTEM_OVERVIEW.md and docs/NEXT_CHECKPOINTS.md.
+  - Recorded that issue #3's premise ("core/routing.py is built, tested, and never called") is out of date: main.py builds a RoutingTable and a RoutedLLM for the pipeline engine, and core/intent_router.py, named in that issue, does not exist.
+
+CHECKS
+  - python scripts/fast_verify.py on 85428e0: PASS (6/6 checks, 368 Python files parsed, 0 provider requests).
+  - Hosted checks on 85428e0 read back as success: fast offline gate 46621643455, linux and windows verify 46621643342, fresh install 46621643093, archive 46621643368.
+  - Not run: scripts/verify.py (full suite), scripts/proof_gate.py, native build, owner-machine checks.
+
+NOT VERIFIED
+  - Documentation only; no runtime code changed. The routing wiring was read, not exercised in a live pipeline session.
+
+=== 2026-12-01 · Herdr Lead Architect bootstrap & docs/AGY_CLI.md update ===
+
+DONE
+  - Bootstrapped C:\dev\ultron with uv venv (97 packages from requirements.txt).
+  - Updated docs/AGY_CLI.md to defer branch/PR policy to AGENTS.md and DECISIONS.md, and added Section 6 (Herdr + headless opencode run workflow).
+  - Audited PR #53 (Adopt AES task contract without weakening ULTRON proof gates).
+
+CHECKS
+  - uv run python scripts/fast_verify.py: PASS (6/6 checks, 368 Python files parsed).
+  - git diff --check: PASS.
+
+=== 2026-11-30 · AES task-contract adoption ===
+
+DONE
+  - Added .aes/manifest.yml and docs/AES-ADOPTION.md.
+  - Linked the manifest/guide from AGENTS.md, docs/INDEX.md, and readme.md.
+  - Preserved ULTRON proof gates, owner decisions, self-change and archive controls.
+  - Opened PR #53; exact-head checks are pending.
+
+BASE
+  - Main at start: 5029b1208ea30da3e1bb45da3d1e468feedde39e.
+  - PR #52 Antigravity CLI handoff merged as 5029b1208ea30da3e1bb45da3d1e468feedde39e.
+
+NOT VERIFIED
+  - No local Antigravity CLI or AOC MCP connection.
+  - No owner-machine RAM/device/provider tests.
+  - No native lifecycle adapter conformance.
+
+=== 2026-11-29 · Antigravity CLI and cross-agent handoff ===
+
+The owner wants to move ULTRON work to Antigravity CLI and keep project context across agent/chat changes.
+
+DONE
+  - Add an always-on closeout instruction to AGENTS.md.
+  - Add the workspace skill .agents/skills/ultron-session-handoff/SKILL.md; it is also the /ultron-session-handoff command.
+  - Add docs/AGY_CLI.md with the short start/resume/review workflow.
+  - Extend docs/AGENT_MAINTENANCE.md with the mandatory end-of-task record procedure.
+  - Refresh the dated current handoff and next-action snapshot. Preserve older evidence as history.
+
+BASE EVIDENCE
+  - Main inspected: 51990d545e27354cea134a50d89f83f7f1f60b27.
+  - Full verification 46242605315, fast gate 46242605365, native build 46242605335, archive check 46242605320: all passed on that main commit.
+  - At audit: PR #21 and Dependabot PR #41 open. The docs/comment branch's latest fast run failed because docs/MAP.md was stale.
+
+NOT VERIFIED
+  - Antigravity CLI is not installed or configured by this change.
+  - RAM use is not measured.
+  - The next CI run on this documentation branch has not yet completed.
+
+=== 2026-11-29 · build 1.2.38 · notes where the freeze watch code had none ===
+
+The owner asked: "is the code well commented?" I counted the notes on the freeze watch code and added the missing ones.
+
+DONE
+  - Docstrings: _chosen_path, save_native_watch_enabled, _update_watch_btn. One comment in ui.py. Five doc comments in the Rust server (seconds, start_ipc_server, handle_client, number, read_frames).
+  - Checked: the code without its comments is the same before and after. That check turned red on a planted change.
+  - Older code listed, not changed: 46 of every 100 functions in the app code have a docstring; ui.py has 91 long ones with none.
+RETRO: I documented what mattered and left short private functions bare. The owner's question found it. A rule for me, written in the session log only: list new functions with no docstring before I commit. No check enforces it.
+NOT VERIFIED: that the notes are the right ones. A program can count notes and cannot judge them.
+
+=== 2026-11-28 · build 1.2.38 · replies for a ten-year-old ===
+
+The owner asked for a summary "like im 10" and made a standing rule: ask in the simplest words, the fewest words, top priority in a reply.
+
+DONE
+  - WORKING-PHILOSOPHY.md section 2: a new first rule, with his words. It names what to leave out (file names, numbers, run numbers).
+  - DECISIONS.md: a row with his words. Code: no new rule; the playbook's Core rules already hold the habits.
+RETRO: "plain words" was already a rule, and replies still had numbers he did not ask for. The rule now says what to leave out.
+NOT VERIFIED: that replies are simple enough now. No program can check it; his reading is the check.
+
+=== 2026-11-27 · build 1.2.38 · the Rust helper notes when Ultron freezes ===
+
+The owner chose (a) for the helper's first job: watch Ultron and note when it freezes, no restarts.
+
+DONE
+  - Rust: a clock (watchdog/stall.rs) and options --once, --wait-seconds, --stall-seconds in ipc/server.rs. After 30 s without a heartbeat it writes one STALL line, and one RECOVERED line when they return. It ends nothing.
+  - Python: core/native_core.py starts it, only when the owner switches it on (button in CONTROLS, or native_watch_enabled in config/api_keys.json). A heartbeat is sent only while the window answers too (a one-second pulse in ui.py). The next start with the watch on says in the activity log if the last run it watched had a freeze.
+  - Tests: tests/test_native_watch.py (57), three end-to-end tests that start the real program, two gate tests; 35 planted mistakes caught.
+  - Tests that said "keeps no clock" now say "only notes"; the spec's stale "nothing in CI builds the crate" is corrected. docs/FREEZE_WATCH.md is the guide.
+RETRO: a check for "the options agree" found the word in the unit tests of the same file and passed after the code stopped reading it; a planted mistake found it. Fix: look for the exact form in the code that reads it.
+NOT VERIFIED: that the Rust compiles (the pull request's native build is the first proof); a real frozen window on a real PC; false alarms after sleep; the program is not in the repository (download from the native build check, or cargo build --release).
+
+=== 2026-11-27 · build 1.2.38 · the Rust helper is built, and a check keeps it building ===
+
+The owner kept the Rust helper ("I think it may be needed") and asked: "Please build it. add a build check too."
+
+DONE
+  - .github/workflows/native-build.yml: builds native/ultron-core on Windows from Cargo.lock, runs its 9 unit tests, starts it and runs the end-to-end test that had always skipped (a skip now fails the job), keeps the program for 14 days. Not a required check.
+  - First build (run 46031967963, Rust 1.100.0): compiled with no warning in 1 min 34 s; 9 tests passed; the end-to-end test ran. Second run: the heartbeat echo is checked too.
+  - Found by reading it first: the ring header was 128 bytes, the Python reader assumes 64. Fixed, with two const assertions and a test that works the layout out.
+  - "NOT COMPILED" brought up to date in four places; tests/test_native_build_check.py (24 planted mistakes caught).
+  - The web-client changelog entry said "newest merge": corrected (it conflicts in 8 files under #47).
+RETRO: I skipped the ceilings test for the first commit and a duplicated test shape would have turned the suite red; and my first "kept from the right path" test could not fail. Fix: run the ceilings test whenever a test file is added; plant a mistake for every new check.
+NOT VERIFIED: that Ultron uses the program (nothing starts it); the watchdog, rollback, blue/green, job-object limits and sealer are compiled and not run.
+
+=== 2026-11-26 · build 1.2.38 · the phone and web remote is removed ===
+
+The owner: "Remove the dashboard for phone and web remote." The second of the two removals.
+
+DONE
+  - Removed dashboard/ (the server, its pages, CryptoJS), docs/REMOTE_DASHBOARD.md, the REMOTE CONTROL button and window in ui.py, and every hook in main.py.
+  - requirements.txt: fastapi, uvicorn[standard], python-multipart and qrcode[pil] out; pyyaml in by name (it came with uvicorn, and the code checks use it).
+  - 75 tests deleted with the folder and 6 more that pinned it; ThePhoneAndWebRemoteIsGone (7) added; E4 added to the exclusions; upstream's dashboard decided "rejected" in the ledger.
+RETRO: removing four packages removed seven others, one of which (PyYAML) the code checks use and skip silently without. Fix: compare the resolved set, and a test that ties the requirement to the import.
+NOT VERIFIED: the real window on Windows; that nothing listens on 8000 or 8001 (I removed the only code that did; I did not run the program); a fresh install by hand.
+
+=== 2026-11-26 · build 1.2.38 · the web client is removed ===
+
+The owner: "I did meant the webapp. Remove the dashboard for phone and web remote." This is the first of the two removals.
+
+DONE
+  - Removed webapp/ (19 files), its workflow, its npm entry in .github/dependabot.yml, its line in .gitattributes and the five tests that pinned it.
+  - tests/test_removed_features.py: four tests, red on the old tree. One check that Dependabot only watches directories that exist.
+  - SYSTEM_OVERVIEW, AGENT_MAINTENANCE, NEXT_CHECKPOINTS, MAYBE_COMPLETE (a note) and two rows of DECISIONS.md corrected.
+RETRO: my search for the folder's name read a table row's prose and missed its last column; the document test caught it. Fix: run the document test after a removal.
+NOT VERIFIED: anything outside the repository (Vercel, Supabase); whether the Windows check gets shorter.
+
+=== 2026-11-26 · build 1.2.38 · reversing an older merge: what to expect, measured ===
+
+A correction of my own claim. No new request from the owner.
+
+DONE (documents only)
+  - Reverted two merges in scratch clones of the real history (nothing pushed). The newest (#44): one command, clean, the tree is exactly the earlier one.
+    An older one (#43, under #44): the code and the test revert cleanly; CHANGELOG.md, log.txt, SESSION_LOG.md and the generated MAP.md conflict.
+    Resolved by hand (keep the other pieces' lines, delete the entry, regenerate the map): fast gate 6 of 6, related tests green.
+  - DECISIONS.md (the row) and AGENT_MAINTENANCE.md section 9, item 4: say which case is one command, and give the steps for the other.
+RETRO: I wrote "one command" after rehearsing the newest merge only, and stated it for every merge. Fix: the rehearsal now covers the second case and the text
+  names the case. A rehearsal's wording says which case it covered.
+NOT VERIFIED: a real reversal on the real repository; the whole suite after the older reversal; that the conflicts are always these four files.
+
+=== 2026-11-26 · build 1.2.38 · the provider panel's workers report back without touching Qt ===
+
+Found by following up an open note ("_fetch_models hands a panel signal to a thread"). No new request from the owner.
+
+DONE
+  - ui.py: each ProvidersOverlay has an _inbox (a plain deque). The install, the voice download and the models read put what they have to say
+    into it; the panel's own timer shows it in order (_drain_inbox). They were handed the panel before.
+  - The bug beside the note: _install and _prepare reported back with QTimer.singleShot(0, ...) from a worker thread. That thread has no event
+    loop, so the callback is dropped (measured, PyQt 6.11.0: never ran in 1.5 s). The panel said "installing..." for ever, and a voice download
+    showed no progress.
+  - tests/test_providers_panel_reports.py (11 tests, 6 red on the old ui.py). 16 planted mistakes: 12 caught, 4 valid edits green.
+  - AGENTS.md: one paragraph beside the threading rule.
+RETRO: a pattern that looks right (QTimer.singleShot(0, ...) to get back to the interface thread) works from that thread only. It was copied into two
+  workers, and nothing in the suite ran a worker to its end and read the screen. Fix: tests that run the worker and read the label, a scan for the
+  shape, and a sentence where agents will read it. Following up my own "not seen to crash" note found a worse bug beside it.
+NOT VERIFIED: the panel on Windows (the measurement is Linux, PyQt 6.11.0); the real pip and Piper download (stand-ins); the other threads of ui.py.
+
+=== 2026-11-26 · build 1.2.38 · the text client names its Gemini API version ===
+
+Found while reading Dependabot's #41 (google-genai 2 -> 3). No new request from the owner.
+
+DONE
+  - core/gemini.py: API_VERSION = "v1beta", passed by client() and _live_turn(). The text client used to leave the choice to the library:
+    2.34.0 picks v1beta, 3.6.1 picks v1 (measured on the real function, offline). Google says the -latest model names, some -preview
+    models and the Live API exist only on v1beta. No change with the library installed today.
+  - tests/test_gemini_api_version.py (3 tests, two red on the old code): the text client hands v1beta to the library and keeps its timeout;
+    no genai.Client( in the program's own code is built without an api_version. 15 planted mistakes: 11 caught, 4 valid edits green.
+RETRO: the "<3" ceiling had no reason written next to it, and I had called the reason "the tests cannot show the live call", a belief.
+  Reading the vendor's list of breaking changes against the code, and measuring the one line, gave a gap I could fix and a reason I can state.
+  Fix: the check carries the reason now; do that reading before answering "take it or not" for any Dependabot pull request.
+NOT DONE: the "<3" ceiling in requirements.txt (that is #41, his decision).
+NOT VERIFIED: that Google's live service answers on v1beta today (needs his key); the other 3.x changes (the default HTTP client is httpx2).
+
+=== 2026-11-26 · build 1.2.38 · pull requests are merged without asking, and each can be reversed ===
+
+Asked for: "Always merge PR's. But they should be flexible to reverse."
+
+DONE (documents only)
+  - Merged #40 as a merge commit (dc1f66e; parents 8d92278 and 48fb283; same tree as the tested head). Every required check was green on the head.
+  - Rehearsed the reversal first, in a scratch clone: the whole pull request reverts with one command and gives back main's tree exactly; one of its four pieces alone is clean for the
+    playbook and conflicts in the shared notes for the others (the crash fix's code commit: only the generated map).
+  - Dependabot closed #39 ten seconds after the merge and opened #41 with five updates and no PyQt6: the PyQt6 rule works. #41 is Dependabot's, not mine, and not merged.
+  - DECISIONS.md: the permission and its limits. docs/AGENT_MAINTENANCE.md section 9: how to merge and how to reverse. UPSTREAM_SYNC step 6 and the PR template no longer say a merge waits for his OK.
+RETRO: stacking four pieces on one pull request made undoing one of them costly (the shared notes conflict). Fix: a rule (one piece per pull request, in DECISIONS) and the procedure. The handoff
+  header copies facts and is the main place where reverts conflict: item 13 of UPSTREAM_RESEARCH 11.3, still deferred.
+NOT VERIFIED: that the Linux crash is gone (four Linux jobs passed since the fix); a real reversal on the real repository.
+
+=== 2026-11-26 · build 1.2.38 · a coding-agent playbook, rewritten and held to its own rules ===
+
+Asked for: "Improve this Playbook." (a pasted "Vibe Coding Agent Master Playbook").
+
+FOUND IN v1: it broke its own rules (file limit 300 and 400; a "3-strike" rule that rolled back after two; "never run destructive git commands" then `git checkout -- .`;
+  a ban on placeholders, full of them; LaTeX; a nested code fence). Risky advice (-y and -f always; kill after 30 s of silence). A statistic and several credits that nothing could be
+  found behind. No rule about outside text as instructions, about who may approve what, or about tests that restate the code. Its "skills" had no description line.
+DONE (documents and one test file; no change to the app or to Ultron's rules)
+  - docs/reference/CODING_AGENT_PLAYBOOK.md (505 lines): a short core of 13 rules, each with its reason; the loop by size; authority and safety; 11 skills in the SKILL.md shape;
+    five templates; sources marked verified or not; optional stack modules; what changed from v1. A proposal: Ultron's rules win.
+  - tests/test_agent_playbook.py: 24 tests. docs/UPSTREAM_RESEARCH.md 11.1 and 11.6 (three sources). docs/INDEX.md. WORKING-PHILOSOPHY.md (the owner's file): one sentence.
+TESTS: 22 red first (no file), one more red first for a stale claim; 22 planted cases behave as required (19 caught, 6 of them v1's own flaws; 3 valid edits green).
+RETRO: my test took `## ` lines inside a code fence for headings and silently skipped sections 6 to 8; only a planted mistake that was NOT caught showed it. Fix: the test, and a rule
+  (WORKING-PHILOSOPHY section 3, step 4: a new check is not trusted until it has failed). Two checks of mine were too literal and failed on the real file: fixed. Reading found two wrong claims in the playbook's own introduction (a line count, and "every number"): fixed, one now tested.
+NOT VERIFIED: that agents follow it better; the third-party reports on which tool reads which file; the core block in a real tool. OCR not run: no code file changed.
+
+=== 2026-11-25 · build 1.2.38 · the Linux crash came back: the first fix was not enough ===
+
+FOUND: the Linux check of PR #40 died with a segmentation fault in the provider self-test (run 45679604007, on 855f6c6, 18:54 UTC), at providers/tts_piper.py line 170, the line #37 had
+  fixed. Windows passed on the same commit. I read the log first: 2,979 tests passed, then the self-test died.
+CAUSE: #37 handed reads a signal of a shared relay and wrote that it was "not deleted while the program runs". It is destroyed with the QApplication, which the self-test drops when one
+  test returns (and the program drops when it closes). A late read emitted on freed memory. Reproduced: 20 runs of 20 crashed. #37's tests kept the application alive.
+MISTAKE, MINE: I called #37 "fixed". The evidence was six green Linux runs, which I had called weak, and tests that never tried to destroy the application.
+DONE (no setting, dependency or referee file)
+  - ui.py: the relay is gone; a read bumps a plain counter (_LiveMailbox.announce) and each panel looks at it on its own timer. No worker thread touches Qt.
+  - tests/test_providers_panel_threads.py: 4 new tests that replay the crash (red on the old code), and the first scenario waits for the timer. AGENTS.md (threading) and
+    WORKING-PHILOSOPHY.md (section 6) carry the lesson.
+TESTS: the real self-test sequence, 100 runs, no crash (old code 5 to 15 in 100); late report, 20 of 20 survive; 5 planted regressions caught, 2 valid changes green; a no-op control, 80 runs, no crash.
+RETRO: see docs/engineering/SESSION_LOG.md.
+NOT VERIFIED: that the Linux check no longer crashes (only many GitHub runs can show it). ProvidersOverlay._fetch_models has the same shape and is not changed.
+
+=== 2026-11-25 · build 1.2.38 · advice from other developers, a glossary, and how we ask the owner ===
+
+Asked for: "Use Matt's repo skills ... try to research more people who have good advice lying in their github repos." And: "are you even working because you keep giving merges". The reply to it asked for no merge.
+
+READ (docs/UPSTREAM_RESEARCH.md, section 11): Matt Pocock's skills (39), Jesse Vincent's superpowers (15 skills), the Karpathy-derived guidelines, ayghri's output rules, OpenClaw's
+  agent rules, HumanLayer's twelve factors, Armin Ronacher's agent-stuff, and the names in three more. Nothing installed or copied. Two have no licence file and one is share-alike: ideas only.
+FOUND: most of it was already in the owner's WORKING-PHILOSOPHY.md and docs/MAINTAINERS.md. The complaint was fair: those say he does not want to be asked about trivial actions.
+DONE (no change to the app; no setting, dependency or referee file)
+  - GLOSSARY.md: 41 words in plain words. tests/test_glossary.py ties it to the proof gate's five verdicts, the follow-up watch's decision words and the excluded features.
+  - WORKING-PHILOSOPHY.md: five habits (no approvals for small steps; ask in one round; keep working while a question is open; use the glossary and "wait what"; end with one next
+    action), the tautological-test rule, a retro step. DECISIONS.md: one row (the owner's file).
+TESTS: 11 new, red before the file existed; 17 planted cases behave as required (15 caught, 2 valid edits green).
+RETRO: the merge requests came from working notes that did not carry the owner's line about trivial actions, and from not re-reading WORKING-PHILOSOPHY.md; fix = a rule that names the
+  incident, and one question to the owner about a standing permission. The two tests that held a belief: a rule, not a check. Three records that copy facts drifted: a pointer (deferred).
+NOT VERIFIED: that the habits improve the work; whether the owner wants the standing permission (he has not answered).
+
+=== 2026-11-25 · build 1.2.38 · Dependabot's Qt rule did nothing, and the test that holds the ceiling caught it ===
+
+Asked for: "Merge" (#38, merged as 8d92278, same tree as the tested tip; every check on main passed). Nothing else was asked of this piece.
+
+FOUND, three minutes after the merge
+  - Dependabot read the new file and opened #39, "bump the python-all group with 6 updates". It raises the PyQt6 ceiling to <6.13, four more ceilings
+    (google-genai <4, Pillow <14, OpenCV <6, cryptography <51) and the ruff pin to 0.17.6. #38 had told it to ignore PyQt6 minor and major releases because
+    Qt 6.12.0 crashes at launch. The rule did nothing; why is not known (Dependabot's own log could not be read; every requirement is a range).
+  - The test that fails a pull request which moves the Qt ceiling held. #39 is red on that one test: the Linux job with every package, Linux verify and
+    Windows verify each ran 2,967 tests with one failure; the three Windows installs passed. Nothing reached main; #39 is blocked by the required checks.
+MISTAKE, MINE: the rule's test asserted that the words version-update:semver-minor and -major were in the file. The second time today that a test
+  repeated my belief (widen was the first). Only a Dependabot run says what Dependabot does.
+DONE (no change to the app; no setting, dependency or referee file)
+  - .github/dependabot.yml: the PyQt6 rule names the versions to ignore, versions: [">=6.12"] (the ceiling). A bare rule was the first idea; GitHub's
+    documentation says a rule on versions reaches security updates too, so a bare one would also silence a Qt security release below the ceiling.
+  - tests/test_dependency_policy.py: the Qt test fails on a rule that rests on update-types (its old last assertion required those words: REPLACED) and requires the
+    versions rule to carry the ceiling's number; a new test refuses an update-types rule for any requirement that is not an exact pin. DECISIONS.md row 136 says so.
+TESTS: both red on the old file, green on the new; 11 planted cases behave as required (9 mistakes caught, 2 valid variants stay green).
+NOT VERIFIED: that Dependabot now leaves Qt out (it reads the file only when it reaches main); a Qt security release that needs 6.12 or later gets no
+  pull request, by design, and has to be noticed by hand. Whether to accept the other four ceiling raises is the
+  owner's decision (DECISIONS row 136); the suite did not fail with them installed, which says nothing about the live Gemini call or the camera.
+
+=== 2026-11-25 · build 1.2.38 · a fresh install is checked, and Dependabot keeps to the pins ===
+
+Asked for: "Please merge the pull request" (#37, merged as 2f16a98, same tree as the tested tip). My last message had said that merging also starts this piece.
+
+DONE (no change to the app; no setting, dependency or referee file)
+  - .github/workflows/install-check.yml (not a required check): the launcher's own setup as run.bat does it on a clean Windows machine for Python 3.11, 3.12 and
+    3.13, then scripts/check_install.py; and the whole suite on Linux with every package installed. Runs when a requirements or launcher file changes, on the
+    15th of each month, and by hand. CI had never installed requirements.txt: verify.yml installs a short list of its own.
+  - scripts/check_install.py: pip install --dry-run --report, then pip check. The launcher exits 0 when an optional package fails to install (by design), so it
+    cannot say that a line of the file did not.
+  - .github/dependabot.yml: the pip entry uses increase-if-necessary (the default raises every minimum to the newest release: #34) and ignores PyQt6 minor and major releases (Qt
+    6.12.0 crashes at launch). DECISIONS.md row 136, docs/TEST_AUTOMATION.md and the handoff say so.
+TESTS: 13 new (tests/test_check_install.py), 15 new in tests/test_dependency_policy.py; red on the old tree. 28 planted mistakes, all caught.
+MISTAKE, CAUGHT BEFORE THE MERGE: the first push used versioning-strategy widen; GitHub's own check of dependabot.yml refused it for pip (accepted: lockfile-only, auto,
+  increase, increase-if-necessary). My test asserted widen, so it was green: it encoded my belief. Corrected; the test now also holds the value to GitHub's list.
+FOUND: in a brand-new environment the launcher installed the whole requirements.txt in about two minutes; the suite there is 2,939 tests OK and the 29 dashboard
+  tests that CI skips (no fastapi in its list) ran and passed; pip check is clean. On #34's file with Python 3.11 the new script fails with pip's own
+  "No matching distribution found for numpy<3,>=2.5.5".
+GITHUB FAULT: the push of the correction failed once (Internal Server Error); the retry landed but for 13 minutes GitHub did not update the pull request's head or start any
+  workflow on the next two pushes, while a manual dispatch started at once. Fixed by closing and reopening the pull request through the REST API (gh pr close got a 502); the
+  fast gate was dispatched by hand because its push copy never fired. An old head on a pull request after a push means a lost event, not a failed check.
+FIRST RUN ON GITHUB (run 45648162971): Windows with Python 3.11, 3.12 and 3.13, and the Linux suite with every package, all passed. On 3.13 the launcher installed the whole
+  file, its start-up check imported its 3 modules, and check_install.py said every line is installed; pyautogui and pygetwindow built from source with no compiler.
+NOT VERIFIED: the monthly schedule and the manual trigger; that the window opens and the voice works on that machine (the check installs and imports, it does not start the app);
+  what Dependabot proposes under increase-if-necessary; Python 3.12 and 3.13 on a real Windows machine.
+
+=== 2026-11-25 · build 1.2.38 · the Linux crash: found, reproduced, fixed ===
+
+Asked for: "Is this done? then what now? Merge this PR, and now make it so that this REPO is considered 100% ready to use." PR #36 merged (9f2e803, same tree
+as the tested tip; every check green on it). "Ready" is undefined, so it was split into what can be measured; the crash that made CI untrustworthy came first.
+
+DONE (no new feature, setting, dependency or network call; no referee file)
+  - ui.py: a worker thread was handed a signal of the settings panel; a download that finished after the panel was destroyed emitted on freed memory and
+    the process died (CI exit code 245 twice; also closing the program mid-download). Threads now emit on one object that outlives the panels (_LiveRelay).
+  - tests/test_providers_panel_threads.py: 3 tests, run in a child interpreter. Original code: the survival test fails with exit code -11. New code: all pass.
+FOUND: the crash needs the panel gone before the download ends. Original code, held at a gate: 20 of 20 died; panel kept alive 0 of 5; the panel inside a
+  window, window destroyed: 5 of 5. After the fix: 20 of 20 clean in each shape. Four planted mistakes: all caught.
+CORRECTION: the "3 failures that only happen here" in every earlier report were this sandbox's (no graphics libraries; copies without .git). In a real clone with
+  four stand-in libraries the whole suite on main is 2,936 tests, OK, 39 skipped (2,775 counted before).
+SEEN, NOT CHANGED: the scheduled upstream check did not fire at its first tick (0 scheduled runs of any workflow seven hours later); run once by hand it
+  passed (run 45629120807), so the job works and the skipped tick is GitHub's; providers/_tests.py says "no
+  network" but starts the Piper download; _models_ready has the same shape as the fixed signal; closing the engine panel only hides it and each
+  opening builds a new one.
+CLOSED: Dependabot's #34 without merging (on Python 3.11 its requirements.txt cannot be installed: numpy>=2.5.5 needs Python 3.12; it moves the PyQt6 ceiling
+  that is below Qt 6.12 on purpose; it jumps google-genai, opencv-python, cryptography and pillow by a major; its checks were green because CI never installs
+  requirements.txt). Issues #9, #10, #11 (done on main and still open), each with the test or proof-gate claim that meets it.
+MEASURED: requirements.txt resolves with no conflict (Python 3.11); the project's own bootstrap installed it all in a new environment (only sounddevice
+  flagged: Linux needs the PortAudio system library); 40 of 42 Windows lines have a wheel on 3.11 to 3.13, pyautogui and pygetwindow are source-only. No CI run has
+  installed requirements.txt on Windows: that is the next piece.
+NOT VERIFIED: that the hosted crash is this one (it matches; the next Linux runs are the test); this scenario on Windows; closing mid-download on a real machine.
+
+=== 2026-11-24 · build 1.2.38 · fourth piece of Mark LVII: mute means muted, written test first ===
+
+Asked for: "Do the next piece" (the mute fix proposed after the last piece) and a pasted brief for a different project (W0 to W12, a Linux laptop,
+bin/ultronctl). That project is not in this repository nor in any of the account's 25 public repositories, so no audit was written (SESSION_LOG.md).
+
+DONE (no new feature, setting, dependency or network call; no referee file)
+  - actions/computer_settings.py: "mute", "unmute" and "toggle mute" were one function, a flip (macOS: always mute), so "unmute" on a machine that was
+    not muted muted it. They now set the state asked for (mute_get, mute_set); the answer is read back from the mute flag, not from the volume level;
+    undo puts the flag back, not the level; the model is told the word unmute. pactl is asked in plain English because it translates its yes/no.
+  - docs/upstream/LEDGER.json, docs/UPSTREAM_RESEARCH.md section 10: what was taken, what is deferred.
+TESTS: 18 new (tests/test_mute_state.py), 13 fail on the original code, 5 guards; 29 of 29 planted faults refused.
+CORRECTION: last piece's planted-fault program could run a cached copy of the previous fault. Repaired (cache deleted before each run, unmutated code must
+  pass first); a fresh set of 34 faults against the merged scroll, wake-word and Piper code: all caught.
+FOUND, NOT CHANGED: core/policy.py (a referee file) lists volume, set_volume, brightness; the actions are volume_up, volume_set, brightness_up. By the
+  code and the policy function, "volume up" asks for a confirmation click. Not seen in the running app. The owner decides.
+NOT VERIFIED: a real Windows audio device, a real PulseAudio or PipeWire server, a real Mac, the banner in the running app.
+
+=== 2026-11-24 · build 1.2.38 · first pieces of Mark LVII: three small fixes, each written test first ===
+
+Asked for: "go", and "also use the 3 github repos for code review and skills" (agent-skills, anthropics/skills, open-code-review: the method,
+as chosen on 2026-11-22; nothing was installed inside Ultron). CHANGELOG.md ("First pieces of Mark LVII") has the account.
+
+DONE (one commit each; no feature, setting, dependency or network call; no referee file)
+  - actions/computer_control.py: "scroll down 3" sent 3 to Windows, which counts 120 units to a notch. It sends 360 now; a negative amount no
+    longer turns the direction round; 1 to 60 notches.
+  - core/wake_word.py, main.py (sleep): the model is cleared after a detection and sleeping asks it to forget, so one phrase is one wake.
+  - providers/tts_piper.py: a voice downloads into a folder of its own and moves in only when both files are whole (one lock per voice;
+    the folder's name is escaped). Left out: Mark's certifi retry for macOS (waits for the owner's consent about certifi).
+  - docs/upstream/LEDGER.json, docs/UPSTREAM_RESEARCH.md section 10: what was taken, what is deferred.
+TESTS: 25 new (6 + 10 + 9); 19 red on the original code, 6 guards; 34 of 34 planted faults refused.
+REVIEW: open-code-review in delegation mode + the five axes of agent-skills' code-review-and-quality. Found before the push: one lock for all
+  voices (a second voice would wait behind a stalled first); a folder name that could point elsewhere; a getattr that could hide a rename.
+  A trial run of the whole suite caught an exec in my test (debt ceiling dangerous-call 1 -> 2); the checks now read main.py's source.
+NOT VERIFIED: a real scroll on Windows, the real wake-word model, a real Piper download, which of these tests ran or skipped on the hosted Windows machine (its job passed on pull request 35; the per-test list was not read).
+FOUND, NOT CHANGED: pyautogui's hscroll is the vertical scroll on Windows; _drain notes a queue.Empty as a failure on every wake.
+
+=== 2026-11-24 · build 1.2.38 · the upstream check looks nine times a month, not once a week ===
+
+Asked for: on pull request #33, "I say yes, but instead of weekly check, it should check 9 times in a month." CHANGELOG.md ("The upstream
+check looks nine times a month") has the account.
+
+DONE
+  - .github/workflows/upstream-watch.yml: days 1, 4, 7, 10, 13, 16, 19, 22 and 25 of every month at 06:17 UTC (it was every Monday).
+    Cron cannot say "nine a month", so the days are named. None is past the 28th, so February has all nine; the longest wait is seven days.
+  - tests/test_upstream_sync.py: test_the_schedule_is_weekly replaced (flagged) by two tests, red on the weekly line and green on the new
+    one: nine looks in every month of 2026 to 2033, and no wait longer than seven days. 17 of 17 planted wrong schedules refused; four
+    right ones pass. A test name that said "every week" now says "at every look".
+  - Documents that said weekly or Monday about the job corrected. The guide's way to switch the job off is now "delete the workflow file".
+NOT VERIFIED: that GitHub fires the schedule on those days (it runs only from main, so the first run is after the merge).
+
+=== 2026-11-24 · build 1.2.38 · branch clean-up: fourteen branches to four, and a robot that can no longer open ten at once ===
+
+Asked for: "why are there a lot of branches? is everything okay?", then "Fix this." CHANGELOG.md ("Branch clean-up") has the account.
+
+FOUND: fourteen branches (the rule: main is the only permanent one). Ten were Dependabot's, one per pull request #23 to #32, opened at
+09:32 on 2026-11-22 by the settings file that PR #22 added. The others besides main and this branch: the merged branch of #22 (kept,
+because the repository setting "delete head branches" is off) and the branch of pull request #21 (2026-11-13, not merged).
+The file's comment said "one pull request per ecosystem at a time"; its limits said 2, 3, 3; Dependabot opened 4, 4, 2. Cause not known.
+
+DONE
+  - #23 to #32 closed without merging, their branches deleted (14 branches became 4, read back from GitHub).
+  - .github/dependabot.yml: limit 1 and one group per ecosystem (a group is one pull request). Still monthly, still three ecosystems.
+    Deleting it was the first plan; DECISIONS.md (a pin has a reason) and a test name the file, so turning it off is the owner's call.
+  - tests/test_dependency_policy.py: a new test makes the file's comment true. Red on the old file, green on the new; 6 of 6 planted
+    faults caught (the older test, unchanged, catches 1).
+CANNOT: switch on "Automatically delete head branches": GitHub said 403 to this account. Still off.
+LEFT FOR THE OWNER: that switch; "Delete branch" on pull request #22; keep or archive pull request #21.
+CHECKED: Dependabot's own check on the pull request ("Dependabot config file validation") said "All changes look good".
+NOT VERIFIED: what it opens after the merge (up to three grouped pull requests, once); whether security fixes are on for this
+repository (a separate setting this account cannot read).
+
+
+=== 2026-11-22 · build 1.2.38 · following upstream Mark: a read-only check, a weekly report, three exclusions written down ===
+
+Asked for: the original Mark was updated (now Mark LVII); the owner wants its newest features in Ultron, "excluded features like
+News updates when Jarvis is opened" kept out, and a system that follows every future Mark and handles collisions and bugs. His
+answers: strictest exclusions, the window layer last, report only, drive access stays opt-in. CHANGELOG.md ("Following upstream
+Mark") has the account, docs/engineering/SESSION_LOG.md the same in short, docs/UPSTREAM_RESEARCH.md section 10 the review.
+
+WHAT THE CHECK SAID (read only, a clone of Mark LVII's head 752ff61 against the copy base 0101e54)
+  - 54 files differ: 12 collide with Ultron's own changes, 8 combine as text, 31 are new (18,501 lines), 3 differ in line endings.
+  - 17 have no decision yet and are held. Two stop signs: requirements.txt adds certifi; AGENTS.md changed.
+  - Five files mention an exclusion (E1 news on open, E2 the 30-minute news watch, E3 routines that run tools at launch).
+  - core/cloud.py, core/screenview.py and core/screenact.py are imported by nothing in upstream's own program.
+
+WHAT CHANGED (nothing from Mark LVII is in Ultron; this only looks)
+  - scripts/upstream_sync.py (new): compares upstream-at-the-copy, Ultron-now and upstream-now, sorts each file into one of
+    twelve kinds, exits 0/10/20/2. It never edits, pushes or merges (a test hashes Ultron's tree before and after).
+  - docs/upstream/: PIN.json, LEDGER.json (a decision and a reason per kind of file), EXCLUSIONS.json (E1 to E3 and how each
+    is guarded). docs/UPSTREAM_SYNC.md is the guide.
+  - .github/workflows/upstream-watch.yml (new): Mondays 06:17 UTC; read the repository, write issues, nothing else; one open
+    issue labelled upstream-watch, closed when the pin has caught up.
+  - scripts/verify.py: a native crash in a step keeps the report and the last line. Cause of the "exit -11" NOT found.
+
+FOUND ON THE WAY, FIXED TEST FIRST
+  - relative imports not followed; the issue never closed; one unparsable file stopped the report; a git failure read as "no
+    such file"; text from upstream could break the report; names Windows reads as another folder or drive; a symlink followed;
+    a folder named like a module crashed the run; data-file lists that were not lists. Mutation check of the guards: 15 of 15.
+  - The fast gate went red on the first commit (docs/MAP.md stale). Regenerated; green on b57f806.
+
+FIRST HOSTED RUN (run 45033789440): red on Linux and Windows in the suite step. Three faults in my own new tests, none in the script:
+  - a 5,000-nested-operators fixture that Python 3.12.16 on Linux parses (the depth limit is per build; reproduced on a 3.12.16
+    built from source, the same two failures by name). Tests no longer need a depth.
+  - a fixture file named actions/nul.py: a device name on Windows. Renamed; the fixture writer now refuses such names everywhere.
+  - the verify.py control crashed the child with ctypes.string_at(0), which on Windows raises OSError instead. Now
+    faulthandler._read_null(). That it crashes for real on Windows was a reading of CPython; the next run showed it held.
+  - verify.py stops at the first failing step, so the later steps had not run on this pull request until the next run.
+
+RUN ON THE FIXED COMMIT c3e6b09 (run 45036131001): green on Linux (Python 3.12.16) and Windows (3.12.10), every step. The Windows
+proof gate said 28 PROVEN, 9 PARTIAL, as on the merge of PR #22.
+
+THEN, ON 1abb11f (documents only, run 45037801726): Linux green; Windows red in ONE test, by chance, nothing to do with this pull request.
+  - test_gemini_resilience ... quota_time: "300.00000000000006 not less than or equal to 300". The test (from PR #22) reads a rest
+    back as deadline - now; Windows' clock in Python 3.12 moves in 15.6 ms steps, so two reads can be equal, and (t + 300) - t is not
+    always exactly 300 in floating point (212.007 s gives the failing value). Its 30-minute sibling has the same fault.
+  - Fixed in tests/test_gemini_resilience.py only: core/gemini.py sees a clock standing at 1000.0; two assertLessEqual became
+    assertEqual (REPLACED ASSERTIONS, each stricter). Old tests at the bad seconds: same message. New: pass. Six planted wrong rest
+    times: the new tests catch 6, the old 3.
+  - NOT measured: how often it fails (it depends on the runner's uptime). NOT run on Windows yet.
+
+MEASURED: Linux, Python 3.11.2 (CI uses 3.12), CI package set: 2,730 tests on this branch, 2,597 on pristine main, the same three
+inherited failures, none new. The two changed test modules also pass (145 tests) on a CPython 3.12.16 built for this.
+NOT CHECKED: the seven workflow-step tests on Windows (they skip there on purpose); the schedule (runs only from main); the issue steps on GitHub; macOS; Rust; Go.
+No Mark LVII code was run.
+LEFT FOR THE OWNER: "go" for slice 1; the merge (read the latest run of pull request #33 first); Dependabot's #23 to #32 were closed on 2026-11-24 (see the block at the top).
+
+=== 2026-11-22 · build 1.2.38 · the second Windows run of pull request #22: the suite passes, the proof gate does not ===
+
+Asked for: "Yes, push and watch Windows" (the owner's answer to step 0 of the plan for following upstream Mark releases).
+CHANGELOG.md ("Second Windows run") has the account, docs/engineering/SESSION_LOG.md the same in short.
+
+WHAT THE RUN SAID (run 45003997382, the commit with the nine test fixes)
+  - The whole suite step passed on Windows for the first time: 2,754 tests, 0 failed, 71 skipped; self-tests 108 of
+    108; 1,000 scenarios; 15 of 15 mutations; the module map.
+  - The Windows proof gate, never run there before in this pull request: 28 PROVEN, 8 PARTIAL, 1 FAILED. The failure
+    is `acts`: a write outside the owner's folders was not refused. On the runner it wrote D:\tmp\proof-gate-nope.txt.
+
+CAUSE
+  - cf02c0e (2026-11-15) made the file tool reach every drive on Windows unless the settings said no
+    (`laptop_wide_access`, default on). The gate had last passed on e1237d2 (2026-11-10); main's runs since stopped at the suite and
+    skipped it. DECISIONS.md open question 4 asked whether that default was wanted. Nobody had answered.
+
+WHAT CHANGED
+  - actions/file_controller.py: only a saved `true` turns the drives on. Four new tests (tests/test_file_controller_hardening.py,
+    TheRoots), red on the old file. No referee file edited, no test loosened. Credential and system-folder refusals and the
+    policy's "outside the workspace asks first" are unchanged.
+
+NOT CHECKED: Windows after this change (only a push runs it); the full chain on Linux (bare Python 3.11 only: 2,072 -> 2,076
+tests, the same 30 environment failures before and after). The owner may overrule the default (DECISIONS.md, question 4).
+
+=== 2026-11-21 · build 1.2.38 · the first Windows run of pull request #22: nine tests, all written on Linux ===
+
+Asked for: nothing new. The entry below listed Windows under "NOT CHECKED", and the owner's standing instruction is
+to fix without asking first. CHANGELOG.md ("First Windows run of this pull request") has the table,
+docs/engineering/SESSION_LOG.md the account.
+
+WHAT THE RUN SAID
+  - Run 44930501422, Windows job: 2,751 tests, 8 failures and 1 error. Linux, the fast gate and the web checks passed.
+  - Four of the five files are new in this branch; the fifth broke because this branch made run.ps1 a protected file
+    and the fake project writes every protected file. None of the nine points at a fault in the program.
+  - scripts/verify.py stops at the first step that fails, so the steps after the suite and the proof gate have
+    never run on Windows.
+
+WHAT CHANGED
+  - scripts/verify.py returns forward-slash names (4 tests). New test, red on the old file on any system.
+  - The restart-line test is replaced by three that pin os.name. Two workflow tests and one wallpaper test skip on
+    Windows where bash cannot be driven or a file name cannot hold a quote. The burst test's reader pauses 5 ms on
+    Windows (a reading of how Windows treats an open file, not a reproduction). No assertion was loosened.
+
+NOT CHECKED: all of it on Windows (only a push runs it). Nothing has been pushed since the pull request was opened.
+
+=== 2026-11-21 · build 1.2.38 · what was left: the self-change pipeline (a referee file, edited with the owner's go-ahead) ===
+
+Asked for: "Do everything that's left, and give me a small CEO note." The left-over items were all about
+how Ultron changes its own code. core/self_change.py is a referee file; the edit is flagged here, in
+CHANGELOG.md ("Follow-up: what was left") and in DECISIONS.md. docs/engineering/SESSION_LOG.md has the account.
+
+WHAT CHANGED
+  - The second confirmation of a self-change is now a button press on a banner that lists every changed
+    line. Before, it was a "channel" the model wrote: on the old code the sequence propose, rehearse,
+    confirm voice, confirm panel, apply printed "Applied" with no person beyond the per-call banners.
+  - diff() is a real diff (it hid a line added twice, called a deletion "only the order changes", and
+    stopped at 40 rows without a word).
+  - The rehearsal copy keeps .github and gets a one-commit repository: a full rehearsal of this repository
+    used to fail 9 tests and error on 6, so "the full test harness passed in the copy" could not be true.
+  - A Windows file keeps its line ends through a change and comes back byte for byte (revert said "exactly
+    what it was" over a different file); a file that is not valid UTF-8 is refused.
+  - New boot guard (core/boot_guard.py, run first by scripts/bootstrap.py): a code change that stops the
+    program from starting is put back by the next start. Four more files are off limits to self-change:
+    core/boot_guard.py, scripts/bootstrap.py, run.bat, run.ps1.
+  - FOUND AND FIXED ON THE WAY: the model's own click and key-press tool (no banner of its own) could answer
+    any confirmation with "press tab", "press space". While a confirmation waits, core/custom_gate.py now
+    refuses every call that is not read-only. Two gaps stay, named in the file: a call in the same message as
+    the one that raises the banner, and anything that skips the dispatcher.
+  - FOUND AND FIXED ON THE WAY: config/self_change/ (every proposal with the whole old and new text, the
+    ledger, the kept copies) was not in .gitignore while "ship" runs git add -A. It is now, and ship refuses
+    if git would add any non-source file in memory/ or config/.
+
+MEASURED (Linux, Python 3.11.2, clean two-commit copy): scripts/verify.py exits 0 with the package set
+verify.yml installs (2,751 tests, 0 failed, 39 skipped; provider and UI self-tests 108 of 108; 1,000 stress
+scenarios; 15 of 15 mutations) and with the full set (2,751, 0 failed, 10 skipped); proof gate 24 PROVEN,
+13 PARTIAL, 0 FAILED, unchanged (self_modify PROVEN); fast gate 6 of 6; lint ratchet 146 findings vs 156 at
+the base; a full rehearsal of this tree, run in a copy of it, passes (it failed 9 tests and errored on 6
+before the fix). The first run of the chain failed one test, a document that named a runtime file; fixed.
+
+Every new group of tests fails on HEAD's version of the file it covers. NOT CHECKED: Windows (including
+run.bat and run.ps1 with the guard), macOS, GitHub Actions, the Rust and the Go, the banner and the dispatcher
+check with the real window.
+
+=== 2026-11-21 · build 1.2.38 · twelve findings from a second review of the review pass, all fixed ===
+
+Asked for: review the working tree with open-code-review, then fix what it finds without asking first.
+Same branch, same rule: nothing is committed, pushed or merged. CHANGELOG.md has each change under
+"Follow-up to the review pass"; docs/engineering/SESSION_LOG.md has the account and the evidence.
+
+HOW IT WAS REVIEWED. The tool ran in its delegation mode: it prepared the diffs and its rules, and the
+reading and the findings were mine, so this is a review by the same agent that wrote the first pass,
+with a tool's checklist; it is not an independent reviewer's opinion. It set 55 of 103 changed paths
+aside (31 tests, a lockfile, 23 documents); those were not read. The report file lived outside the
+repository and a sandbox reset removed it; the twelve findings are in the CHANGELOG and the SESSION_LOG.
+
+THE TWO THAT MATTERED MOST
+  - The banner the owner presses CONFIRM on for a change to the system prompt could show less than it
+    applied: it dropped lines beginning "++" or "--", cut the text at 900 characters, drew the model's
+    own reason as HTML, and the window clipped every banner at 300 characters without saying so. It
+    shows every changed line now, as plain text, in a box that scrolls; a change too large to read
+    there (more than 4,000 characters of difference) is refused instead of being shown in part.
+    Checked on an offscreen display only.
+  - The memory store sets a damaged file aside as memory/long_term.json.broken-<epoch>, a copy of
+    everything the user asked it to remember, and .gitignore did not name it while the app's own
+    "ship" stages with git add -A. It is ignored now, and a test makes the real code write each name
+    and asks git.
+
+THE REST: the key file and its backup were readable by every user of the machine after a local-model
+write (now owner-only); wallpaper_url fetched file:// and home-network addresses (now the public web
+only, images only, 25 MB at most); the AST guardian's header claimed it could only over-report (it could
+under-report; fixed and every remaining limit listed and tested; REFEREE FILE, second edit); the Linux
+proof-gate step could not fail the job; the dashboard's login throttle never forgot an address; the tool
+counter wrote settings on the event loop; the Job Object supervisor (Rust) set limits and then replaced
+them (rewritten by reading; never compiled); the lint ratchet's description promised more than it checks.
+
+MEASURED (Linux, Python 3.11.2, clean two-commit copy): scripts/verify.py exits 0 with the package set
+verify.yml installs (2,631 tests, 0 failed, 39 skipped; provider and UI self-tests 108 of 108; 1,000 stress
+scenarios; 15 of 15 mutations) and with the full set (2,631, 0 failed, 10 skipped); proof gate 24 PROVEN,
+13 PARTIAL, 0 FAILED, unchanged; fast gate 6 of 6; lint ratchet 141 findings vs 151 at the base.
+Every new test fails on the code it replaces, except the ones that pin behaviour that did not change.
+The repository's debt ceilings and the lint ratchet each caught something of mine on the way (six
+new "no-timeout" findings, two over-deep functions, an unused local); all fixed in the code.
+
+NOT CHECKED: Windows, macOS, GitHub Actions (verify.yml was simulated, not run), the Rust, the banner on
+a real screen, Python 3.12 and 3.13, real keys, audio.
+
+FOUND, NOT CHANGED THEN (referee file core/self_change.py; done in the entry above): diff() does not show
+a line added a second time elsewhere, reports a deletion as "only the order of lines changes" when the line
+still stands elsewhere, and cuts past 40 lines (20 when proposing) without a marker. Probed in a copy. The
+self_modify banner shows the call's arguments, not the change.
+
+=== 2026-11-20 · build 1.2.38 · a review pass: two red gates fixed, the safety gaps closed, nothing committed ===
+
+Asked for: review the repository, fix what was found, then search harder for malfunctions. The
+work is in the working tree of branch arena/850afbc9-ultron-agi-like-jarvis (cut from main at
+cf02c0e). Nothing is committed, pushed or merged. CHANGELOG.md has every change, one line each,
+under "Review pass, 2026-11-20"; docs/engineering/SESSION_LOG.md has the account.
+
+TWO RED GATES, AND WHY THE FAST ONE STAYED GREEN
+  1. Every plugin call raised: core/plugin_loader.py read an attribute the record does not have.
+     29 tests failed and the fast gate has no group that calls a tool. It has one now.
+  2. `verify` failed on every push to main from 60ee7a3: the provider self-test counted
+     Path.write_text calls that the atomic settings writer no longer makes. The assertion is
+     unchanged; it counts the rename that replaced them. 252a299 passes that check, 60ee7a3
+     fails it, this tree passes it.
+  Both fixed and measured. `verify` has not run on GitHub since.
+
+WHAT COULD HAVE COST THE OWNER SOMETHING (each one reproduced, then fixed, then tested)
+  - The model rewrote its own system prompt in three tool calls with nobody involved, and a
+    proposal id of "../../api_keys" deleted config/api_keys.json.
+  - Settings and memory files were replaced from a read that had failed; a burst of tool calls
+    lost the Gemini key and the providers in every run (counted 4 to 26 of 320 uses; 320 of 320 now).
+  - The phone dashboard's /login and /api/command raised on a malformed body (a 500 from a stranger,
+    on /login) and read a body of any size; the upload route read 40 MB before checking the token;
+    the pairing key could be guessed through /auto-login with no limit; the TLS key was readable
+    for a moment after it was written.
+  - A model-supplied window title could end an AppleScript string and run `do shell script`.
+  - The AST guardian let 12 of 14 known bypasses through.
+
+WHAT THE DOCUMENTS SAID THAT THE CODE DID NOT DO
+  The Rust core starts an audio ring and a pipe server and nothing else; the watchdog, rollback,
+  sandbox and "hardware" seal are library code nothing starts, and the seal is a home-made mix with
+  a constant key. The README's fixed "passing" badge sat above a red `verify`. DECISIONS.md and
+  ARCHITECTURE.md named eight test files that do not exist. All corrected; tests keep them true.
+
+THE FAST GATE'S LINT STEP FAILED A CHANGE FOR FINDINGS IT DID NOT MAKE
+  ui.py has 97 findings under the gate's own rule set, so touching it could not pass. The gate now
+  fails only for findings a change adds (scripts/lint_ratchet.py), and fails, not passes, if ruff
+  cannot run. More lenient about inherited findings: the owner may want the old rule (DECISIONS.md).
+
+MEASURED (Linux, Python 3.11.2): full suite 2,442 tests, 0 failed, 9 skipped; scripts/verify.py with
+the package set verify.yml installs exits 0 (suite 2,442 / 48 skipped, provider and UI self-tests
+99 of 99, 1,000 stress scenarios, 15 of 15 mutations detected); proof gate 24 PROVEN, 13 PARTIAL,
+0 FAILED; fast gate 6 of 6 groups. Before: cf02c0e ran 2,101 tests and 32 failed in both environments (29 from the plugin dispatcher fault, 3 from the repository's own debt-ceiling tests).
+
+NOT CHECKED: Windows, macOS, GitHub Actions (the workflow edits parse as YAML and have not run),
+the Rust and Go code (no toolchain here; the one Rust edit, a 1 MiB frame cap in ipc/server.rs, is
+uncompiled), Python 3.12 and 3.13, any real key, microphone or display.
+
+TWO REFEREE FILES WERE EDITED AT THE OWNER'S REQUEST, MINIMALLY: core/policy.py (self_modify asks on
+every call) and core/ast_guardian.py (stricter; of 325 Python files only custom_jarvis/addon_runtime.py
+is newly refused). Read those two diffs first.
+
 === 2026-11-07 · build 1.2.38 · later still · a longer list, measured against the code ===
 
 A second list arrived with its own priority shortlist, and it ended with the right instruction:

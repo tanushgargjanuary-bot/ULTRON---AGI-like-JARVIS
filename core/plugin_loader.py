@@ -57,6 +57,10 @@ def _opt_text(value) -> Optional[str]:
 
 @dataclass
 class PluginRecord:
+    """One plugin file as the loader saw it: its name, description, parameter schema, `run` function
+    and file, whether it is valid, and the error when it is not.
+    """
+
     name: str
     description: str = ""
     parameters: dict = field(default_factory=lambda: dict(_DEFAULT_PARAMS))
@@ -79,6 +83,15 @@ class PluginRecord:
 
 
 class PluginRegistry:
+    """The plugins that were found. Valid ones are kept by name, which is what the model is offered,
+    and every record, valid or not, is kept for listing in the window.
+
+    `get_tool_declarations` is what the model is told, `run` calls one plugin, `settings_schemas`
+    collects what plugins declare for the settings panel, and `list_for_ui` feeds the plugin
+    manager. `logger` receives everything for the console transcript, and `notify` reaches the
+    activity log.
+    """
+
     def __init__(self, plugins: dict[str, PluginRecord], logger: Callable[[str], None],
                  notify: Callable[[str], None] | None = None):
         self._plugins = plugins          # name -> PluginRecord, VALID entries only
@@ -128,7 +141,15 @@ class PluginRegistry:
         if not get_plugin_enabled(name):
             return f"The '{name}' plugin is currently disabled."
         try:
-            return _call_run(rec.run, parameters, player, session_memory) or "Done."
+            from core.action_loader import _clean_parameters, _coerce_parameters
+            cleaned = _clean_parameters(parameters)
+            # `PluginRecord` keeps the declared schema in `.parameters`. It has
+            # no `.declaration` — reading one raised AttributeError on EVERY
+            # plugin call, which the except below turned into "the plugin
+            # failed" for all fifteen of them while each plugin was fine.
+            schema = rec.parameters if isinstance(rec.parameters, dict) else None
+            safe_params = _coerce_parameters(cleaned, schema)
+            return _call_run(rec.run, safe_params, player, session_memory) or "Done."
         except Exception as e:
             failures.note(f"plugin.{name}", e)
             self._logger(f"Plugin '{name}' crashed during run(): {e}")
@@ -245,7 +266,7 @@ def _validate(module, filename: str) -> PluginRecord:
 # disk, because the case that matters most is the folder being ABSENT: a plugin
 # importing core.undo on a build with no core/ at all must still be told to
 # update, not to install something called "core".
-_FIRST_PARTY = {"core", "memory", "actions", "plugins", "dashboard", "config"}
+_FIRST_PARTY = {"core", "memory", "actions", "plugins", "config"}
 
 
 def _is_first_party(top: str, plugins_dir: Path) -> bool:

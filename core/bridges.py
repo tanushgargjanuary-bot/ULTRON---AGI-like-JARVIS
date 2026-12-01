@@ -143,6 +143,11 @@ class Bridge:
     operations: dict[str, Callable[..., str]] = field(default_factory=dict)
 
     def run(self, op: str, **kwargs) -> str:
+        """Run one named operation and always return a string.
+
+        An unknown operation lists the ones it has. Wrong arguments and any other failure are
+        reported in words, and long output is capped.
+        """
         operation = self.operations.get(str(op or "").strip().lower())
         if operation is None:
             known = ", ".join(sorted(self.operations)) or "none"
@@ -203,6 +208,9 @@ def _hyperframes_probe() -> tuple[bool, str]:
 
 
 def _hyperframes_command(command: str = "help", target: str = "") -> str:
+    """Run the HyperFrames command line through `npx` (90 second limit; the first run downloads it) and
+    return its output, or a sentence with the exit code when it fails.
+    """
     latin = ["npx", "--yes", "hyperframes"]
     if str(command or "").strip() and command != "help":
         latin.append(str(command).strip())
@@ -220,6 +228,9 @@ def _hindsight_base() -> str:
 
 
 def _hindsight_probe() -> tuple[bool, str]:
+    """Check that Hindsight answers on its `/health` or `/` page within 1.5 seconds. The message says
+    where it answered, or how to start it or set `hindsight_url`.
+    """
     base = _hindsight_base()
     for path in ("/health", "/"):
         ok, result = http_json(f"{base}{path}", timeout=1.5)
@@ -231,6 +242,9 @@ def _hindsight_probe() -> tuple[bool, str]:
 
 def _hindsight_request(path: str = "/health", method: str = "GET",
                        payload: dict | None = None) -> str:
+    """Call a Hindsight path (GET, or POST with a payload) and return the answer as text. The path must
+    start with "/". Failures come back as sentences.
+    """
     if not path.startswith("/"):
         return "Hindsight: the path must start with '/'."
     base = _hindsight_base()
@@ -247,6 +261,9 @@ def _voicestudio_base() -> str:
 
 
 def _voicestudio_probe() -> tuple[bool, str]:
+    """Check that VoiceStudio answers on its `/health` or `/` page within 1.5 seconds. The message says
+    where it answered, or how to start it or set `voicestudio_url`.
+    """
     base = _voicestudio_base()
     for path in ("/health", "/"):
         ok, _result = http_json(f"{base}{path}", timeout=1.5)
@@ -258,6 +275,9 @@ def _voicestudio_probe() -> tuple[bool, str]:
 
 def _voicestudio_request(path: str = "/health", method: str = "GET",
                          payload: dict | None = None) -> str:
+    """Call a VoiceStudio path (GET, or POST with a payload) and return the answer as text. The path
+    must start with "/". Failures come back as sentences.
+    """
     if not path.startswith("/"):
         return "VoiceStudio: the path must start with '/'."
     base = _voicestudio_base()
@@ -279,6 +299,9 @@ def _hypit_probe() -> tuple[bool, str]:
 
 
 def _hypit_command(command: str = "help", target: str = "") -> str:
+    """Run the Hypit command line through `npx` (90 second limit) and return its output, or a sentence
+    with the exit code when it fails.
+    """
     argv = ["npx", "--yes", "hypit"]
     if str(command or "").strip() and command != "help":
         argv.append(str(command).strip())

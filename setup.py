@@ -79,6 +79,13 @@ def _check_assets() -> None:
 
 
 def main() -> None:
+    """Set up a fresh checkout: check the Python version, install `requirements.txt`, install the
+    Playwright browsers, check the assets, and print notes for this operating system and the next
+    steps.
+
+    Missing Playwright browsers are not fatal, because everything except browser automation works
+    without them.
+    """
     print(f"⚙  MARK LIV setup — detected OS: {OS or 'unknown'}, "
           f"Python {sys.version_info[0]}.{sys.version_info[1]}")
     _check_python()

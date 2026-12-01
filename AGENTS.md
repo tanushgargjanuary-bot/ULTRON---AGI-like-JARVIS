@@ -5,11 +5,16 @@ change it makes to this project, and so should any other agent or contributor.
 Each rule below exists because breaking it produced code that looked right,
 passed a syntax check and did nothing when used.
 
-**Start from the durable handoff:** read [`OwnerFiles/ULTIMATE_Context.md`](OwnerFiles/ULTIMATE_Context.md) for current product scope, repository state, evidence, known limits, and next actions. The previous chat is not the source of truth.
+**Start from the durable handoff:** read [`docs/specifications/SYSTEM_OVERVIEW.md`](docs/specifications/SYSTEM_OVERVIEW.md) for current product scope, repository state, evidence, known limits, and next actions. The previous chat is not the source of truth.
 
 **Check the live next-action list:** read [`docs/NEXT_CHECKPOINTS.md`](docs/NEXT_CHECKPOINTS.md), then recheck the live refs, PRs, branch protection, and Actions before taking any listed action. The checkpoint is a snapshot, not permission to add product scope.
 
+**AES task contract:** read [`.aes/manifest.yml`](.aes/manifest.yml) and [`docs/AES-ADOPTION.md`](docs/AES-ADOPTION.md) for task scope, protected paths, and the integration boundary. AES is additive; this repository's evidence-first rules, proof gates, owner decisions, and local governance take precedence.
+
 **Mandatory documentation and repository maintenance:** before medium or large work, read [`docs/AGENT_MAINTENANCE.md`](docs/AGENT_MAINTENANCE.md). Classify the task, review every relevant documentation surface, update the current handoff, and perform the safe cleanup/structure review before declaring the task complete. This is a required part of the work, not an optional final suggestion.
+
+
+**Mandatory end-of-task handoff:** before the final reply for any meaningful repository task, follow the workspace skill at [.agents/skills/ultron-session-handoff/SKILL.md](.agents/skills/ultron-session-handoff/SKILL.md). This is not optional and does not depend on the owner reminding you. Record work in the repository, not only in chat. The skill is also available as `/ultron-session-handoff` in Antigravity CLI. Use [docs/AGY_CLI.md](docs/AGY_CLI.md) for the terminal workflow. Do not rewrite unrelated documents; follow the impact-based procedure in docs/AGENT_MAINTENANCE.md.
 
 **Read [`WORKING-PHILOSOPHY.md`](WORKING-PHILOSOPHY.md) first.** It holds the one rule
 this project runs on, how work is done, what is never allowed, and the checklist before a
@@ -79,6 +84,17 @@ Do **not** start a separate GUI program (`subprocess` running a PyQt script)
 to work around this rule. It hides every error from the user, and the app
 already has a screen for it.
 
+A callback handed to a thread that can outlive the window must not touch Qt at all: not a widget, and not a signal
+either, not even a signal of an object that seems to live for ever. The `QApplication` is destroyed with the program (and
+with a test), and a bound signal keeps a raw pointer, so a late call lands on freed memory and ends the process. Hand the
+thread a plain Python object and let the interface thread look at it (`_LIVE_MAILBOX` in `ui.py`). Incident: the Linux
+segmentation fault of 2026-11-25, run 45679604007.
+
+The same goes for `QTimer.singleShot` called from a worker: the thread has no event loop, so the callback is dropped
+(measured with PyQt 6.11: it never ran). A worker that has something to say puts it in its panel's `_inbox` and never holds
+the panel (`ProvidersOverlay._drain_inbox` in `ui.py`). Incident: the install button and Piper's voice download never
+reported back; found on 2026-11-26.
+
 ## Plugins
 
 A plugin is one file `plugins/<name>.py` (no leading underscore) with:
@@ -92,7 +108,7 @@ A plugin is one file `plugins/<name>.py` (no leading underscore) with:
 - **never raise** — catch errors and return a sentence saying what went wrong;
 - return **within a few seconds** — put slow work on a `threading.Thread`
   and show its result through `player` when it is done;
-- treat `player` as possibly `None` (tests and the phone dashboard).
+- treat `player` as possibly `None` (tests).
 
 Helper modules may live beside it with a leading underscore
 (`plugins/_helper.py`); the loader skips those. See `plugins/_template.py`.
@@ -132,11 +148,13 @@ a small built-in fallback — instead of crashing.
   `memory/config_manager.py`; never write that file directly.
 - Keep to the libraries already in `requirements.txt`.
 - **A change to its own source goes through `core/self_change.py`, in five stages, or
-  it does not go.** Propose, rehearse in a copy, two confirmations from two channels,
-  apply, revert. Never write `core/policy.py`, `core/confirm.py`, `core/self_change.py`,
-  `scripts/proof_gate.py` or the settings file — those are the referee. Never add a
-  shortcut around a rehearsal, and never say a `.py` change is running before the
-  process has restarted.
+  it does not go.** Propose, rehearse in a copy, two confirmations from two places (the
+  owner's yes, and the owner's press of the CONFIRM button; a `channel` the model names
+  counts for nothing), apply, revert. Never write `core/policy.py`, `core/confirm.py`,
+  `core/self_change.py`, `core/boot_guard.py`, `scripts/proof_gate.py`,
+  `scripts/bootstrap.py`, `run.bat`, `run.ps1` or the settings file — those are the
+  referee and the net under it. Never add a shortcut around a rehearsal, and never say a
+  `.py` change is running before the process has restarted.
 - **Syllabus topics live in `curriculum/*.json`, not in Python.** A university fact
   belongs in a file the owner can read and correct. Every subject says where its
   syllabus came from, and a reading link is written down only after it has been
@@ -174,12 +192,13 @@ a small built-in fallback — instead of crashing.
 
 ## Read these first, in this order
 
-1. `OwnerFiles/ULTIMATE_Context.md` — canonical current handoff, product scope, verified state, limits, and next actions.
+1. `docs/specifications/SYSTEM_OVERVIEW.md` — canonical current handoff, product scope, verified state, limits, and next actions.
 2. `docs/AGENT_MAINTENANCE.md` — mandatory documentation, handoff, cleanup, and structure-maintenance procedure.
 3. `WORKING-PHILOSOPHY.md` and `AGENTS.md` — evidence-first work and non-negotiable code/runtime rules.
 4. `ARCHITECTURE.md` and `DECISIONS.md` — system boundaries and owner decisions.
 5. `GATEKEEPERS.md` — current proof status and hardware-dependent gaps.
 6. `docs/INDEX.md` and `docs/MAP.md` — documentation navigation and the generated module/test map.
+7. `GLOSSARY.md` — the words we use with the owner, each defined once. Use them in chat.
 
 ## The one question to ask of any change
 

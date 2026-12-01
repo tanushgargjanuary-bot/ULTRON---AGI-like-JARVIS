@@ -1,4 +1,15 @@
 #computer_control.py
+
+"""The desktop-control tool: moves the mouse, clicks, types, presses keys, scrolls, drags, uses the
+clipboard, takes screenshots, focuses and closes windows, and finds something on screen by
+description.
+
+Everything goes through `pyautogui` (and `pyperclip` for pasting) and returns a sentence.
+`computer_control` is the entry point, with an `action`. Finding an element by description
+(`_screen_find`) sends a screenshot to Gemini. Window titles come from the model, so they are quoted
+before they reach PowerShell or AppleScript.
+"""
+
 import io
 import json
 import platform
@@ -15,7 +26,7 @@ import time
 import random
 from pathlib import Path
 
-from core import appidentity, failures, outcome
+from core import appidentity, applescript, failures, outcome
 from core.lazyimport import LazyModule, installed
 
 # pyautogui and pyperclip are imported on first USE, not at launch — see
@@ -67,6 +78,9 @@ _SAFE_SCREENSHOT_ROOTS = (
 )
 
 def _safe_screenshot_path(requested: str | None) -> Path:
+    """Where a screenshot may be saved: the requested path when it lies under one of the allowed
+    folders (`_SAFE_SCREENSHOT_ROOTS`), otherwise `jarvis_screenshot.png` on the Desktop.
+    """
     fallback = Path.home() / "Desktop" / "jarvis_screenshot.png"
     if not requested:
         return fallback
@@ -110,6 +124,10 @@ _DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "proton.me", "mail.com"]
 
 
 def _random_data(data_type: str) -> str:
+    """Make fake data for filling forms: a name, email, username, password, phone number, city and so
+    on, or `random_<kind>_<number>` for a kind it does not know. A password has a capital letter, a
+    digit and a symbol.
+    """
     dt = data_type.lower().strip()
 
     if dt == "first_name":
@@ -181,6 +199,9 @@ def _type(text: str, interval: float = 0.03) -> str:
 
 
 def _smart_type(text: str, clear_first: bool = True) -> str:
+    """Type text into the focused field, clearing it first by default. Text longer than 20 characters
+    is pasted through the clipboard when `pyperclip` is available.
+    """
     _require_pyautogui()
     if clear_first:
         _clear_field()
@@ -219,9 +240,18 @@ def _press(key: str) -> str:
 
 
 def _scroll(direction: str = "down", amount: int = 3) -> str:
+    """Scroll by `amount` wheel notches (1 to 60) up, down, left or right.
+
+    On Windows each notch is sent as 120 units, which is what the system counts. Passing the bare
+    number moved the page by nothing there.
+    """
     _require_pyautogui()
-    vertical   = direction in ("up", "down")
-    clicks     = amount if direction in ("up", "right") else -amount
+    vertical = direction in ("up", "down")
+    amount = max(1, min(60, abs(int(amount))))
+    # `amount` is wheel notches. pyautogui passes the number to the system as it is, and
+    # Windows counts 120 units to a notch, so "scroll 3" moved the page by nothing there.
+    units = amount * 120 if sys.platform == "win32" else amount
+    clicks = units if direction in ("up", "right") else -units
     pyautogui.scroll(clicks) if vertical else pyautogui.hscroll(clicks)
     return f"Scrolled {direction} ×{amount}"
 
@@ -248,6 +278,9 @@ def _clipboard_get() -> str:
 
 
 def _clipboard_paste(text: str) -> str:
+    """Copy the text to the clipboard and paste it with Ctrl+V (Cmd+V on macOS). Says so when
+    `pyperclip` is missing.
+    """
     if _require_pyperclip():
         pyperclip.copy(text)
         time.sleep(0.1)
@@ -275,6 +308,12 @@ def _clear_field() -> str:
     return "Field cleared"
 
 def _focus_window(title: str) -> str:
+    """Bring a window to the front by part of its title: PowerShell `AppActivate` on Windows,
+    AppleScript on macOS, and the usual tools on Linux.
+
+    The title comes from the model, so it is quoted for the shell in use. It says when no window
+    matched, instead of claiming it focused one.
+    """
     os_name = _get_os()
 
     if os_name == "windows":
@@ -285,29 +324,42 @@ def _focus_window(title: str) -> str:
             safe_title = title.replace("'", "''")
             script = ("(New-Object -ComObject WScript.Shell).AppActivate('"
                       + safe_title + "')")
-            subprocess.run(
+            result = subprocess.run(
                 ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
                 capture_output=True, timeout=5, **_WIN_HIDE,
             )
+            # AppActivate answers True or False. The old code ignored the answer and
+            # said "Focused window" for a title that matched nothing.
+            if b"true" not in (result.stdout or b"").lower():
+                return (f"focus_window (Windows): no window with a title like '{title}' "
+                        "was found, so nothing was focused.")
             time.sleep(0.3)
             return f"Focused window: {title}"
         except Exception as e:
             return f"focus_window (Windows) failed: {e}"
 
     if os_name == "mac":
+        # `title` is model-supplied text going into a program that osascript runs, so it is
+        # quoted for AppleScript; unquoted, a title could end the string and run `do shell
+        # script`. See core/applescript.py.
         script = (
             f'tell application "System Events" to '
-            f'set frontmost of (first process whose name contains "{title}") to true'
+            f'set frontmost of (first process whose name contains {applescript.literal(title)}) '
+            f'to true'
         )
         try:
-            subprocess.run(
+            result = subprocess.run(
                 ["osascript", "-e", script],
                 capture_output=True, timeout=5,
             )
-            time.sleep(0.3)
-            return f"Focused window: {title}"
         except Exception as e:
             return f"focus_window (macOS) failed: {e}"
+        if result.returncode != 0:
+            said = (result.stderr or b"").decode("utf-8", errors="replace").strip()[:200]
+            return (f"focus_window (macOS) did not focus '{title}': "
+                    f"{said or 'no running application matched'}")
+        time.sleep(0.3)
+        return f"Focused window: {title}"
 
     if os_name == "linux":
         try:
@@ -325,6 +377,8 @@ def _focus_window(title: str) -> str:
                 ["xdotool", "search", "--name", title, "windowactivate"],
                 capture_output=True, timeout=5,
             )
+            if result.returncode != 0:
+                return f"focus_window (Linux): no window matched '{title}'."
             time.sleep(0.3)
             return f"Focused window: {title}"
         except FileNotFoundError:
@@ -462,13 +516,16 @@ def _close_app(app_name: str, confirmed_index: int | None = None) -> str:
 
 
 def _screen_find(description: str) -> tuple[int, int] | None:
+    """Find an element on screen from a description: send a screenshot to Gemini and ask for the
+    element's centre as x,y. Returns (x, y), or None when there is no key, Gemini cannot be reached,
+    the element is not visible, or the reply cannot be read.
+    """
     api_key = _get_api_key()
     if not api_key:
         failures.note("computer_control.screen_find", "No API key for screen_find")
         return None
 
     try:
-        from google import genai
         from google.genai import types as gtypes
 
         _require_pyautogui()

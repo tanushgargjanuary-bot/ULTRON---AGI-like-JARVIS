@@ -68,6 +68,11 @@ DONE = b"data: [DONE]\n\n"
 
 
 class _Handler(BaseHTTPRequestHandler):
+    """The fake server's request handler. It pretends to be an OpenAI-compatible service whose
+    behaviour is chosen by the start of the model name (see `do_POST` and `_stream`), so a test can
+    ask for an error, a rate limit, a slow stream, a tool call and so on.
+    """
+
     protocol_version = "HTTP/1.1"
 
     # -- plumbing ---------------------------------------------------------
@@ -75,6 +80,7 @@ class _Handler(BaseHTTPRequestHandler):
         pass                                    # keep the test output readable
 
     def _send_json(self, code: int, payload: dict, headers: dict | None = None):
+        """Send a JSON reply with a status code and any extra headers."""
         body = json.dumps(payload).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
@@ -86,6 +92,7 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _send_text(self, code: int, body: bytes, ctype: str,
                    headers: dict | None = None):
+        """Send a reply with any content type, a status code and any extra headers."""
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
@@ -95,6 +102,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        """Answer a request for `/models` with three fake models, and anything else with 404."""
         if self.path.rstrip("/").endswith("/models"):
             self._send_json(200, {"data": [{"id": "echo"}, {"id": "tools"},
                                            {"id": "vision-ok"}]})
@@ -102,6 +110,12 @@ class _Handler(BaseHTTPRequestHandler):
             self._send_json(404, {"error": "not found"})
 
     def do_POST(self):
+        """Answer a chat request, recording it (path, authorization and body) on the server first.
+
+        Behaviour depends on the model name. A wrong key or an `unauth` model gets 401 with an HTML
+        body, `ratelimit` gets 429 with `Retry-After`, `boom` fails, and other prefixes give other
+        faults and replies, streamed or not. A body that is not JSON gets 400.
+        """
         length = int(self.headers.get("Content-Length") or 0)
         raw = self.rfile.read(length)
         try:
@@ -180,6 +194,11 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.flush()
 
     def _stream(self, model: str, messages: list, server: "FakeProvider"):
+        """Stream a reply whose shape depends on the model name: `silent` (an empty stream), `garbage`
+        (not an event stream), `truncate` (stops mid-sentence), `tools` (a tool call for `open_app`,
+        then text once the result is back), `slow`, `vision`, and otherwise a normal reply in small
+        chunks.
+        """
         if model.startswith("silent"):
             self.wfile.write(b"0\r\n\r\n")
             self.wfile.flush()
@@ -248,6 +267,7 @@ class FakeProvider:
         return self
 
     def stop(self) -> None:
+        """Shut the server down and wait up to five seconds for its thread."""
         self._httpd.shutdown()
         self._httpd.server_close()
         if self._thread:

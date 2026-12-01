@@ -129,6 +129,7 @@ class WakeWordDetector:
         self._running = False
         self._model = None
         self._ready = False
+        self._reset_pending = False
 
     def start(self) -> bool:
         """Load the model and spawn the inference thread. Returns True on success.
@@ -151,6 +152,9 @@ class WakeWordDetector:
         return True
 
     def stop(self) -> None:
+        """Stop the detector: clear the running flag, wake the worker thread with a sentinel so it can
+        exit, and drop the model.
+        """
         self._running = False
         # unblock the thread if it's waiting on the queue
         try:
@@ -163,6 +167,31 @@ class WakeWordDetector:
     @property
     def ready(self) -> bool:
         return self._ready
+
+    def reset(self) -> None:
+        """Forget what was heard so far; call it when the assistant goes to sleep.
+
+        Only a request: the detector's own thread does it before the next frame, because that is the
+        only thread that touches the model."""
+        self._reset_pending = True
+
+    def _reset_model(self) -> None:
+        """Clear the model's memory of recent audio.
+
+        Left alone, one phrase can fire again on the frames after it, and audio from before the
+        assistant woke is still in there when it goes back to sleep, so words said minutes earlier
+        could wake it again. A failure is noted, not raised.
+        """
+        # The model keeps its recent audio features and scores. Left alone, one phrase can fire again on
+        # the frames after it, and audio from before the assistant woke is still in there when it goes
+        # back to sleep, so words said minutes earlier can wake it again.
+        model = self._model
+        if model is None:
+            return
+        try:
+            model.reset()
+        except Exception as error:
+            failures.note("wake_word.reset", error)
 
     def feed(self, frame_int16) -> None:
         """Called from the mic callback (real-time thread). Must stay cheap and
@@ -179,12 +208,23 @@ class WakeWordDetector:
             failures.note("wake_word.feed", error)
 
     def _loop(self) -> None:
+        """The worker thread: take audio frames from the queue, score them with the model, and call
+        `on_detect` when the score reaches the threshold.
+
+        A pending reset is applied before scoring. The score is the best of the outputs whose key
+        mentions "jarvis", else the best of all. After a detection the backlog is drained and the
+        model cleared, so one utterance gives one wake. Errors are logged and the loop goes on. A
+        `None` frame ends it.
+        """
         import numpy as np
         while self._running:
             try:
                 frame = self._queue.get()
                 if frame is None or not self._running:
                     break
+                if self._reset_pending:
+                    self._reset_pending = False
+                    self._reset_model()
                 scores = self._model.predict(np.asarray(frame, dtype=np.int16))
                 score = 0.0
                 if isinstance(scores, dict):
@@ -195,8 +235,9 @@ class WakeWordDetector:
                     if score == 0.0 and scores:
                         score = max(float(v) for v in scores.values())
                 if score >= self._threshold:
-                    # drain any backlog so we don't double-fire on the same utterance
+                    # drain any backlog and clear the model, so one utterance is one wake
                     self._drain()
+                    self._reset_model()
                     try:
                         self._on_detect()
                     except Exception as e:

@@ -11,6 +11,10 @@ from custom_jarvis.repair_judgment import fingerprint
 
 
 def normalize_error_signature(error: str) -> str:
+    """Reduce an error message to a shape that repeats: the first 1000 characters, lower-cased, with
+    memory addresses, line and column numbers and quoted file paths replaced by placeholders and
+    white space collapsed. Two failures of the same kind then give the same signature.
+    """
     text = error[:1000].lower()
     text = re.sub(r"0x[0-9a-f]+", "<addr>", text)
     text = re.sub(r"\b(line|column)\s+\d+", r"\1 <n>", text)
@@ -19,6 +23,9 @@ def normalize_error_signature(error: str) -> str:
 
 
 def compute_incident_fingerprint(tool, error_code, error, context_key):
+    """A fingerprint for a failure made from the tool, the error code, the normalised error and the
+    context. The same kind of failure in the same context always gets the same one.
+    """
     return fingerprint(
         {
             "tool": tool,
@@ -30,6 +37,12 @@ def compute_incident_fingerprint(tool, error_code, error, context_key):
 
 
 class RepairCircuitBreaker:
+    """Stops automatic repair from going round in circles. For each tool and context it keeps the
+    recent repair outcomes and rollbacks, and it opens, blocking further automatic repair for a
+    cooldown, after too many failures in a row or too many rollbacks inside a time window. The
+    limits are the constructor's arguments.
+    """
+
     def __init__(
         self,
         max_consecutive_failures=3,
@@ -55,6 +68,10 @@ class RepairCircuitBreaker:
         self.lock = threading.RLock()
 
     def _state(self, tool, context):
+        """The record for a tool and context: recent repair outcomes and rollbacks, the last versions,
+        and the time until which it is tripped. Created on first use; at most 512 are kept, the
+        oldest dropped first.
+        """
         key = (tool, context)
         if key not in self.states:
             if len(self.states) >= 512:
@@ -69,6 +86,13 @@ class RepairCircuitBreaker:
         return self.states[key]
 
     def check(self, tool, context_key, now=None):
+        """Is automatic repair allowed for this tool and context now? Returns (allowed, reason,
+        details).
+
+        A tripped breaker closes again, with its history cleared, once its cooldown has passed.
+        Entries older than the window are forgotten. While it is tripped the answer is False with
+        the reason and how many seconds to wait.
+        """
         now = time.monotonic() if now is None else now
         with self.lock:
             s = self._state(tool, context_key)
@@ -123,12 +147,14 @@ class RepairCircuitBreaker:
             )
 
     def record_repair_attempt(self, tool, context_key, passed, now=None):
+        """Record whether a repair attempt passed, with the time."""
         with self.lock:
             self._state(tool, context_key)["attempt_outcomes"].append(
                 (time.monotonic() if now is None else now, bool(passed))
             )
 
     def record_rollback(self, tool, context_key, from_version, to_version, now=None):
+        """Record a rollback with its time and the versions it went from and to."""
         with self.lock:
             s = self._state(tool, context_key)
             s["rollback_events"].append(time.monotonic() if now is None else now)
@@ -138,6 +164,9 @@ class RepairCircuitBreaker:
                 s["version_history"].append(to_version)
 
     def reset(self, tool=None, context_key=None):
+        """Forget the breaker's state for one tool and context, for one tool, or for all of them when
+        no arguments are given.
+        """
         with self.lock:
             for key in list(self.states):
                 if (tool is None or key[0] == tool) and (

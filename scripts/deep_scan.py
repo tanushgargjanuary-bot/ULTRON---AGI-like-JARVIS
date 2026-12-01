@@ -65,6 +65,8 @@ NESTING_LIMIT = 5
 
 @dataclass
 class Finding:
+    """One thing the scan found: a severity, a kind, the file and line, and a sentence of detail."""
+
     severity: str
     kind: str
     path: str
@@ -78,6 +80,10 @@ class Finding:
 
 @dataclass
 class Report:
+    """All the findings of a scan with the number of files, lines and functions scanned. `add` records
+    a finding, `counts` tallies by kind and `worst` selects by severity.
+    """
+
     findings: list[Finding] = field(default_factory=list)
     files: int = 0
     lines: int = 0
@@ -87,6 +93,7 @@ class Report:
         self.findings.append(Finding(severity, kind, str(path), line, detail))
 
     def counts(self) -> dict[str, int]:
+        """How many findings there are of each kind."""
         tally: dict[str, int] = {}
         for finding in self.findings:
             tally[finding.kind] = tally.get(finding.kind, 0) + 1
@@ -97,6 +104,9 @@ class Report:
 
 
 def python_files(root: Path):
+    """Every Python file under a folder, in sorted order, skipping the skipped folders and this scanner
+    itself, which quotes every pattern it looks for.
+    """
     for path in sorted(root.rglob("*.py")):
         if SKIP_DIRS & set(path.parts):
             continue
@@ -173,6 +183,15 @@ def body_fingerprint(node) -> str:
 
 
 def scan_python(path: Path, report: Report, seen_bodies: dict[str, tuple[str, int]]):
+    """Scan one Python file and add what it finds to the report.
+
+    Line by line it looks for secret-shaped strings (except in marked fixtures) and unfinished
+    markers in comments. From the syntax tree it looks for bare or swallowing `except` handlers,
+    dangerous calls (`eval`, `exec`, `pickle.load`, `shell=True`), network calls with no timeout,
+    hard-coded addresses, functions that are too long, too branched or too deeply nested, repeated
+    function bodies, a missing module docstring, and `print` inside a library. A file that does not
+    parse is a high finding.
+    """
     source = path.read_text(encoding="utf-8", errors="replace")
     report.files += 1
     report.lines += source.count("\n") + 1
@@ -311,6 +330,9 @@ def scan_python(path: Path, report: Report, seen_bodies: dict[str, tuple[str, in
 
 
 def scan_requirements(root: Path, report: Report):
+    """Flag the lines in `requirements.txt` and `requirements-dev.txt` that have `>=` and no upper
+    bound, because a major release then installs itself.
+    """
     for name in ("requirements.txt", "requirements-dev.txt"):
         path = root / name
         if not path.exists():
@@ -383,6 +405,9 @@ def scan_licence(path: Path, report: Report):
 
 
 def run(root: Path = ROOT) -> Report:
+    """Scan the whole tree (Python files, requirements, hard-coded values and the licence) and return
+    the report, with its findings sorted by severity, kind, path and line.
+    """
     report = Report()
     seen_bodies: dict[str, tuple[str, int]] = {}
     for path in python_files(root):
@@ -396,6 +421,9 @@ def run(root: Path = ROOT) -> Report:
 
 
 def render(report: Report) -> str:
+    """Format a report as plain text: the totals, the count of each kind, then the findings by severity
+    (must fix, should fix, worth knowing), at most 25 of each with the rest counted.
+    """
     lines = []
     counts = report.counts()
     blocked = len(report.worst(HIGH))
@@ -479,6 +507,9 @@ def render_markdown(report: Report) -> str:
 
 
 def main() -> int:
+    """Run the scan and print it. `--json` and `--doc` also write the findings and a Markdown report,
+    and `--fail-on` makes it exit 1 when a finding of that severity or worse exists.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", help="also write the findings here")
     parser.add_argument("--doc", help="write the markdown report here")

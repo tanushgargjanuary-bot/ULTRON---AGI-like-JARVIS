@@ -124,6 +124,9 @@ class EdgeTTSEngine:
         self.voice = voice
 
     def speak(self, text: str) -> None:
+        """Speak `text` with Edge TTS, an online voice service: synthesise it on a private event loop,
+        then play the audio bytes. Blocks until the audio has been made and handed to playback.
+        """
         loop = asyncio.new_event_loop()
         try:
             audio_bytes = loop.run_until_complete(self._synth(text))
@@ -133,6 +136,7 @@ class EdgeTTSEngine:
             _play_audio_bytes(audio_bytes)
 
     async def _synth(self, text: str) -> bytes:
+        """Stream the synthesis from `edge_tts` and return all of the audio bytes."""
         import edge_tts
         comm = edge_tts.Communicate(text, self.voice)
         buf  = bytearray()
@@ -251,6 +255,11 @@ class KokoroTTSEngine:
         return _KOKORO_LANG_CODES.get(prefix, "a")
 
     def _init(self) -> None:
+        """Load the Kokoro speech pipeline on first use; later calls return at once.
+
+        Prefers the GPU, which is about ten times faster. On CPU it limits torch's thread counts and
+        tells the user how to get a CUDA build. A failed warm-up is printed as a warning.
+        """
         if self._pipeline is not None:
             return
 
@@ -323,6 +332,13 @@ class KokoroTTSEngine:
             print(f"[TTS] Kokoro warmup warning: {e}")
 
     def speak(self, text: str) -> None:
+        """Speak `text`, starting to play while the rest is still being made.
+
+        A producer thread synthesises chunks into a small queue and waits when the player is slow.
+        This thread plays them, so chunk N+1 is made while chunk N plays, which cuts the wait on
+        multi-sentence replies. Silence inside each chunk is compressed. A synthesis error is raised
+        after playback ends.
+        """
         with self._lock:
             if self._pipeline is None:
                 self._init()
@@ -373,6 +389,9 @@ class ElevenLabsTTSEngine:
         self.voice_id = voice_id
 
     def speak(self, text: str) -> None:
+        """Speak `text` with ElevenLabs: post it to the text-to-speech API with the multilingual model
+        (30 second limit) and play the audio that comes back. Raises on an HTTP error.
+        """
         import requests
         headers = {
             "xi-api-key":   self.api_key,
@@ -448,6 +467,7 @@ class TTSPlayer:
                 on_done()
 
     def stop(self) -> None:
+        """Stop playback at once and clear the playing flag."""
         _sounddevice().stop()
         with self._lock:
             self._playing = False
@@ -458,6 +478,9 @@ class TTSPlayer:
 # ---------------------------------------------------------------------------
 
 def create_tts_player(config: dict) -> TTSPlayer:
+    """Build a `TTSPlayer` from the settings: `tts_engine` picks Kokoro, ElevenLabs or Edge TTS (the
+    default), with `tts_voice` and the speed or key that engine needs.
+    """
     engine_name = config.get("tts_engine", "edgetts").lower()
     if engine_name == "kokoro":
         voice  = config.get("tts_voice", "af_heart")

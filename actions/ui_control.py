@@ -102,6 +102,10 @@ def reset_session() -> None:
 
 
 def _context(session: Session, **kwargs) -> Context:
+    """Describe what this machine offers for reaching controls, as a `Context` for the ladder: whether
+    there is an accessibility tree or a web DOM, a keyboard, and local OCR (checked). Vision is
+    always off here. Extra keyword arguments override the values.
+    """
     caps = session.capabilities()
     try:
         from core.local_ocr import available as _ocr_available
@@ -149,6 +153,15 @@ def _read_screen_text() -> str:
 
 
 def ui_control(parameters=None, response=None, player=None, session_memory=None) -> str:
+    """The interface-control tool the assistant calls: read an application's controls and act on one.
+    `action` is `snapshot` by default, and `describe`, `capabilities` and the OCR actions (`ocr`,
+    `read_text`, `read_screen_text`) are among the others; `app`, `target` and `do` (a click by
+    default) say what to act on.
+
+    When this machine has no accessibility bridge it does not click blindly. It tells the assistant
+    why and asks to do it another way. A refusal by the ladder, or any other failure, is reported as
+    such.
+    """
     params = dict(parameters or {})
     action = str(params.get("action") or "snapshot").strip().lower()
     app = str(params.get("app") or "").strip()
@@ -157,7 +170,10 @@ def ui_control(parameters=None, response=None, player=None, session_memory=None)
     value = str(params.get("value") or "")
     role = str(params.get("role") or "").strip()
     skeleton = bool(params.get("skeleton"))
-    max_lines = int(params.get("max_lines") or 120)
+    try:
+        max_lines = int(float(params.get("max_lines") or 120))
+    except (TypeError, ValueError):
+        max_lines = 120
 
     if action in ("ocr", "read_text", "read_screen_text"):
         return _read_screen_text()

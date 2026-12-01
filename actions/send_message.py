@@ -1,3 +1,11 @@
+"""The messaging tool: sends a message to a person in WhatsApp, Telegram, Signal, Discord, Instagram or
+Messenger by driving the desktop app or the website with the keyboard.
+
+Except where an app has its own sender, nothing is read back, so a message is reported as typed and
+not known to be sent. `send_message` returns at once and finishes the work on a background thread,
+then reports the result.
+"""
+
 import json
 import subprocess
 import sys
@@ -29,6 +37,9 @@ def _base_dir() -> Path:
     return Path(__file__).resolve().parent.parent
 
 def _get_os() -> str:
+    """The operating system from the saved `os_system` setting ("windows", "mac" or "linux"), or
+    "windows" when it cannot be read.
+    """
     try:
         cfg = json.loads(
             (_base_dir() / "config" / "api_keys.json").read_text(encoding="utf-8")
@@ -44,6 +55,9 @@ def _require_pyautogui():
 
 
 def _paste_text(text: str) -> None:
+    """Put text into the focused field: through the clipboard with the paste shortcut (Ctrl+V, Cmd+V on
+    macOS) when `pyperclip` is available, otherwise typed key by key.
+    """
     _require_pyautogui()
 
     os_name = _get_os()
@@ -59,6 +73,7 @@ def _paste_text(text: str) -> None:
 
 
 def _clear_and_paste(text: str) -> None:
+    """Select everything in the focused field, delete it, and paste the text."""
     _require_pyautogui()
     os_name = _get_os()
     select_all = ("command", "a") if os_name == "mac" else ("ctrl", "a")
@@ -69,6 +84,10 @@ def _clear_and_paste(text: str) -> None:
     _paste_text(text)
 
 def _open_app(app_name: str) -> bool:
+    """Open an application by name: through the Start menu search on Windows, `open -a` on macOS, by
+    launching it on Linux. Waits a few seconds for it to appear. Returns True when it was started
+    and False when it could not be.
+    """
     _require_pyautogui()
     os_name = _get_os()
 
@@ -120,6 +139,9 @@ def _open_app(app_name: str) -> bool:
 
 
 def _open_browser_url(url: str) -> bool:
+    """Open a URL in the default browser and wait four seconds. False when the browser cannot be
+    opened.
+    """
     import webbrowser
     try:
         webbrowser.open(url)
@@ -130,6 +152,7 @@ def _open_browser_url(url: str) -> bool:
         return False
 
 def _search_in_app(query: str) -> None:
+    """Open the app's search box (Ctrl+F, Cmd+F on macOS) and type the query into it."""
     _require_pyautogui()
     os_name = _get_os()
     search_hotkey = ("command", "f") if os_name == "mac" else ("ctrl", "f")
@@ -140,6 +163,13 @@ def _search_in_app(query: str) -> None:
     time.sleep(1.0)
 
 def _desktop_send(app_name: str, receiver: str, message: str) -> str:
+    """Send a message through a desktop app by keystrokes: open the app, search for the receiver, open
+    the chat, paste the message and press Enter.
+
+    Nothing reads back which window received the keys, and a read-back would need a driver for each
+    app, so the result is reported as unverified: typed, and not known to be sent. When the app
+    cannot be opened nothing is typed, and that is reported as a failure.
+    """
     if not _open_app(app_name):
         return outcome.failed(
             "send_message", f"{app_name} could not be opened, so nothing was "
@@ -237,6 +267,9 @@ def _send_discord(receiver: str, message: str) -> str:
 
 
 def _send_instagram(receiver: str, message: str) -> str:
+    """Send a message through Instagram's web inbox: open the new-message page, type the name, choose
+    the first match, then type the message and press Enter. Blind, so the result is unverified.
+    """
     _require_pyautogui()
 
     if not _open_browser_url("https://www.instagram.com/direct/new/"):
@@ -271,6 +304,9 @@ def _send_instagram(receiver: str, message: str) -> str:
 
 
 def _send_messenger(receiver: str, message: str) -> str:
+    """Send a message through Messenger's website: search for the contact, choose the first match, type
+    the message and press Enter. Blind, so the result is unverified.
+    """
     _require_pyautogui()
 
     if not _open_browser_url("https://www.messenger.com/"):
@@ -321,6 +357,14 @@ def send_message(
     player=None,
     session_memory=None,
 ) -> str:
+    """The messaging tool the assistant calls, with `receiver`, `message_text` and `platform` (WhatsApp
+    by default).
+
+    Fails at once when the receiver or the text is missing, or when `pyautogui` is not installed.
+    Otherwise it starts the send on a background thread and returns "started" immediately, because
+    opening an app and typing takes several seconds and used to hold the whole conversation still.
+    The result is reported afterwards by `_send_and_report`.
+    """
     params       = parameters or {}
     receiver     = params.get("receiver", "").strip()
     message_text = params.get("message_text", "").strip()

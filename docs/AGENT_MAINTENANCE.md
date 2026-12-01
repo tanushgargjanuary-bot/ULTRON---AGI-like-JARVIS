@@ -26,7 +26,7 @@ A user may explicitly request a documentation-only task. It still needs this cla
 
 ## 2. Mandatory start-of-task procedure
 
-1. Read `OwnerFiles/ULTIMATE_Context.md`. It is the current cross-chat handoff.
+1. Read `docs/specifications/SYSTEM_OVERVIEW.md`. It is the current cross-chat handoff.
 2. Read root `AGENTS.md`, `WORKING-PHILOSOPHY.md`, and `docs/AGENT_PLAYBOOK.md`.
 3. Read `docs/AGENT_WORKSPACE.md` and run `python scripts/agent_workspace.py`. Review commit, path, base-difference, and uncommitted-work reports. This tool is read-only. It does not fetch, merge, test, or edit.
 4. Check `git status --short`, current branch, recent commits, remote refs, open PRs, and latest relevant CI. Do not assume an earlier chat's state is current.
@@ -42,7 +42,7 @@ After implementation, review every surface below. Update only the surfaces affec
 | Surface | Update when |
 |---|---|
 | `readme.md` | Product scope, setup, user-visible behavior, requirements, license statement, or public claims change |
-| `OwnerFiles/ULTIMATE_Context.md` | Any medium/large task, milestone, branch/PR/release state change, new limitation, or next-action change |
+| `docs/specifications/SYSTEM_OVERVIEW.md` | Any medium/large task, milestone, branch/PR/release state change, new limitation, or next-action change |
 | `ARCHITECTURE.md` | Responsibilities, data flow, trust boundary, threading, runtime lifecycle, or extension point changes |
 | `DECISIONS.md` | The owner makes a new durable decision or changes an existing one |
 | `GATEKEEPERS.md` | Proof claims, verdicts, test mechanisms, or known machine-dependent gaps change |
@@ -50,14 +50,14 @@ After implementation, review every surface below. Update only the surfaces affec
 | Topic guide in `docs/` | A documented behavior, operation, security constraint, API, or implementation detail changes |
 | `docs/INDEX.md` | A new, renamed, or retired guide changes navigation |
 | `docs/MAP.md` | A Python module is added, removed, renamed, or its docstring/test relationship changes. Regenerate with `python scripts/map.py --write`. |
-| `OwnerFiles/history/journey.md` | A major milestone or important turn in the project history occurs |
-| `OwnerFiles/history/session-log.md` | A meaningful work session finishes. Record the request, changes, evidence, and unresolved work. |
+| `docs/engineering/HISTORICAL_JOURNEY.md` | A major milestone or important turn in the project history occurs |
+| `docs/engineering/SESSION_LOG.md` | A meaningful work session finishes. Record the request, changes, evidence, and unresolved work. |
 | `log.txt` and `HANDOFF.md` | The established build/phase record requires a new entry. Preserve their historical role. Do not create competing status files. |
 | `.github/PULL_REQUEST_TEMPLATE.md` | Keep documentation, tests, and repository hygiene visible during future reviews |
 
 ### Required current-handoff format
 
-For medium/large work, update `OwnerFiles/ULTIMATE_Context.md` with relevant facts:
+For medium/large work, update `docs/specifications/SYSTEM_OVERVIEW.md` with relevant facts:
 
 1. Last audit date and repository/main state.
 2. Product scope and system boundaries.
@@ -122,11 +122,10 @@ Keep the current responsibility-based layout. Put work where it belongs:
 - `providers/`: model, speech, audio, and transport adapters.
 - `custom_jarvis/`: planning, decisions, skill packs, metacognition, and bounded agent services.
 - `memory/`, `config/`: managed settings and persistence. Secrets remain local.
-- `dashboard/`, `webapp/`: distinct local and web surfaces. Do not merge their trust boundaries.
 - `curriculum/`: sourced curriculum data.
 - `native/`, `sidecar/`: narrow native integrations and optional watcher.
 - `scripts/`, `tests/`: tools and evidence.
-- `docs/`, `OwnerFiles/`: technical guides, current handoff, and historical records.
+- `docs/`: technical guides, current handoff, and historical records.
 
 Follow `docs/STRUCTURE.md` for current paths and stable root contracts. Do not restructure to match a fashionable template when it adds import shims, launch changes, or risk without a measured benefit.
 
@@ -144,6 +143,8 @@ Use this procedure whenever an agent researches or imports work from MARK/JARVIS
 8. Record each candidate as **adopted**, **already present**, **reimplement**, **deferred**, or **rejected**, with the exact reason and evidence. Keep open PRs and community forks separate from released upstream code.
 9. Update the source inventory and canonical handoff when a medium/large upstream review occurs. Add the source to `docs/UPSTREAM_RESEARCH.md` and keep it in `docs/INDEX.md`.
 10. Re-run focused tests, `python scripts/verify.py`, and relevant proof-gate/platform checks after a port. A test result from the source project does not prove the ULTRON port.
+
+**For a new Mark release, start with the check.** `python scripts/upstream_sync.py check` is read-only (`--full` measures from the copy ULTRON was made from, `--upstream DIR` reads a local clone). It does the bookkeeping of steps 1 and 4: it names the exact commit and sorts every changed file by whether it collides with a change ULTRON made. It adopts nothing and replaces none of the steps above. A scheduled job (nine times a month), `.github/workflows/upstream-watch.yml`, runs it and keeps one open issue. How to read the report, take a slice in and roll it back is in [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md). In the pull request that adopts or sets aside a drop, move the pin, add the ledger entry (`docs/upstream/LEDGER.json`) and add the row to `docs/UPSTREAM_RESEARCH.md`.
 
 The current MARK/JARVIS source inventory and its reuse decisions are in [`UPSTREAM_RESEARCH.md`](UPSTREAM_RESEARCH.md). Its search limits are explicit. Do not claim that all global GitHub forks or mentions have been reviewed.
 
@@ -163,3 +164,35 @@ Before saying the task is complete:
 - [ ] Commit/PR/CI state and unresolved risks are recorded.
 
 A task is not complete because code passes tests while the docs, runbook, handoff, or repository structure still describes an older system.
+
+## 9. Merging, and reversing a merge
+
+The owner's standing permission (`DECISIONS.md`, 2026-11-26): the agent merges the pull requests it makes, without asking, once every required check is green on the final head, and says so first. The condition he put on it: every merge must be easy to reverse.
+
+1. **One piece per pull request.** A pull request that bundles unrelated pieces can only be undone whole, or by hand. On 2026-11-26 a rehearsal in a scratch clone (merge #40, then revert) measured it. Reverting the whole pull request: one command, and the tree is exactly the earlier one. Reverting one of its four pieces alone: clean for the playbook, and conflicts in the shared notes (`CHANGELOG.md`, `log.txt`, the session log, the handoff) for the others. The code commit of the crash fix conflicted only in the generated `docs/MAP.md`.
+2. **Merge with a merge commit**: `gh pr merge <number> --merge`. Never squash or rebase: a merge commit is the one thing `git revert -m 1` can undo in one step. Put the rollback path in the merge commit's message with `--body`.
+3. **Check what was merged.** The pull request says `merged`, the merge commit's parents are the old `main` and the tested head, and its tree is the head's tree. Then watch the checks on `main`.
+4. **To reverse a merge**, run `git revert -m 1 <merge commit>`. It adds a commit that undoes the merge and keeps the history. Open it as a pull request like any other change. What to expect depends on what was merged after it (rehearsed in scratch clones of the real history on 2026-11-26, nothing pushed):
+   - **The newest merge** (#44): one clean command, and the tree is exactly the earlier one.
+   - **An older merge with others on top** (#43, under #44): the code and the test revert cleanly, but four files conflict, because the other pieces' entries sit beside this one: `CHANGELOG.md`, `log.txt`, `docs/engineering/SESSION_LOG.md`, and the generated `docs/MAP.md`. Run `git revert -m 1 --no-commit <merge commit>`, keep the other pieces' lines and delete the entry of the piece you are undoing in each of the three notes, run `python scripts/map.py --write`, and commit. In the rehearsal that ended with the fast gate at 6 of 6 and the related tests green.
+5. **To reverse one piece** of a merged pull request, run `git revert --no-commit <that piece's commits, newest first>`. When the shared notes conflict, keep the other pieces' lines. Regenerate the map with `python scripts/map.py --write`.
+6. **Never undo a merge** with `git reset --hard` or a force-push of `main`. That deletes history other people may already have.
+
+## 10. Mandatory end-of-task handoff for every agent
+
+The chat is not the project record. Before sending the final reply, every agent must complete the closeout below for each meaningful engineering task, whether the task is complete, blocked, or only partly done. This applies to Antigravity CLI, Antigravity App, Codex, the built-in ULTRON agent, and other coding agents.
+
+1. **Inspect the final work.** Read `git status --short`, the current branch and HEAD, and the full diff, including staged and untracked files. Preserve unrelated work.
+2. **Record the session.** Add a dated entry to `docs/engineering/SESSION_LOG.md` and a concise newest-first entry to `log.txt`. State the request, changes, evidence, assumptions, unverified items, and next action. Review-only or blocked work still gets a record when it changes project understanding or next actions. Do not add filler entries for ordinary chat questions that involved no repository work.
+3. **Update current state when it changed.** Refresh `docs/specifications/SYSTEM_OVERVIEW.md` and `docs/NEXT_CHECKPOINTS.md` after medium/large work, milestones, new blockers, branch/PR/CI changes, test-baseline changes, owner decisions, or changed next actions. Mark snapshots with the date and exact commit inspected. Never imply a moving branch SHA is current without reading it again.
+4. **Update affected supporting docs only.** Follow section 3 for architecture, decisions, gatekeepers, topic guides, README, index, generated map, security, and release notes. Do not rewrite unrelated documents just to make them look fresh.
+5. **Preserve unfinished work.** For an incomplete task, record what is done, what remains, the exact files/branch/commit, tests passed/failed/not run, blockers, the first next command or action, and any owner decision still needed. Never mark partial work complete.
+6. **Keep the handoff with the work.** Commit implementation and required records together in the same coherent change/PR. Do not open a second documentation PR just for the same task. If commit or push is unavailable, keep the records in the working tree and state what remains unpublished. Never imply another agent can see unpushed local files.
+7. **Verify the record.** Check links and paths, regenerate generated files where required, and tie every test/CI claim to the exact command or run. Re-read the handoff as the next agent would.
+8. **Close with a small owner summary.** State what changed, what was tested, what remains unverified, and the next action. The summary does not replace the repository records.
+
+### Resume without the previous chat
+
+A new agent starts at `docs/specifications/SYSTEM_OVERVIEW.md`, then reads `docs/NEXT_CHECKPOINTS.md`, `AGENTS.md`, `WORKING-PHILOSOPHY.md`, `DECISIONS.md`, and the newest entries in `docs/engineering/SESSION_LOG.md`. It then runs `python scripts/agent_workspace.py`, checks live GitHub refs/PRs/Actions, and inspects the actual diff before acting. The handoff is a map, not permission to merge, delete, spend, download, change a referee file, or add product scope.
+
+Antigravity CLI automatically discovers the root `AGENTS.md` and the workspace skill at `.agents/skills/ultron-session-handoff/SKILL.md`. Use `/ultron-session-handoff` as the manual fallback. See [docs/AGY_CLI.md](AGY_CLI.md).

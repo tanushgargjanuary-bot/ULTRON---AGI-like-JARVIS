@@ -51,6 +51,7 @@ def record(name: str, status: str, detail: str = "") -> None:
 
 
 def finish(report: str = "") -> int:
+    """Print the totals, optionally write the report as JSON, and return 1 when any check failed."""
     failed = [r for r in results if r["status"] == "FAIL"]
     passed = [r for r in results if r["status"] == "PASS"]
     skipped = [r for r in results if r["status"] == "SKIP"]
@@ -93,6 +94,10 @@ def _binary_problem(exe: str) -> str:
 
 
 async def drive_engine(page_url: str, browser_name: str, headed: bool) -> None:
+    """Drive a real Playwright browser against a test page and record each result: that the engine and
+    its binary exist and run, that it launches, and how it handles the page, including that a
+    JavaScript error is survived.
+    """
     from playwright.async_api import async_playwright
 
     async with async_playwright() as pw:
@@ -144,6 +149,10 @@ async def drive_engine(page_url: str, browser_name: str, headed: bool) -> None:
 
 
 def main(argv=None) -> int:
+    """Command line: verify a real browser (`--browser`, `--headed`). It skips when Playwright is not
+    installed, and with `--drive-ultron` it also runs `browser_control`, which opens a window.
+    `--json` writes a report.
+    """
     parser = argparse.ArgumentParser(description="real browser verification")
     parser.add_argument("--browser", default="chromium",
                         choices=("chromium", "firefox", "webkit"))

@@ -32,11 +32,9 @@ actions/
 custom_jarvis/
 memory/
 config/
-dashboard/
 plugins/
 native/
 scripts/
 sidecar/
 docs/
 tests/
-OwnerFiles/

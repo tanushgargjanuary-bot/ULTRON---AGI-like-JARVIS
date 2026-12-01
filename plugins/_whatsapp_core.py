@@ -157,6 +157,16 @@ class WhatsAppTransport:
             return False, f"{APP} could not be driven: {type(exc).__name__}: {exc}"
 
     def _send(self, receiver: str, message: str):
+        """Send a message through the WhatsApp desktop app by reading its accessibility tree, and
+        return (ok, reason).
+
+        It finds the search box and searches for the receiver, opens the matching conversation,
+        checks that the chat now open is the receiver's (the check the blind path could not make,
+        and the reason a message once reached the wrong chat), finds the composer, types the message
+        and sends it, then checks that the message left the box. A message still in the box is
+        reported as not sent. Each step that fails says which one, and nothing is typed when the
+        search box cannot be found.
+        """
         snapshot = self._observe()
         search = self._find_first(snapshot, ("text_field", "combo_box"), SEARCH_NAMES)
         if search is None:

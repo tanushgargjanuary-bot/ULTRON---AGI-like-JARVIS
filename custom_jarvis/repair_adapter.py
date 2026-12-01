@@ -18,10 +18,15 @@ MAX_NUMBER = 10**12
 
 
 class AdapterError(ValueError):
+    """Raised when an adapter's source, input or output is not acceptable."""
+
     pass
 
 
 def encode_bounded(value: Any) -> str:
+    """Encode a value as JSON text. Raises `AdapterError` for anything that is not finite, acyclic
+    JSON, and for text over 64 KB.
+    """
     try:
         encoded = json.dumps(value, allow_nan=False)
     except (ValueError, TypeError, RecursionError) as exc:
@@ -37,11 +42,23 @@ def bounded(value: Any) -> Any:
 
 
 class _Returned(Exception):
+    """A control-flow signal that carries an adapter's return value out of its statements."""
+
     def __init__(self, value):
         self.value = value
 
 
 class AdapterProgram:
+    """A small safe interpreter for repair adapters. The source `def adapt(args)` is parsed once and
+    run by walking its syntax tree, never with `exec` or `eval`.
+
+    Only a small language is allowed: assignments, if and else, return, JSON literals, subscripts, a
+    few pure calls (`dict`, `str`, `int`, `float`, `bool`, `len`, `min`, `max`, `abs`), scalar
+    arithmetic and comparisons, and a few dict and string methods. There are no imports, loops,
+    comprehensions, files or network. Each run has a step budget, and values and sources have size
+    limits.
+    """
+
     METHODS = frozenset(
         {
             "get",
@@ -185,6 +202,13 @@ class AdapterProgram:
         self.body = function.body
 
     def run(self, arguments: dict[str, Any]) -> dict[str, Any]:
+        """Run the adapter on a copy of the arguments and return the dict it returns.
+
+        The arguments are copied through JSON, so the caller's data is never changed and no host
+        objects get in. A step budget of 1024 limits the work. Raises `AdapterError` for input that
+        is not a dict, a result that is not a dict with string keys, a missing return, and any
+        runtime error.
+        """
         if not isinstance(arguments, dict):
             raise AdapterError("Adapter input must be a dictionary")
         # JSON copying prevents mutations to the caller and excludes host objects.
@@ -218,6 +242,10 @@ class AdapterProgram:
             raise AdapterError("Adapter operation budget exhausted")
 
     def _statements(self, statements, env, budget):
+        """Run a list of statements: `return` (which ends the run by raising `_Returned`), `if` and
+        `else`, and assignment to a name or to a dictionary item with a string key. Each statement
+        costs a step, and anything else is refused.
+        """
         for statement in statements:
             self._tick(budget)
             if isinstance(statement, ast.Return):
@@ -245,6 +273,11 @@ class AdapterProgram:
                 raise AdapterError("Unsupported statement position")
 
     def _eval(self, node, env, budget):
+        """Evaluate one expression node: constants, names the program has set, dict and list literals,
+        subscripts, conditional expressions, the operators the language allows, and calls (`_call`).
+        Every node costs a step, values are size-checked, and any other kind of expression raises
+        `AdapterError`.
+        """
         self._tick(budget)
         if isinstance(node, ast.Constant):
             return self._checked(node.value)
@@ -321,6 +354,11 @@ class AdapterProgram:
         return bounded(value)
 
     def _call(self, node, env, budget):
+        """Evaluate a call: one of the allowed builtins (only `dict` takes keywords), or a method on a
+        JSON value, which means `get`, `copy`, `pop`, `keys`, `values`, `items` and `setdefault` on
+        a dict and the permitted string methods. `replace` may not grow a string past the size
+        limit. Anything else raises `AdapterError`.
+        """
         args = [self._eval(item, env, budget) for item in node.args]
         if any(item.arg is None for item in node.keywords):
             raise AdapterError("Keyword unpacking is not supported")

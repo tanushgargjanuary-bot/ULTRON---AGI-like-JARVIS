@@ -1,127 +1,87 @@
-# ULTRON — live checkpoint status and next actions
+# ULTRON — current next actions
 
-**Snapshot date:** 2026-11-11
-**Current main HEAD:** `e1237d2e82ad7b981362f009baf568f7873415ea`
-**Last fully verified application/test baseline:** `b80919314f391e15ddd86e2860c2e4d66057b15b`
-**Default/permanent integration branch:** `main`
-**Live refs:** three — `main` plus two merged temporary refs
-**Archive tags:** 12 protected exact-SHA tags
-**Open pull requests:** 0
-**PR status:** #17 and #18 merged; #19 closed without merge.
+> **Current operating snapshot — 2026-12-01.** Live state read from GitHub on 2026-12-01 after PR #54 merged. Recheck before acting.
+>
+> - `main` is `85428e086c853abf7e96d394e9411c5815342083`, the merge of PR #54. PR #53 (AES task-contract adoption) merged as `8583544aadf69f912cb2ed3a13b0d5755e472d5f`; PR #54 (code comments and the `docs/MAP.md` update) merged as `85428e0`.
+> - Every check on `85428e0` read back as success: [fast offline gate](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643455), [Linux and Windows verify](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643342), [fresh install on Python 3.11, 3.12 and 3.13](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643093), and [archive check](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46621643368).
+> - Open pull requests read live: #21 (computer awareness and written skills) and #41 (Dependabot dependency ceilings). Both were far behind `main` in the 2026-11-30 audit. Neither was re-tested for mergeability for this snapshot, so do not merge either as-is; #41 is the owner's decision.
+> - Live branches observed: `main`, `arena/850afbc9-ultron-agi-like-jarvis`, `dependabot/pip/python-all-28a362de89`, `docs/agy-cli-cross-agent-handoff`, and `feat/computer-use-skills`. `arena/8c75f708-ultron-agi-like-jarvis` is gone: its work merged as PR #54.
+> - Issue #3's premise is out of date. At `85428e0`, `core/routing.py` is called by the pipeline path in `main.py` (a `RoutingTable` near line 2820 and a `RoutedLLM` near line 2931), and that path is skipped when the engine is not `pipeline`. The issue's other named file, `core/intent_router`, does not exist. Re-scope the issue before working on it.
+> - Owner-machine hardware and provider checks remain unverified. No AOC MCP runtime or native harness adapter is enabled by the AES adoption.
+>
 
-This file is the live action list, not permission to add product scope. The canonical handoff is `OwnerFiles/ULTIMATE_Context.md`. Follow `AGENTS.md`, `WORKING-PHILOSOPHY.md`, and `docs/AGENT_MAINTENANCE.md` before any medium or large task. The HEAD above was read from GitHub on 2026-11-11. Refresh it before every later task.
+**Historical snapshot date:** 2026-11-29
+**Main commit inspected:** `51990d545e27354cea134a50d89f83f7f1f60b27`
+**Permanent integration branch:** `main`
+**Important:** this is a dated snapshot. Re-read live branches, PRs, protection and Actions before acting.
 
-## 1. Latest full application/test verification
+## Current health
 
-| Lane | Run | Result |
-|---|---|---|
-| Fast branch gate | [42876494264](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494264) | Passed 5/5 groups on current main |
-| Full Linux/Windows gate | [42876494213](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494213) | Both jobs succeeded on current main |
-| Archive workflow | [42876494242](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494242) | Passed; 12 exact-SHA tags re-verified; archive-only mode |
+The main commit inspected above passed all four relevant hosted checks:
 
-Fast gate: 309 Python files parsed; 19 runner edge tests, 30 policy/confirmation tests, 8 README tests, and 1,000 seeded stress scenarios passed. Ruff, Git diff checks, and generated-map validation passed.
+| Check | Run | Result |
+|---|---:|---|
+| Full Linux and Windows verification | [46242605315](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605315) | Passed |
+| Fast branch gate | [46242605365](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605365) | Passed |
+| Native Rust build | [46242605335](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605335) | Passed |
+| Archive check | [46242605320](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46242605320) | Passed |
 
-Full gate: Linux and Windows each passed 2,073 tests, 1,000 seeded stress scenarios, and 15 targeted mutations. Linux proof gate: 24 PROVEN / 13 PARTIAL / 0 FAILED. Windows: 28 PROVEN / 9 PARTIAL / 0 FAILED. Windows native checks: 99 passed / 0 failed. Linux's non-blocking instrument report: 17 passed / 2 failed / 15 skipped; the two failures were lack of a display server and PulseAudio on the hosted runner.
+This is hosted evidence only. It does not prove the owner's real audio, camera, display, GPU, provider keys, or interactive Windows setup.
 
-## 2. Immediate repository maintenance
+## First: finish the work already in progress
 
-### 2.1 Delete the two merged, archived temporary branch refs
+### 1. Re-scope issue #3 before touching the router
 
-**Status: READY FOR GUARDED CLEANUP**
+[Issue #3](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/3) opens with "`core/routing.py` is built, tested, and never called". At `85428e0` that is no longer true: `main.py` builds a `RoutingTable` and a `RoutedLLM` for the pipeline engine, and `core/routing_runtime.py` imports from `core.routing` directly. The issue's other named file, `core/intent_router`, is not in the tree.
 
-| Branch | Exact archived commit | Recovery tag |
-|---|---|---|
-| `docs/repository-doc-audit-2026-11-10` | `9074b986c9379ff2b2f320916616763a735df972` | `archive/2026-11-10/docs-repository-doc-audit-2026-11-10-9074b986` |
-| `ci/fast-branch-gate` | `e0072889ca333f5b8193f7d85b4ef912bf4aa10d` | `archive/2026-11-10/ci-fast-branch-gate-e0072889` |
+- Decide what actually remains. The live path (`_engine_mode() != "pipeline"`) sets `_routing_runtime = None`, so routing covers the pipeline engine only.
+- The issue's proof asks for a console or `verification/` line naming the model each request took. That line was not found in this read; it is the part still worth doing.
+- Do not close the issue on this reading alone. The owner wrote it.
 
-Use GitHub Actions → **Archive reviewed branch tips**. Select branch `main` and dispatch with:
+### 2. Reassess computer-awareness PR #21
 
-- `delete_branches=true`
-- `confirm_delete=DELETE ARCHIVED BRANCHES`
-- `confirm_archive_tags=ARCHIVE TAGS PROTECTED`
+[PR #21](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/21) adds a read-only view of running apps and a loader for written skills. It has 2 commits and 22 changed files, but its recorded base was `252a299`, then 105 commits behind the main commit inspected here.
 
-The workflow checks the active archive ruleset, exact branch SHAs, archive-tag targets, and open PRs. It never deletes `main`. Re-read refs after the run. Expected end state: one branch (`main`) and 12 protected archive tags.
+- Re-read the live PR and compare it with current main.
+- Identify which parts are still useful and which overlap with newer code.
+- Rebase or rebuild only after reviewing conflicts and tests. Do not merge the old head as-is.
+- The Minecraft live-session check described in that PR was not completed in its original work session.
 
-Do not use force-push or an unguarded ref-delete operation.
+### 3. Review Dependabot PR #41 separately
 
-### 2.2 Configure merge-blocking status checks on main
+[PR #41](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/41) proposes updates to google-genai, Pillow, OpenCV, cryptography and Ruff. It is a bot PR and is outside the standing permission to merge agent-authored PRs. Review compatibility and the real install checks; the owner decides whether to accept it.
 
-**Status: NOT VERIFIED — OWNER/ADMIN ACTION**
+## Agent continuity and Antigravity CLI
 
-The automatic workflows run. The connected GitHub API returned HTTP 403 when this audit tried to read branch protection. This repository must not claim that failed checks block merges until an admin has configured and read back the required checks.
+- Root `AGENTS.md` is the always-on project rule file read by Antigravity CLI.
+- Workspace skill: `.agents/skills/ultron-session-handoff/SKILL.md`.
+- Manual command in the CLI: `/ultron-session-handoff`.
+- Start and use the terminal agent as described in [AGY_CLI.md](AGY_CLI.md).
+- Every meaningful engineering task must leave a session-log entry and concise engineering-log entry. Medium/large work or changed project state must refresh this page and the canonical handoff. The final chat response is not a substitute for repository records.
 
-Require these exact check names in GitHub branch protection:
+## Repository snapshot
+
+At the time of this audit, the branch list contained `main`, `arena/8c75f708-ultron-agi-like-jarvis`, `arena/850afbc9-ultron-agi-like-jarvis`, `dependabot/pip/python-all-28a362de89`, and `feat/computer-use-skills`. Twelve protected archive tags remained. Main protection required:
 
 - `fast offline gate`
 - `linux — suite and instruments`
 - `windows — the machine the claims are about`
 
-After saving, read the settings back. A green Actions run does not prove merge blocking.
+Re-read the branch list, PRs, ruleset and protection before using this snapshot. Do not delete a branch outside the guarded archive process.
 
-### 2.3 Set the GitHub About description
+## Rules for the next agent
 
-**Status: NOT SET — OWNER/ADMIN ACTION**
+1. Read the [canonical handoff](specifications/SYSTEM_OVERVIEW.md), this file, `AGENTS.md`, `WORKING-PHILOSOPHY.md`, `DECISIONS.md`, and `docs/AGENT_MAINTENANCE.md`.
+2. Run `python scripts/agent_workspace.py` and inspect full changes and uncommitted work before editing.
+3. Re-check the live main SHA, branches, PRs, required checks and latest Actions. This document is a snapshot, not live data.
+4. Work on `main` for small, low-risk, non-parallel work when authorized. Use a short-lived branch when isolation or rollback risk justifies it.
+5. Do not weaken tests, merge an external PR, delete a branch, download models, add dependencies, or change referee files without the required owner permission.
+6. Run focused tests, the fast gate, the full gate and applicable native/install checks. State skipped and unverified checks clearly.
+7. Finish the task using `/ultron-session-handoff` or the same skill instructions. Update repository records before the final reply.
 
-GitHub repository metadata currently returns `description: null`.
+## Done recently
 
-Suggested description:
-
-> A voice-first desktop AI agent with computer control, web research, memory, and safety gates.
-
-Set it in the repository's About/settings UI. The connected GitHub tools used for this audit do not expose a repository-description write operation.
-
-### 2.4 Verify the actual owner machine
-
-**Status: NOT RUN IN THIS HOSTED AUDIT**
-
-On the intended Windows desktop, run:
-
-```powershell
-python scripts/verify_all.py
-python scripts/proof_gate.py --live
-```
-
-Review display/DPI, microphone, speaker, camera, browser, GPU, installed applications, and real provider/account checks. Use appropriate consent before any sensor check. Hosted CI cannot close these claims. A skipped check is not a pass.
-
-## 3. Owner-gated product work
-
-### 3.1 ULTRON Web preview
-
-**Status: NOT STARTED — OWNER AUTHORIZATION REQUIRED**
-
-The web application remains an authentication/workspace shell. It does not execute the Python agent, persist chat messages, provide cross-device memory, or enable the composer.
-
-Before deployment:
-1. Obtain explicit authorization for Vercel team access.
-2. Inspect existing projects before creating anything.
-3. Confirm the `webapp` root and current build scripts.
-4. Configure Supabase and Google OAuth using only required Preview/Development variables.
-5. Verify sign-in, callback, workspace, and sign-out.
-6. Do not enable chat until a separate Python worker, server-side session verification, per-user policies, and retention/export/deletion controls exist.
-
-Do not deploy, create a project, or add secrets without owner authorization.
-
-## 4. Review and automation status
-
-- PR #19 (`chore: trigger CodeRabbit review`) is closed without merge. It does not establish that CodeRabbit is configured or that AI review is required.
-- Reviewdog/Ruff is static analysis. It is advisory and is not a semantic AI review.
-- PR-Agent is documented as an optional local workflow. Do not send repository code to an external model endpoint without checking the owner's authorization and data-handling requirements.
-- Branch-protection enforcement remains unverified until the required checks are configured and read back.
-
-## 5. Rules for the next agent
-
-1. Re-read the live main SHA, branch refs, tags, PRs, repository metadata, and Actions before acting. This file is a dated snapshot.
-2. Read `OwnerFiles/ULTIMATE_Context.md`, `AGENTS.md`, `WORKING-PHILOSOPHY.md`, `docs/AGENT_MAINTENANCE.md`, and `docs/AGENT_PLAYBOOK.md`.
-3. Run `python scripts/agent_workspace.py` and inspect all changed and uncommitted paths. Preserve other agents' work.
-4. Main-only is the default for small, low-risk, non-parallel work when authorized. Use a short-lived branch only when isolation, parallel work, or rollback risk gives a clear benefit. Never keep permanent per-agent branches.
-5. Do not treat old roadmap items as authorization. No new product scope is implied by this checkpoint.
-6. Do not claim a test passed unless the exact run and commit show success. PARTIAL, SKIPPED, and untested hardware are not passes.
-7. Update the handoff, affected topic guides, session log, and engineering log after medium or large work. Do not hand-edit `docs/MAP.md`; regenerate it only when Python modules/tests change.
-
-## 6. Completed historical milestones
-
-- The curated application was promoted to `main` by a direct, non-forced fast-forward.
-- The initial ten historical branch refs were archived, protected, and deleted in [42779866199](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42779866199).
-- PR #17 (handoff documentation) and PR #18 (automatic branch test gate) were merged.
-- Twelve archive tags are verified by the current archive workflow.
-- The fast and full verification lanes passed on current main SHA `e1237d2e82ad7b981362f009baf568f7873415ea` in runs 42876494264 and 42876494213. The application/test code is unchanged from baseline `b80919314f391e15ddd86e2860c2e4d66057b15b`.
+- The Rust helper builds on Windows through the native-build workflow.
+- The optional freeze watch is implemented, disabled by default, and records stalls without restarting ULTRON.
+- The web client and phone/web remote dashboard were removed at the owner's request.
+- Root-level durable handoff and agent-maintenance rules remain the source of project continuity.

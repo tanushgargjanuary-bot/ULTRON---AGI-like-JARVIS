@@ -1,3 +1,12 @@
+"""The reminder tool: schedules a one-off desktop notification at a date and time with the operating
+system's own scheduler.
+
+`reminder` writes a small Python script that shows the notification (`_write_notify_script`,
+readable by its owner only) and has Windows Task Scheduler, macOS launchd, or Linux `systemd-run`
+(else `at`) run it at the time. The message is stripped of quotes and backslashes first, and a time
+in the past is refused.
+"""
+
 import json
 import os
 import platform
@@ -34,6 +43,9 @@ def _scripts_dir() -> Path:
 
 
 def _sanitise(text: str, max_len: int = 200) -> str:
+    """Make a reminder message safe to put in a script and a command: remove backslashes and quotes,
+    turn line breaks into spaces, trim it, and cut it to `max_len` characters.
+    """
     return (
         text.replace("\\", "")
             .replace('"', "")
@@ -44,6 +56,13 @@ def _sanitise(text: str, max_len: int = 200) -> str:
     )[:max_len]
 
 def _write_notify_script(task_name: str, message: str, os_name: str) -> Path:
+    """Write the script that shows the reminder, to the reminders folder as `<task_name>.py`, readable
+    and writable by its owner only, and return its path.
+
+    Each operating system gets its own notification code; on Windows it tries `plyer`, then
+    `win10toast`, then `msg`. The message is embedded with `json.dumps`, so it cannot break out of
+    its string.
+    """
     script_path = _scripts_dir() / f"{task_name}.py"
     msg_literal = json.dumps(message)  
 
@@ -145,6 +164,10 @@ except Exception:
 
 def _schedule_windows(target_dt: datetime, task_name: str,
                       script_path: Path, message: str) -> str:
+    """Register a Windows scheduled task that runs the script once at the given time. It writes the
+    task as XML (it also runs when the time was missed, and on battery) and imports it with
+    `schtasks`. Returns the task name, or an empty string when `schtasks` fails.
+    """
     python_exe = Path(sys.executable)
     pythonw = python_exe.parent / "pythonw.exe"
     if pythonw.exists():
@@ -201,6 +224,9 @@ def _schedule_windows(target_dt: datetime, task_name: str,
 
 def _schedule_mac(target_dt: datetime, task_name: str,
                   script_path: Path) -> str:
+    """Register a launchd agent (`com.jarvis.reminder.<task>`) that runs the script at the given date
+    and time, and load it with `launchctl`. Returns its label, or an empty string on failure.
+    """
     agents_dir = Path.home() / "Library" / "LaunchAgents"
     agents_dir.mkdir(parents=True, exist_ok=True)
 
@@ -251,6 +277,9 @@ def _schedule_mac(target_dt: datetime, task_name: str,
 
 def _schedule_linux(target_dt: datetime, task_name: str,
                     script_path: Path) -> str:
+    """Schedule the script with `systemd-run --user` (a calendar timer), or with `at` when that fails
+    or is missing. Returns the task name, or an empty string when neither works.
+    """
 
     if shutil.which("systemd-run"):
         on_calendar = target_dt.strftime("%Y-%m-%d %H:%M:00")
@@ -290,6 +319,12 @@ def reminder(
     player=None,
     session_memory=None,
 ) -> str:
+    """The reminder tool the assistant calls, with `date` (YYYY-MM-DD), `time` (HH:MM) and `message`.
+
+    Refuses a missing or unreadable date or time and a time in the past. Otherwise it writes the
+    notification script, schedules it for this operating system, and says when the reminder will
+    fire.
+    """
 
     date_str = parameters.get("date", "").strip()
     time_str = parameters.get("time", "").strip()

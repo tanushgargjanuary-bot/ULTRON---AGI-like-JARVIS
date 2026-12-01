@@ -23,6 +23,7 @@ FIELDS = "%(refname:short)%09%(objectname:short=12)%09%(committerdate:short)%09%
 
 
 def _git(*args: str) -> str:
+    """Run git and return its output. Raises `RuntimeError` with git's error text when it fails."""
     result = subprocess.run(
         ["git", *args], text=True, encoding="utf-8", errors="replace",
         stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
@@ -56,6 +57,8 @@ def _groups(rows: list[dict[str, str]]) -> dict[str, list[str]]:
 
 
 def _local_and_remote(remote: str) -> list[dict[str, str]]:
+    """The local branches plus the remote-tracking ones that have no local branch of the same name.
+    """
     local = _parse_refs(_git("for-each-ref", "--format=" + FIELDS, "refs/heads/"))
     try:
         tracking = _parse_refs(_git("for-each-ref", "--format=" + FIELDS,
@@ -67,6 +70,7 @@ def _local_and_remote(remote: str) -> list[dict[str, str]]:
 
 
 def _print_table(rows: list[dict[str, str]]) -> None:
+    """Print the branches as a table of name, commit, date and subject."""
     if not rows:
         print("No branches. Is this a Git repository?")
         return
@@ -77,6 +81,9 @@ def _print_table(rows: list[dict[str, str]]) -> None:
 
 
 def _print_duplicates(rows: list[dict[str, str]]) -> None:
+    """Print the branches that point at the same commit, which are one branch with two labels until one
+    of them moves.
+    """
     shared = {sha: names for sha, names in _groups(rows).items() if len(names) > 1}
     if not shared:
         return
@@ -94,6 +101,10 @@ def _print_history_note() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Print the branches (`--remote`, `origin` by default), the ones that share a commit, and a note
+    about history, or JSON with `--json`. It does not fetch, merge, switch branches or push. Returns
+    2 on a git error.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--remote", default="origin", help="remote to list (default: origin)")
     parser.add_argument("--json", action="store_true", help="machine-readable output")

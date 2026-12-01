@@ -41,6 +41,10 @@ SIZES = [(980, 700), (1280, 800), (1600, 900)]
 
 
 def main(argv=None) -> int:
+    """Render the main window offscreen and inspect it: that a screen is reported and that the window
+    and the HUD draw (the first-run setup panel is hidden for that, and the report says it was
+    there). Renders are saved to `--out`, and `--json` writes a report.
+    """
     parser = argparse.ArgumentParser(description="render the window and inspect it")
     parser.add_argument("--out", default=str(ROOT.parent / "renders"))
     parser.add_argument("--json", default="")
@@ -144,6 +148,7 @@ def main(argv=None) -> int:
 
 
 def finish(report: str = "") -> int:
+    """Print the totals, optionally write the report as JSON, and return 1 when any check failed."""
     failed = [r for r in results if r["status"] == "FAIL"]
     passed = [r for r in results if r["status"] == "PASS"]
     print(f"\n  {len(passed)} passed, {len(failed)} failed")

@@ -24,7 +24,14 @@ HAS_RUFF = _available("ruff")
 
 
 class ProcessCompat:
+    """Process facts without requiring `psutil`: the memory use of a process (this one by default),
+    through `psutil` when it is installed and otherwise through the operating system's own
+    interface.
+    """
+
     class Error(Exception):
+        """Raised when a process's memory use cannot be read."""
+
         pass
 
     def __init__(self, pid=None):
@@ -39,6 +46,10 @@ class ProcessCompat:
                 pass
 
     def memory_info(self):
+        """Memory use of the process as an object with `rss` (resident bytes): from `psutil` when
+        available, otherwise from the operating system's own interface. Raises `ProcessCompat.Error`
+        when it cannot be read.
+        """
         if self._process is not None:
             return self._process.memory_info()
         try:
@@ -101,6 +112,10 @@ psutil_shim = SimpleNamespace(Process=ProcessCompat, Error=ProcessCompat.Error)
 
 
 class _TextParser(HTMLParser):
+    """Collects the readable text and the title of an HTML page, skipping scripts, styles, navigation,
+    headers, footers, side bars and graphics.
+    """
+
     SKIP = {"script", "style", "nav", "footer", "header", "noscript", "svg", "aside"}
 
     def __init__(self):
@@ -111,6 +126,7 @@ class _TextParser(HTMLParser):
         self.text = []
 
     def handle_starttag(self, tag, attrs):
+        """Enter a skipped element (one level deeper), or note that the title starts."""
         if tag in self.SKIP:
             self.depth += 1
         if tag == "title":
@@ -120,12 +136,14 @@ class _TextParser(HTMLParser):
         pass
 
     def handle_endtag(self, tag):
+        """Leave a skipped element, or note that the title ended."""
         if tag in self.SKIP:
             self.depth = max(0, self.depth - 1)
         if tag == "title":
             self.in_title = False
 
     def handle_data(self, data):
+        """Keep non-blank text that is outside skipped elements, and keep title text separately."""
         if not self.depth and data.strip():
             self.text.append(data.strip())
             if self.in_title:
@@ -133,6 +151,9 @@ class _TextParser(HTMLParser):
 
 
 def extract_webpage_text(html: str) -> tuple[str, str]:
+    """The title and the readable text of an HTML page: with BeautifulSoup when it is installed,
+    otherwise with the built-in parser (`_TextParser`).
+    """
     if HAS_BS4:
         try:
             from bs4 import BeautifulSoup
@@ -150,6 +171,10 @@ def extract_webpage_text(html: str) -> tuple[str, str]:
 
 
 class _MissingWidget:
+    """Stand-in for a graphical widget class when `customtkinter` is missing: creating one raises a
+    `RuntimeError` that says how to fix it.
+    """
+
     def __init__(self, *args, **kwargs):
         raise RuntimeError(
             "Native UI requires customtkinter; install requirements.txt or use offline --no-gui verification"
@@ -157,6 +182,11 @@ class _MissingWidget:
 
 
 class _CtkShim:
+    """Stand-in for the `customtkinter` module when it is missing: any `set_*` call does nothing and
+    any other name gives `_MissingWidget`, so importing the native UI does not fail but using it
+    does.
+    """
+
     def __getattr__(self, name):
         if name.startswith("set_"):
             return lambda *args, **kwargs: None

@@ -25,6 +25,11 @@ STRIP = 'def adapt(args):\n    result = dict(args)\n    result["path"] = args["p
 
 
 def main():
+    """Stress the custom layer offline with a fixed seed. It counts the checks of each kind
+    (normalisation, rejection of oversized or hostile input, the workspace boundary, quarantine of
+    ambiguous failures, abstention on unreviewed, cross-workspace and expired repairs, and literal
+    file names) and prints the result as JSON.
+    """
     start = time.monotonic()
     rng = random.Random(20261104)
     checks = {

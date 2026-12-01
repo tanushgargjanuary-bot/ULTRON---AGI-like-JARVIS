@@ -62,6 +62,13 @@ THIN_TREE_NODES = 4
 
 
 class Rung(str, Enum):
+    """One way of reaching a control, in the order they are tried: the accessibility tree, drilling
+    into a region, the page's DOM, the keyboard, OCR, a vision model, and finally asking the user.
+
+    Each is cheaper and less invasive than the next. Vision comes late because it sends a picture of
+    the screen away.
+    """
+
     TREE = "tree"
     DRILL = "drill"
     DOM = "dom"
@@ -233,6 +240,8 @@ def describe(context: Context | None = None, *, platform_name: str = "") -> str:
 
 @dataclass
 class Attempt:
+    """What one rung tried: which rung, whether it worked, and a detail."""
+
     rung: Rung
     ok: bool
     detail: str = ""
@@ -248,6 +257,7 @@ class Ladder:
         self.steps.append(Attempt(rung, ok, detail))
 
     def tried(self) -> tuple[Rung, ...]:
+        """The distinct rungs tried so far, in the order they were first tried."""
         seen: list[Rung] = []
         for step in self.steps:
             if step.rung not in seen:
@@ -258,6 +268,9 @@ class Ladder:
         return len(self.steps)
 
     def context(self, **kwargs) -> Context:
+        """The situation to hand to the next decision: the attempts and the rungs tried so far, with
+        any extra fields set from the keyword arguments.
+        """
         base = Context(attempts=self.attempts(), tried=self.tried())
         for key, value in kwargs.items():
             setattr(base, key, value)

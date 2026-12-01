@@ -112,6 +112,9 @@ class Trie:
         return found[:limit]
 
     def keys(self) -> Iterator[str]:
+        """Yield every stored word, in no particular order, by walking the trie with a stack instead of
+        recursion.
+        """
         stack: list[tuple[str, dict]] = [("", self._root)]
         while stack:
             text, node = stack.pop()

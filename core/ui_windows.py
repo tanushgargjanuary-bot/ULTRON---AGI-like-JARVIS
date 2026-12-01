@@ -113,6 +113,9 @@ def available() -> tuple[bool, str]:
 
 
 def _control_type_name(control: Any) -> str:
+    """The lower-case name of a UI Automation control's type ("button", "edit"), "custom" for a number
+    it does not know, or "unknown" when it cannot be read.
+    """
     try:
         control_type = control.ControlType
     except Exception:  # noqa: BLE001
@@ -135,6 +138,12 @@ def _call(control: Any, method: str, *args, **kwargs) -> Any:
 
 
 def _actions_for(control: Any) -> tuple[str, ...]:
+    """The actions a control supports, found by asking which UI Automation patterns it has (invoke,
+    toggle, select, expand, set value, scroll, range, read text).
+
+    "focus" is added whenever there is any action, because it makes keyboard fallbacks possible.
+    Empty when the control supports none.
+    """
     found: list[str] = []
     for pattern, action, _verb in PATTERN_ACTIONS:
         attributes = {
@@ -289,6 +298,14 @@ class WindowsAdapter:
 
     def _build(self, control: Any, depth: int, counter: list[int],
                entry_ref: str | None) -> Node | None:
+        """Build one node of the accessibility tree from a UI Automation control: its name, value,
+        state and position, then its children down to `depth`, within a total limit of
+        `MAX_WALK_NODES` nodes. Returns None past the limit.
+
+        A password box keeps its place in the tree, but its value is left empty and it is marked
+        sensitive. Only controls that can be acted on are kept in `_controls`, because a container
+        cannot be acted on.
+        """
         if counter[0] >= MAX_WALK_NODES:
             return None
         counter[0] += 1

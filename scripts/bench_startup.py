@@ -167,6 +167,11 @@ def run_probe(name: str, code: str, runs: int) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Measure the launch path in stages (`import`, `actions` and `turn` by default; `--stage` picks
+    some, `--runs` gives 1 to 20 runs each and the median is reported), offline and with nothing
+    started or sent. A stage that cannot run is reported and not guessed, and gives exit code 3.
+    `--json` is for machines.
+    """
     parser = argparse.ArgumentParser(
         prog="bench_startup.py",
         description="Measure the launch path. Nothing is started, nothing is sent.",

@@ -132,6 +132,12 @@ class VerifiedRelease:
 
 
 def _validate_manifest_context(document, trusted_keys, selected_channel, expected_platform):
+    """Check the outer shape of a release manifest and the local policy it is judged by, and return its
+    payload. The selected channel must be known, the platform valid, the trusted keys must come from
+    a local keyring, the document must have exactly `payload`, `key_id` and `signature`, the payload
+    exactly the expected fields, and the schema version must be 1. Raises `ReleaseValidationError`
+    otherwise.
+    """
     if not isinstance(selected_channel, str) or selected_channel not in CHANNELS:
         raise ReleaseValidationError("unknown selected update channel")
     if not isinstance(expected_platform, str) or not _PLATFORM.fullmatch(expected_platform):
@@ -149,6 +155,10 @@ def _validate_manifest_context(document, trusted_keys, selected_channel, expecte
 
 
 def _validate_payload_identity(payload, selected_channel, expected_platform):
+    """Check that the payload is for this install: its channel is the selected one, the version is well
+    formed, the source commit is a full Git object id (not all zeros), and the platform is the
+    expected one. Raises `ReleaseValidationError` otherwise.
+    """
     channel = payload["channel"]
     version = payload["version"]
     source_commit = payload["source_commit"]
@@ -166,6 +176,10 @@ def _validate_payload_identity(payload, selected_channel, expected_platform):
 
 
 def _validate_artifact_fields(payload):
+    """Check the artifact's name (a plain safe file name), SHA-256 (a well-formed hex digest) and size
+    (a positive integer within `MAX_ARTIFACT_SIZE`), and return them. Raises
+    `ReleaseValidationError` otherwise.
+    """
     asset_name = payload["asset_name"]
     digest = payload["artifact_sha256"]
     size = payload["artifact_size"]
@@ -179,6 +193,11 @@ def _validate_artifact_fields(payload):
 
 
 def _verify_manifest_signature(document, payload, trusted_keys):
+    """Verify the manifest's Ed25519 signature over its canonical payload with a key from the local
+    keyring. The key id must be well formed and trusted on this installation, and the signature must
+    be valid base64 that verifies. Returns the key id, and raises `ReleaseValidationError`
+    otherwise.
+    """
     key_id = document["key_id"]
     signature_text = document["signature"]
     if not isinstance(key_id, str) or not _KEY_ID.fullmatch(key_id):

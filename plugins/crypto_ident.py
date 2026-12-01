@@ -40,6 +40,9 @@ _MAGIC = [(b"\x89PNG", "PNG image"), (b"\xff\xd8\xff", "JPEG image"),
 
 
 def _jwt(text):
+    """Decode the header and payload of a JWT-shaped string (three parts separated by dots) as (header,
+    payload), or None when it does not decode. The signature is never checked.
+    """
     parts = text.split(".")
     if len(parts) != 3:
         return None
@@ -56,6 +59,14 @@ def _jwt(text):
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: say what a pasted string is. A JWT is decoded with a warning that its
+    signature was not verified. A UUID, a hex string (matched against hash lengths), base64 (decoded
+    when it is mostly text) and a PEM block (never decoded) are each named, and anything else is
+    reported as unknown.
+
+    The checks run in an order that stops a UUID being reported as base64.
+    """
+    parameters = parameters or {}
     text = str(parameters.get("text") or "").strip()
     if not text:
         return "There is nothing to identify."

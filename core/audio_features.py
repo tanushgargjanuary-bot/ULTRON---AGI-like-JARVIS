@@ -66,6 +66,9 @@ FLOOR_PERCENTILE = 10.0
 
 
 def rms(samples: np.ndarray) -> float:
+    """The root-mean-square level of the samples (0.0 for none), computed in 64-bit floats so loud
+    16-bit audio cannot overflow.
+    """
     if samples.size == 0:
         return 0.0
     return float(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
@@ -132,12 +135,16 @@ class NoiseFloor:
         self._index = 0
 
     def push(self, level: float) -> None:
+        """Add a level to the ring of recent levels, overwriting the oldest when it is full."""
         self._buffer[self._index] = float(level)
         self._index = (self._index + 1) % self._window
         self._count = min(self._count + 1, self._window)
 
     @property
     def value(self) -> float:
+        """The room's noise level: a percentile of the recent levels, or 0.0 before any have been
+        pushed.
+        """
         if self._count == 0:
             return 0.0
         return float(np.percentile(self._buffer[: self._count], self._percentile))
@@ -182,6 +189,8 @@ class TurnEndDetector:
         self._started = False
 
     def reset(self) -> None:
+        """Forget the current turn: clear the speech, quiet and total times and mark it as not started.
+        """
         self._speech_ms = 0.0
         self._quiet_ms = 0.0
         self._total_ms = 0.0
@@ -192,6 +201,15 @@ class TurnEndDetector:
         return self._started
 
     def push(self, samples: np.ndarray) -> str:
+        """Feed one frame of audio and say what is happening: "idle", "speech", or "end" when the
+        speaker has finished.
+
+        A turn starts after `min_speech_ms` of speech-like sound above the noise floor and ends
+        after `silence_ms` of quiet, or at `max_turn_s`, so a noisy open microphone cannot hold a
+        turn open for ever. The floor learns only from frames that are not speech-like. Learning
+        from every frame raised the threshold above a voice in a silent room, and the user was never
+        heard. Loud noise that is not speech (typing, a door) does not open a turn.
+        """
         if samples.size == 0:
             return "idle"
         frame_ms = 1000.0 * samples.size / self.sample_rate

@@ -81,6 +81,10 @@ _SECRET_RE = re.compile(
 
 
 def _ignore_patterns(folder: Path) -> list[str]:
+    """The patterns in a folder's `.gitignore`, without blank lines, comments and trailing notes.
+    Negations (`!`) are skipped, which can only protect more files. Empty when there is no readable
+    file.
+    """
     try:
         lines = (folder / ".gitignore").read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError:
@@ -97,6 +101,12 @@ def _ignore_patterns(folder: Path) -> list[str]:
 
 
 def _ignored(rel: str, patterns: list[str]) -> bool:
+    """True when a relative path matches any of the ignore patterns.
+
+    A simplified `.gitignore` match: a pattern with a slash matches the path itself or any folder it
+    sits in, one without matches any single path segment, and a trailing slash means directories
+    only.
+    """
     from fnmatch import fnmatch
     parts = rel.split("/")
     for pat in patterns:
@@ -124,6 +134,10 @@ class Protection:
         self.patterns = _ignore_patterns(folder)
 
     def reason(self, rel: str) -> str:
+        """Why a file is off limits to the coding agent, as a phrase to show, or an empty string when
+        it is not: it looks like a file of secrets, or the project's `.gitignore` keeps it out of
+        the code.
+        """
         rel = rel.replace("\\", "/").lstrip("/")
         if _SECRET_RE.search(rel):
             return "it looks like a file of secrets (keys, tokens, passwords)"
@@ -305,6 +319,9 @@ def describe_stack(stack: dict) -> str:
 
 
 def _facts(stack: dict) -> str:
+    """Render what was detected about a project (languages, dependencies, entry points, how its tests
+    run, other notes) as the "What this project is" section of the agent's guide.
+    """
     lines = ["## What this project is (detected from its files)",
              f"- Languages: {', '.join(stack['languages']) or 'unknown'}"]
     if stack["frameworks"]:
@@ -611,12 +628,21 @@ class _JarvisProfile:
         return (folder / "core" / "plugin_loader.py").is_file() and (folder / "ui.py").is_file()
 
     def guide(self, folder: Path) -> str:
+        """The section of the agent's guide that lists the thread-safe `player` methods, generated from
+        `ui.py`. Empty when none are found.
+        """
         api = self._player_api(folder / "ui.py")
         return ("## Thread-safe `player` methods (generated from ui.py)\n\n```\n"
                 + api + "\n```") if api else ""
 
     @staticmethod
     def _player_api(ui_file: Path) -> str:
+        """List the public `JarvisUI` methods whose docstring starts with "Thread-safe" (and
+        `write_log`) as `player.name(args)` lines, each followed by its docstring.
+
+        This is why such a docstring must not be written for a method that is not safe to call from
+        other threads. Empty when `ui.py` cannot be read or parsed.
+        """
         try:
             tree = ast.parse(ui_file.read_text(encoding="utf-8"))
         except (OSError, SyntaxError):
@@ -638,6 +664,13 @@ class _JarvisProfile:
         return "\n".join(lines)
 
     def static(self, folder: Path, written: dict[str, str]) -> dict[str, str]:
+        """Check the files the agent wrote, without running them, for mistakes that break this app, and
+        return a message per file.
+
+        It flags PyQt6 widget imports in `plugins/` and `actions/` (they run on worker threads,
+        where a widget cannot be created), a `QApplication` created anywhere but `ui.py` (there is
+        exactly one), and a plugin without a module-level `PLUGIN` dict and `run` function.
+        """
         out: dict[str, str] = {}
 
         def add(rel, msg):
@@ -690,6 +723,13 @@ class _JarvisProfile:
 
     @staticmethod
     def read_report(report: dict) -> dict[str, str]:
+        """Turn the report from test-running the agent's plugins into one message per plugin that
+        failed.
+
+        Each plugin is run on a worker thread, as the app calls it. A message is made for an error,
+        for Qt warnings about threads or parents (widgets built off the Qt thread), for `show_quiz`
+        given badly shaped questions, and for a `run()` that returned something other than a string.
+        """
         out: dict[str, str] = {}
         for rel, res in (report.get("plugins") or {}).items():
             problems = []

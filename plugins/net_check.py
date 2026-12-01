@@ -49,6 +49,7 @@ def _is_private(host):
 
 
 def _dns(host):
+    """Resolve a host name and list up to eight of its addresses, or say it does not resolve."""
     if not host:
         return "I need a hostname to resolve."
     try:
@@ -60,6 +61,9 @@ def _dns(host):
 
 
 def _port(host, port, allow_public):
+    """Check whether a TCP port answers, with a short timeout. Refuses to probe a host that is not on
+    this machine or a private network unless `allow_public` is set.
+    """
     if not host or not port:
         return "I need a host and a port."
     port = int(port)
@@ -79,6 +83,9 @@ def _port(host, port, allow_public):
 
 
 def _headers(url):
+    """Fetch a URL with GET and summarise the answer: the status, the certificate's expiry for https
+    when it can be read, and a few notable headers. An unreachable URL is reported in words.
+    """
     if not str(url or "").startswith(("http://", "https://")):
         return "Give me a URL that starts with http:// or https://"
     request = urllib.request.Request(url, method="GET",
@@ -103,6 +110,8 @@ def _headers(url):
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: `action` is `dns`, `port` or `headers` (dns by default)."""
+    parameters = parameters or {}
     action = str(parameters.get("action") or "dns").strip().lower()
     try:
         if action == "dns":

@@ -50,6 +50,10 @@ class MarkRepairProvider:
         return {"mark-selected-provider"}
 
     def propose(self, model, payload):
+        """Ask the app's own model (Gemini, through `core.gemini`) to review an adapter repair, in the
+        same JSON form the other repair providers use: a candidate (the source of `def adapt(args)`
+        only) or a stop. A reply that is not a JSON object becomes a stop.
+        """
         from core import gemini
 
         prompt = (
@@ -76,6 +80,9 @@ class TrackedRepairs(HotRepairManager):
         super().__init__(directory)
 
     def rollback(self, tool, *, expected_version=None):
+        """Roll back as `HotRepairManager` does, and tell the circuit breaker when something actually
+        changed.
+        """
         context = self.context_key(tool)
         before = self.current(tool)
         changed = super().rollback(tool, expected_version=expected_version)
@@ -85,6 +92,16 @@ class TrackedRepairs(HotRepairManager):
 
 
 class CustomService:
+    """The Custom JARVIS service: the one place that runs the cautious, evidence-keeping tools for the
+    assistant, one background job at a time.
+
+    It owns the tool registry, the knowledge store, the backups, the budget governor, the repair
+    manager and its circuit breaker. Operations arrive by name with a payload through `submit` and
+    are handled by `perform` (workspace, skills, tools, goal checks, hot repairs, procedures,
+    checkpoints, insights, forgetting and more). Anything that needs approval goes through
+    `approve`, which asks the user on the screen.
+    """
+
     def __init__(self, data_dir: Path | None = None, approval=None):
         if data_dir is None:
             from core.paths import state_dir
@@ -180,6 +197,9 @@ class CustomService:
         except Exception:
             policy.set_workspace_roots([])
     def _capture_failure(self, name, args, result):
+        """Record a failed tool call as the current incident (`FailureIncident.capture`), with the goal
+        "Custom MARK operation".
+        """
         self.incident = FailureIncident.capture(
             name,
             args,
@@ -246,6 +266,13 @@ class CustomService:
         return self.approve(name, arguments)
 
     def approve(self, name, arguments):
+        """Ask for approval of one tool call. An override (used by tests) decides by itself. Without a
+        player there is nobody to ask, so it refuses.
+
+        Otherwise it shows a confirmation with the call's arguments and waits, up to
+        `confirm.TIMEOUT_SECONDS`, for the user to accept. A cancel, a confirmation that is already
+        pending, or a timeout counts as no.
+        """
         if self.approval_override is not None:
             return bool(self.approval_override(name, arguments))
         if self.player is None:
@@ -278,6 +305,11 @@ class CustomService:
         return False
 
     def status(self):
+        """A snapshot of the service: the workspace, whether a task is running, the job id, the last
+        result and error, the budget, the repair catalog, the circuit breaker's state for the
+        current incident and its fingerprint, the transaction id, and a note that this covers the
+        custom service only.
+        """
         return {
             "workspace": str(self.control.engine.workspace)
             if self.control.engine.workspace
@@ -301,6 +333,14 @@ class CustomService:
         }
 
     def submit(self, operation, payload, player=None):
+        """Start an operation, or answer a control one.
+
+        `status` returns the status, and `stop` asks the running task to cancel (completed effects
+        are not undone). Anything else starts on a background thread and returns a job id with the
+        state "started" at once, which is not completion. It raises `ValueError` when a task is
+        already running. The result, or the error, is published to the content panel when the task
+        ends.
+        """
         if operation == "status":
             return self.status()
         if operation == "stop":
@@ -340,6 +380,10 @@ class CustomService:
         }
 
     def publish(self, title, result):
+        """Show a result in the content panel (as JSON, cut to 64 KB) and log the title with "failed"
+        or a pointer to the evidence. Does nothing without a player, and ignores a player that
+        fails.
+        """
         if self.player is not None:
             try:
                 self.player.show_content(
@@ -655,6 +699,7 @@ _singleton_lock = threading.Lock()
 
 
 def get_service():
+    """The one shared `CustomService`, created on first use."""
     global _singleton
     with _singleton_lock:
         if _singleton is None:

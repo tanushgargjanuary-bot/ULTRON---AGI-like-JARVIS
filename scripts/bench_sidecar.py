@@ -107,6 +107,13 @@ def measure_python_side() -> dict:
 
 
 def main() -> int:
+    """Compare the Go sidecar with the Python watcher: binary size, start-up to the first sweep,
+    resident memory and event latency. When the binary is missing it says how to build it and
+    returns 2.
+
+    It does not claim the sidecar computes anything faster. It wins on start-up, footprint and
+    survival: it keeps watching when the assistant crashes.
+    """
     if not BINARY.exists():
         print(f"missing {BINARY.relative_to(ROOT)}")
         print("Build it with:")

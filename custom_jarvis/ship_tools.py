@@ -47,6 +47,10 @@ def _verify(repo: Path) -> Callable[[], dict]:
 
 def register_ship_tools(registry: ToolRegistry, repo: Path | str,
                         pending_path: Path | str | None = None) -> None:
+    """Register the shipping tools in a registry for the repository at `repo`: looking at what would be
+    shipped (`ship_status`) and the actions that publish. Changes that were made and are waiting to
+    be shipped are kept in `ship_pending.json`, or at the path given.
+    """
     root = Path(repo)
     pending_file = Path(pending_path) if pending_path else root / "ship_pending.json"
 

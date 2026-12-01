@@ -24,6 +24,9 @@ MAX_REDIRECTS = 4
 
 
 def _validate_public_hostname(host: str) -> None:
+    """Refuse local and private hosts: `localhost`, names ending in `.local` or `.internal`, and IP
+    addresses that are not global. Raises `ValueError` with a sentence for the user.
+    """
     if (host in {"localhost", "localhost.localdomain"}
             or host.endswith((".localhost", ".local", ".internal"))):
         raise ValueError("Local and private-network addresses are not fetched by the web reader.")
@@ -36,6 +39,9 @@ def _validate_public_hostname(host: str) -> None:
 
 
 def _validate_standard_port(parsed, scheme: str) -> None:
+    """Refuse any port but the standard one for the scheme (443 for https, 80 for http). Raises
+    `ValueError`, also for a malformed port.
+    """
     try:
         port = parsed.port
     except ValueError as error:
@@ -46,6 +52,11 @@ def _validate_standard_port(parsed, scheme: str) -> None:
 
 
 class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """An HTTP connection that connects to an address that was already checked (`_public_address`)
+    instead of looking the name up again, so a name cannot pass the check as a public address and
+    then connect to a private one.
+    """
+
     def __init__(self, host, port, address, timeout):
         super().__init__(host, port, timeout=timeout)
         self.address = address
@@ -55,6 +66,10 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
 
 
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """The same for HTTPS: it connects to the checked address and still verifies the certificate
+    against the real host name.
+    """
+
     def __init__(self, host, port, address, timeout):
         super().__init__(host, port, timeout=timeout, context=ssl.create_default_context())
         self.address = address
@@ -65,6 +80,10 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
 
 def _normalize_url(value: str) -> str:
+    """Check and tidy a URL the user gave. Adds `https://` when there is no scheme, accepts only http
+    and https, and refuses credentials in the URL, non-public hosts and non-standard ports. The host
+    is lower-cased and the fragment dropped. Raises `ValueError` with a sentence for the user.
+    """
     raw = str(value or "").strip()
     if not raw:
         raise ValueError("Give me a page URL to read.")
@@ -105,8 +124,16 @@ def _public_address(host: str, port: int) -> str:
     return addresses[0]
 
 
-def _request_once(url: str) -> tuple[int, dict[str, str], bytes]:
-    """Make one bounded GET to a pinned public IP while retaining TLS hostname checks."""
+HTML_ACCEPT = "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1"
+
+
+def _request_once(url: str, *, accept: str | None = None,
+                  max_bytes: int = MAX_BYTES) -> tuple[int, dict[str, str], bytes]:
+    """Make one bounded GET to a pinned public IP while retaining TLS hostname checks.
+
+    `accept` and `max_bytes` default to what the page reader has always sent and allowed;
+    `fetch_public_bytes` passes its own for a file that is not a page.
+    """
     normalized = _normalize_url(url)
     parsed = urlsplit(normalized)
     host = parsed.hostname or ""
@@ -124,15 +151,16 @@ def _request_once(url: str) -> tuple[int, dict[str, str], bytes]:
         conn.request("GET", target, headers={
             "Host": authority,
             "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.1",
+            "Accept": accept or HTML_ACCEPT,
             "Accept-Encoding": "identity",
             "Connection": "close",
         })
         response = conn.getresponse()
         headers = {key.lower(): value for key, value in response.getheaders()}
-        body = response.read(MAX_BYTES + 1)
-        if len(body) > MAX_BYTES:
-            raise ValueError(f"The page exceeds the {MAX_BYTES // 1_000_000} MB read limit.")
+        body = response.read(max_bytes + 1)
+        if len(body) > max_bytes:
+            noun = "page" if max_bytes == MAX_BYTES else "file"
+            raise ValueError(f"The {noun} exceeds the {max_bytes / 1_000_000:g} MB read limit.")
         return response.status, headers, body
     finally:
         conn.close()
@@ -144,6 +172,10 @@ def _origin(url: str) -> str:
 
 
 def _robots_allowed(url: str) -> tuple[bool, str]:
+    """Check the site's `robots.txt` for this URL, as (allowed, reason). A missing file (404) allows
+    it. Anything that cannot be checked (an error, another status, a reply that is not text or
+    cannot be read) refuses, because permission is never guessed.
+    """
     robots_url = _origin(url) + "/robots.txt"
     try:
         status, headers, body = _request_once(robots_url)
@@ -168,6 +200,12 @@ def _robots_allowed(url: str) -> tuple[bool, str]:
 
 
 def _fetch_page(url: str) -> tuple[str, str, bytes, str]:
+    """Fetch a page, following up to `MAX_REDIRECTS` redirects and checking `robots.txt` and the
+    address at every hop. Returns (final URL, content type, body, charset).
+
+    Raises when the site refuses (401, 403, 407 and 429 are never bypassed), when the content is
+    encoded, and when it is not HTML or plain text.
+    """
     current = _normalize_url(url)
     for hop in range(MAX_REDIRECTS + 1):
         allowed, reason = _robots_allowed(current)
@@ -200,7 +238,39 @@ def _fetch_page(url: str) -> tuple[str, str, bytes, str]:
     raise RuntimeError("The page redirected too many times.")
 
 
+def fetch_public_bytes(url: str, max_bytes: int, accept: str = "*/*") -> tuple[str, dict[str, str], bytes]:
+    """Download one file from a public web address; return (final address, headers, body).
+
+    For a caller that wants a file (an image) rather than a page, and must not be talked into
+    reading the owner's disk or the owner's network: only http and https, no credentials, only
+    standard ports, only public addresses (the name is resolved once and the connection goes to
+    that checked address), and every redirect is checked the same way. The body is capped at
+    `max_bytes`. It does not read robots.txt: that is a courtesy for a program that reads pages
+    on its own, and this is one file the owner named. Raises ValueError, RuntimeError or OSError
+    with a message that can be said aloud.
+    """
+    current = _normalize_url(url)
+    for hop in range(MAX_REDIRECTS + 1):
+        status, headers, body = _request_once(current, accept=accept, max_bytes=max_bytes)
+        if status in {301, 302, 303, 307, 308}:
+            location = headers.get("location", "").strip()
+            if not location:
+                raise RuntimeError(f"The site returned HTTP {status} without a redirect target.")
+            if hop >= MAX_REDIRECTS:
+                raise RuntimeError("The address redirected too many times.")
+            current = _normalize_url(urljoin(current, location))
+            continue
+        if status >= 400:
+            raise RuntimeError(f"The server answered HTTP {status}.")
+        return current, headers, body
+    raise RuntimeError("The address redirected too many times.")
+
+
 def _extract_with_stdlib(text: str) -> tuple[str, str]:
+    """Pull the title and readable text out of HTML with the standard library. Scripts, styles, forms,
+    navigation and footers are skipped, and block elements break the text. The text is capped at
+    `MAX_CHARS` and the title at 300 characters.
+    """
     from html.parser import HTMLParser
 
     class _Text(HTMLParser):
@@ -245,6 +315,9 @@ def _extract_with_stdlib(text: str) -> tuple[str, str]:
 
 
 def _extract_with_bs4(text: str, soup_factory) -> tuple[str, str]:
+    """The same with BeautifulSoup: remove the ignored elements and read the `main` or `article`
+    element, else the body.
+    """
     soup = soup_factory(text, "html.parser")
     title = soup.title.get_text(" ", strip=True) if soup.title else ""
     ignored = ("script", "style", "noscript", "svg", "canvas", "iframe", "form", "nav", "footer")
@@ -256,6 +329,9 @@ def _extract_with_bs4(text: str, soup_factory) -> tuple[str, str]:
 
 
 def _extract_text(content_type: str, body: bytes, charset: str) -> tuple[str, str]:
+    """Decode the body and return (title, text): plain text as it is, HTML through BeautifulSoup when
+    that is installed and otherwise the standard library.
+    """
     text = body.decode(charset, "replace")
     if content_type == "text/plain":
         return "", " ".join(text.split())[:MAX_CHARS]
@@ -267,6 +343,13 @@ def _extract_text(content_type: str, body: bytes, charset: str) -> tuple[str, st
 
 
 def web_read(parameters: dict, player=None, session_memory=None) -> str:
+    """The page-reading tool the assistant calls: fetch a public web page and return its title, final
+    address and extracted text, capped at `MAX_CHARS`.
+
+    On a refusal or a failure it says why, and says it will not bypass a login, paywall, CAPTCHA,
+    `robots.txt` refusal or block. The result is marked as untrusted web content
+    (`outcome.untrusted`).
+    """
     url = str((parameters or {}).get("url") or "").strip()
     try:
         final_url, content_type, body, charset = _fetch_page(url)

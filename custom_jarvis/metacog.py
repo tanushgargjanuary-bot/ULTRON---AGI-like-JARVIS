@@ -68,6 +68,10 @@ FAIR = 0.75
 
 
 def _reliability_buckets(rows: list[dict]) -> list[dict]:
+    """A calibration table: group resolved predictions by the confidence they were stated with (50 to
+    60 percent, 60 to 70, and so on up to 100) and report for each group how many there were, the
+    average confidence said, and the share that turned out right.
+    """
     buckets = []
     for low in (0.5, 0.6, 0.7, 0.8, 0.9):
         upper = round(low + 0.1, 1)
@@ -87,6 +91,10 @@ def _reliability_buckets(rows: list[dict]) -> list[dict]:
 
 
 def _calibration_verdict(bound: float) -> str:
+    """Turn a lower bound on how often the predictions were right into advice: reliable (state it
+    plainly), usually right (say the number and offer to check), unreliable (verify before
+    asserting), or not yet evidence (ask, or go and check).
+    """
     if bound >= HIGH:
         return "reliable — state it plainly, cite the record"
     if bound >= FAIR:
@@ -122,6 +130,9 @@ class Ledger:
         return {"version": 1, "predictions": [], "lessons": [], "strategies": {}}
 
     def _load(self) -> dict:
+        """Read the ledger file and keep only the well-formed parts: the prediction and lesson rows
+        that are dicts, and the strategies dict. A missing or damaged file gives an empty ledger.
+        """
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
@@ -179,6 +190,7 @@ class Ledger:
         raise ValueError(f"no prediction with id {wanted!r}")
 
     def open_predictions(self, domain: str = "", limit: int = 10) -> list[dict]:
+        """The latest `limit` predictions that have no outcome yet, optionally for one domain."""
         wanted = str(domain or "").strip().lower()
         rows = [row for row in self._data["predictions"]
                 if not row.get("outcome")
@@ -186,6 +198,10 @@ class Ledger:
         return rows[-limit:]
 
     def _prune_predictions(self) -> None:
+        """Keep the ledger bounded: when there are more than `MAX_PREDICTIONS`, drop the oldest
+        resolved rows. An open prediction is never dropped, because it is still a question about the
+        world.
+        """
         rows = self._data["predictions"]
         if len(rows) <= MAX_PREDICTIONS:
             return

@@ -1,3 +1,14 @@
+"""The game-updater tool: keeps Steam and Epic games updated, installs Steam games, and can shut the
+computer down when a download finishes.
+
+Steam is read from its manifest files (`appmanifest_*.acf`) and driven through `steam://` links; its
+install dialog is driven by on-screen automation (pywinauto, then pyautogui as a fallback), matching
+English and Turkish button text. Epic is read from its launcher manifests and opened through its URL
+scheme. A daily update can be scheduled with `schtasks` on Windows, launchd on macOS or cron on
+Linux, which run this file with `--scheduled`. `game_updater` is the entry point the assistant
+calls.
+"""
+
 import os
 import platform
 import re
@@ -66,6 +77,9 @@ def _find_steam_path() -> Path | None:
 
 
 def _find_steam_windows() -> Path | None:
+    """Find the Steam folder on Windows: the registry (`InstallPath`, three keys) first, then the usual
+    folders. A folder counts only when it holds `steam.exe`. None when not found.
+    """
     try:
         import winreg
         for hive, key_path in [
@@ -95,6 +109,8 @@ def _find_steam_windows() -> Path | None:
 
 
 def _find_steam_mac() -> Path | None:
+    """Find the Steam folder on macOS (Application Support, then the app bundle). None when not found.
+    """
     for p in [
         Path.home() / "Library" / "Application Support" / "Steam",
         Path("/Applications/Steam.app/Contents/MacOS"),
@@ -105,6 +121,9 @@ def _find_steam_mac() -> Path | None:
 
 
 def _find_steam_linux() -> Path | None:
+    """Find the Steam folder on Linux among the usual places (`~/.steam`, `~/.local/share/Steam`,
+    `/usr/share/steam`, `/opt/steam`). None when not found.
+    """
     for p in [
         Path.home() / ".steam" / "steam",
         Path.home() / ".steam" / "root",
@@ -132,6 +151,9 @@ def _launch_steam_url(exe: Path, url: str) -> None:
         subprocess.Popen([str(exe), url])
 
 def _get_steam_libraries(steam_path: Path) -> list[Path]:
+    """The `steamapps` folders of every Steam library: the main one plus each path listed in
+    `libraryfolders.vdf` that exists.
+    """
     libraries = [steam_path / "steamapps"]
     vdf_path  = steam_path / "steamapps" / "libraryfolders.vdf"
     if not vdf_path.exists():
@@ -148,6 +170,10 @@ def _get_steam_libraries(steam_path: Path) -> list[Path]:
 
 
 def _get_steam_games(steam_path: Path) -> list[dict]:
+    """The installed Steam games, read from the `appmanifest_*.acf` files of every library: id, name,
+    state flags, size on disk, and the library and manifest paths. A file that cannot be read is
+    skipped.
+    """
     games = []
     for lib in _get_steam_libraries(steam_path):
         for acf in lib.glob("appmanifest_*.acf"):
@@ -171,6 +197,7 @@ def _get_steam_games(steam_path: Path) -> list[dict]:
     return games
 
 def _is_steam_running() -> bool:
+    """True when Steam is running: `tasklist` on Windows, `pgrep` elsewhere."""
     try:
         if is_windows():
             out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq steam.exe"],
@@ -183,6 +210,9 @@ def _is_steam_running() -> bool:
         return False
 
 def _get_steam_window_rect() -> tuple[int, int, int, int] | None:
+    """The position and size (left, top, width, height) of the first visible Steam window wider than
+    200 pixels, or None. Also None when `pygetwindow` is missing.
+    """
     try:
         import pygetwindow as gw
         for w in gw.getAllWindows():
@@ -194,6 +224,12 @@ def _get_steam_window_rect() -> tuple[int, int, int, int] | None:
 
 
 def _click_first_profile_by_screenshot() -> bool:
+    """Click the first profile on Steam's "who is playing" screen, found by looking at a screenshot.
+
+    It looks for a coloured area (the avatar) in the middle of the Steam window and clicks it, or
+    clicks a guessed position when it finds none. Returns True when it clicked, and False when there
+    is no window or something failed.
+    """
 
     try:
         import pyautogui
@@ -248,6 +284,10 @@ def _click_first_profile_by_screenshot() -> bool:
 
 
 def _handle_steam_profile_selection() -> bool:
+    """Check whether Steam is showing its profile-selection screen (a small window, or a lot of white
+    across the top third) and, if so, click the first profile. Returns False when there is no such
+    screen, which is the usual case when Steam is already signed in.
+    """
     print("[GameUpdater] 🔍 Checking profile-selection dialog...")
     win = _get_steam_window_rect()
     if not win:
@@ -277,6 +317,9 @@ def _handle_steam_profile_selection() -> bool:
     return _click_first_profile_by_screenshot()
 
 def _find_best_drive() -> dict | None:
+    """The Windows drive with the most free space, as a dict with its letter, path and free gigabytes.
+    None when no drive can be read.
+    """
     import shutil, string
     drives = []
     for letter in string.ascii_uppercase:
@@ -292,6 +335,10 @@ def _find_best_drive() -> dict | None:
 
 
 def _select_drive_in_dialog(dialog, drive_letter: str) -> bool:
+    """Select a drive in Steam's install dialog with pywinauto: a list item or radio button whose text
+    contains the drive letter, else a combo-box entry, else any control whose text names the drive.
+    Returns True when something was selected.
+    """
     target = drive_letter.upper()
     for control_type in ("ListItem", "RadioButton"):
         try:
@@ -328,6 +375,9 @@ def _select_drive_in_dialog(dialog, drive_letter: str) -> bool:
 
 
 def _click_button(window, keywords: list[str]) -> bool:
+    """Click the first button in a window whose text matches one of the keywords, exactly or as a part.
+    Returns True when one was clicked.
+    """
     try:
         for btn in window.descendants(control_type="Button"):
             try:
@@ -343,6 +393,12 @@ def _click_button(window, keywords: list[str]) -> bool:
 
 
 def _handle_install_dialog_pyautogui(game_name: str, best_drive: dict) -> str:
+    """Fallback for the install dialog: find the Steam or install window, click about where the drive
+    box is, type the drive letter, and click about where the Install button is.
+
+    These are blind clicks by position, so the reply says it only attempted them. Without
+    `pyautogui` or `pygetwindow` it asks the user to do it by hand.
+    """
     try:
         import pyautogui
         import pygetwindow as gw
@@ -384,6 +440,14 @@ def _handle_install_dialog_pyautogui(game_name: str, best_drive: dict) -> str:
 
 
 def _handle_install_dialog(game_name: str) -> str:
+    """Drive Steam's install dialog with pywinauto: find the dialog by its title, pick the drive with
+    the most free space, and click through Next and Install.
+
+    The dialog is found by matching on-screen text, which is localised. English and Turkish labels
+    are matched, and on a Steam in another language the match fails, reports that, and never
+    crashes; the user can still install by hand. When pywinauto fails it falls back to
+    `_handle_install_dialog_pyautogui`.
+    """
     best_drive = _find_best_drive()
     if not best_drive:
         return f"Install dialog opened for '{game_name}'. Could not detect drives."
@@ -449,6 +513,9 @@ def _handle_install_dialog(game_name: str) -> str:
         return _handle_install_dialog_pyautogui(game_name, best_drive)
 
 def _ensure_steam_running(steam_path: Path) -> bool:
+    """Start Steam if it is not running and wait up to 20 seconds for it. On Windows it then clicks
+    past the profile screen. Returns False when Steam cannot be found or does not start.
+    """
     if _is_steam_running():
         return True
 
@@ -477,6 +544,10 @@ def _ensure_steam_running(steam_path: Path) -> bool:
     return False
 
 def _search_steam_appid(game_name: str) -> tuple[str | None, str | None]:
+    """Find a game's Steam AppID and proper name: among the installed games, then the built-in table
+    (exact, then partial), then Steam's store search (a 6 second request, the only network call
+    here). Returns (None, None) when nothing matches.
+    """
     name_lower = game_name.lower().strip()
 
 
@@ -513,6 +584,10 @@ def _search_steam_appid(game_name: str) -> tuple[str | None, str | None]:
     return None, None
 
 def _update_steam_games(steam_path: Path, game_name: str = None) -> str:
+    """Start updates for the installed Steam games (all, or those whose name contains `game_name`) and
+    report which were already up to date, already updating, started, or failed. Starts Steam first
+    if needed.
+    """
     if not _ensure_steam_running(steam_path):
         return "Could not start Steam."
 
@@ -566,6 +641,10 @@ def _update_steam_games(steam_path: Path, game_name: str = None) -> str:
 
 def _install_steam_game(steam_path: Path, game_name: str = None,
                         app_id: str = None) -> str:
+    """Start an install by name or AppID. A game that is already installed is reported as up to date,
+    downloading, or given an update; otherwise the install is started through Steam, which then
+    opens its download dialog. Needs a name or an AppID.
+    """
     if not _ensure_steam_running(steam_path):
         return "Could not start Steam."
 
@@ -617,6 +696,7 @@ def _install_steam_game(steam_path: Path, game_name: str = None,
         return f"Install failed: {e}"
 
 def _get_download_status(steam_path: Path) -> str:
+    """Say what Steam is downloading and which updates are pending (up to five names)."""
     games   = _get_steam_games(steam_path)
     active  = [g for g in games if g["state"] == 1026]
     pending = [g for g in games if g["state"] in (6, 516)]
@@ -641,6 +721,12 @@ def _system_shutdown() -> None:
 
 def _watch_and_shutdown(steam_path: Path, speak=None,
                         check_interval: int = 30, timeout_hours: int = 12):
+    """Wait up to two minutes for a Steam download to start and say so, then check every
+    `check_interval` seconds until it finishes, announce it, and shut the computer down.
+
+    Gives up after `timeout_hours` and says the auto-shutdown is cancelled. Does nothing if no
+    download starts.
+    """
     print("[GameUpdater]...")
     deadline = time.time() + timeout_hours * 3600
 
@@ -675,6 +761,9 @@ def _find_epic_exe() -> Path | None:
 
 
 def _find_epic_exe_windows() -> Path | None:
+    """Find `EpicGamesLauncher.exe` on Windows: the registry (`AppDataPath`), then the usual install
+    folders. None when not found.
+    """
     try:
         import winreg
         for hive, key_path in [
@@ -716,6 +805,9 @@ def _find_epic_exe_linux() -> Path | None:
 
 
 def _epic_manifests_path() -> Path | None:
+    """The folder of Epic's game manifests on Windows or macOS, or None when it does not exist (always
+    None on Linux).
+    """
     if is_windows():
         p = Path(os.environ.get("PROGRAMDATA", "C:/ProgramData")) \
             / "Epic" / "EpicGamesLauncher" / "Data" / "Manifests"
@@ -728,6 +820,9 @@ def _epic_manifests_path() -> Path | None:
 
 
 def _get_epic_games() -> list[dict]:
+    """The installed Epic games from the `.item` manifests: the id (`AppName`) and the display name.
+    Files that cannot be read are skipped.
+    """
     manifests = _epic_manifests_path()
     if not manifests:
         return []
@@ -744,6 +839,7 @@ def _get_epic_games() -> list[dict]:
 
 
 def _is_epic_running() -> bool:
+    """True when the Epic launcher is running (on Linux, Heroic)."""
     try:
         if is_windows():
             out = subprocess.run(
@@ -759,6 +855,12 @@ def _is_epic_running() -> bool:
 
 
 def _update_epic_games(epic_exe: Path, game_name: str = None) -> str:
+    """Open the Epic launcher so it checks for updates.
+
+    For a named game it opens that game's launcher link (`action=launch&silent=true`). With no name
+    it opens the launcher, and on Windows, when the launcher is already running, it nudges up to ten
+    games. On Linux there is no native launcher, so it points the user to Heroic.
+    """
     games = _get_epic_games()
 
     if game_name:
@@ -810,6 +912,10 @@ def _schedule_daily_update(hour: int = 3, minute: int = 0) -> str:
 
 
 def _schedule_windows(hour: int, minute: int) -> str:
+    """Create a daily Windows scheduled task, `JARVIS_GameUpdater`, that runs this file with
+    `--scheduled`. It tries SYSTEM with the highest rights first and, if that is refused, the
+    current user. Replaces any earlier task.
+    """
     task_name   = "JARVIS_GameUpdater"
     script_path = Path(__file__).resolve()
     subprocess.run(["schtasks", "/Delete", "/TN", task_name, "/F"], capture_output=True, **_CNW)
@@ -824,6 +930,9 @@ def _schedule_windows(hour: int, minute: int) -> str:
 
 
 def _schedule_mac(hour: int, minute: int) -> str:
+    """Write a launchd agent (`com.jarvis.gameupdater`) that runs this file with `--scheduled` every
+    day at the given time, and load it.
+    """
     plist_dir   = Path.home() / "Library" / "LaunchAgents"
     plist_dir.mkdir(parents=True, exist_ok=True)
     plist_path  = plist_dir / "com.jarvis.gameupdater.plist"
@@ -859,6 +968,9 @@ def _schedule_mac(hour: int, minute: int) -> str:
 
 
 def _schedule_linux(hour: int, minute: int) -> str:
+    """Add a daily cron line, marked `# JARVIS_GameUpdater`, that runs this file with `--scheduled`,
+    replacing any earlier one.
+    """
     script_path = Path(__file__).resolve()
     marker      = "# JARVIS_GameUpdater"
     cron_entry  = f"{minute} {hour} * * * {sys.executable} {script_path} --scheduled  {marker}"
@@ -878,6 +990,9 @@ def _schedule_linux(hour: int, minute: int) -> str:
 
 
 def _cancel_scheduled_update() -> str:
+    """Remove the daily update schedule (the task, the launchd agent or the cron line) and say whether
+    one was found.
+    """
     if is_windows():
         result = subprocess.run(
             ["schtasks", "/Delete", "/TN", "JARVIS_GameUpdater", "/F"],
@@ -905,6 +1020,9 @@ def _cancel_scheduled_update() -> str:
 
 
 def _get_schedule_status() -> str:
+    """Say whether a daily update is scheduled and, where the system shows it, when it runs next: the
+    "Next Run" line (in several languages) on Windows, the cron entry on Linux.
+    """
     if is_windows():
         result = subprocess.run(
             ["schtasks", "/Query", "/TN", "JARVIS_GameUpdater", "/FO", "LIST"],
@@ -935,6 +1053,13 @@ def _get_schedule_status() -> str:
 
 
 def game_updater(parameters: dict, player=None, speak=None) -> str:
+    """The game-updater tool the assistant calls.
+
+    `action` is `update` (the default), `install`, `list`, `download_status`, `schedule`,
+    `cancel_schedule` or `schedule_status`; `platform` is `steam`, `epic` or `both`.
+    `shutdown_when_done` starts a background watch that shuts the computer down when the download
+    finishes. Returns a sentence, and says so when the action is unknown.
+    """
     p         = parameters or {}
     action    = str(p.get("action") or "update").lower().strip()
     platform  = p.get("platform",  "both").lower().strip()

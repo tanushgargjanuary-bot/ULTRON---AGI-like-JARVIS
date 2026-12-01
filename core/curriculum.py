@@ -87,6 +87,7 @@ def resolve(name: str) -> str | None:
 
 
 def subject(name: str) -> dict | None:
+    """The subject row for a name or code (as `resolve` understands it), or None."""
     code = resolve(name)
     if code is None:
         return None
@@ -148,6 +149,7 @@ def mark_done(name: str, topic: str, unit: int | None = None) -> tuple[bool, str
 
 
 def clear_progress() -> int:
+    """Forget every finished topic and return how many there were."""
     kept = done()
     config_manager.save_curriculum_progress({PROGRESS_KEY: []})
     return len(kept)
@@ -166,6 +168,7 @@ def next_topic(name: str) -> str:
 
 
 def progress_of(name: str) -> tuple[int, int]:
+    """The (finished, total) topic counts for one subject, or (0, 0) when the subject is unknown."""
     found = subject(name)
     if found is None:
         return (0, 0)
@@ -236,6 +239,9 @@ def problems() -> list[str]:
 
 
 def as_facts() -> dict:
+    """A summary of the loaded curriculum for the model: board, programme, subject codes, topic and
+    resource counts, and when it was last checked.
+    """
     return {
         "board": load().get("board", ""),
         "programme": load().get("programme", ""),

@@ -4,7 +4,7 @@
 
 Every branch update needs quick feedback. A complete ULTRON verification run is more expensive because it installs UI and platform dependencies, exercises the full unit suite, performs seeded stress and mutation checks, and evaluates platform-specific proof claims.
 
-The repository now uses two lanes. The fast lane runs on every branch push. The full lane runs on pushes to **main** and pull requests that target **main**.
+The repository uses three lanes. The fast lane runs on every branch push. The full lane runs on pushes to **main** and pull requests that target **main**. The third, the fresh-install lane, is not a required check: it runs when a requirements or launcher file changes, once a month, and by hand.
 
 Latest verified main commit: `e1237d2e82ad7b981362f009baf568f7873415ea` (2026-11-10; documentation-only commits after the application/test baseline).
 
@@ -13,7 +13,7 @@ Latest verified main commit: `e1237d2e82ad7b981362f009baf568f7873415ea` (2026-11
 - Archive workflow: [run 42876494242](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494242), success; 12 exact-SHA recovery tags re-verified in archive-only mode. Branch refs were preserved.
 
 
-These workflows produce automatic status checks. They do **not** guarantee that GitHub blocks a merge when a check fails. On 2026-11-11, the connected GitHub integration returned HTTP 403 when reading `main` branch protection. Required-check enforcement is therefore **not verified** by this audit.
+These workflows produce automatic status checks, and `main` requires them: `GET /repos/<owner>/<repo>/branches/main`, read on 2026-11-20, reports `main` as protected with the three required status checks `fast offline gate`, `linux — suite and instruments` and `windows — the machine the claims are about`, at `enforcement_level: non_admins`. A pull request whose checks fail is therefore blocked for everyone who is not an administrator. Administrators are not bound (`enforce_admins` was read back as false on 2026-11-12, see `docs/specifications/SYSTEM_OVERVIEW.md`), so an administrator can push straight to `main` and the checks then only report. That has happened: every `verify` run on `main` from 2026-11-15 to 2026-11-20 (14 failed, 8 cancelled by the next push) is a push event, and GitHub lets a commit reach a branch that requires checks by direct push only when the pusher is exempt from the rule. The audit of 2026-11-11 could not read branch protection (HTTP 403) and recorded the enforcement as unverified; the full protection record (`/branches/main/protection`) still returns 403 to the integration used on 2026-11-20, so `enforce_admins` was not re-read then.
 
 ## Lane 1 — fast branch gate
 
@@ -25,12 +25,12 @@ Local command: **python scripts/fast_verify.py**
 The workflow:
 1. Checks out the commit with Git history so it can identify the exact update range.
 2. Runs **git diff --check** for whitespace and conflict-marker errors.
-3. Runs Ruff on changed Python files. It fails on selected Python correctness errors.
+3. Runs the lint ratchet (`scripts/lint_ratchet.py`): Ruff with rules `E4,E7,E9,F` on every changed Python file, compared with the same file at the base of the change. A file may not have more findings of a rule than it had, and a new file starts at zero; findings a file already had do not fail a change that did not make them. The comparison is a count per file and rule, so a change that fixes one finding and adds another of the same rule passes. It exits 2, and the step fails, if Ruff or Git cannot be run. Before this, every finding in a touched file failed the gate (`ui.py` has 97), so a one-line change there could not pass without cleaning the whole file. Locally: `python scripts/lint_ratchet.py --base origin/main`.
 4. Runs the offline fast verification script.
 5. Regenerates the module/test map and fails when the committed `docs/MAP.md` is stale.
 6. Cancels an older in-progress run for the same branch or pull request when a newer update arrives.
 
-The workflow installs Ruff for the changed-file static check, plus `requests` and `jsonschema` for imports used by the existing stress suite. These packages are not used to make live provider or model requests.
+The workflow installs Ruff (the version pinned in `requirements-dev.txt`) for the lint ratchet, plus `requests` and `jsonschema` for imports used by the existing stress suite. These packages are not used to make live provider or model requests.
 
 The Python fast verification script:
 - reads tracked and untracked, non-ignored paths through Git's NUL-delimited output;
@@ -40,6 +40,9 @@ The Python fast verification script:
 - tests its own path, syntax, timeout, missing-executable, and nonzero-exit handling;
 - runs the policy/confirmation regression tests;
 - checks README path and claim contracts;
+- runs the tool dispatch smoke test (`tests/test_dispatch_smoke.py`): every plugin in `plugins/` called
+  through the real dispatcher with the arguments a model would send, so a fault on the path every tool
+  takes fails here and not only on Windows;
 - runs the deterministic repair stress suite.
 
 The existing stress suite covers 1,000 seeded scenarios across input normalization, bounded-output rejection, workspace escape attempts, quarantine after ambiguous failures, abstention on unreviewed inputs, literal filename preservation, cross-workspace abstention, expired reviews, and repeated lifecycle/rollback behavior.
@@ -63,6 +66,31 @@ It retains the existing deeper checks:
 
 The full suite has not been removed or weakened. It now runs on the integration path, not on every exploratory feature-branch push.
 
+## Lane 3 — fresh install (not a required check)
+
+Workflow: **.github/workflows/install-check.yml**
+Triggers: a push to **main** or a pull request that changes `requirements.txt`, `requirements-dev.txt`, `setup.py`, `scripts/bootstrap.py`, `scripts/check_install.py`, `run.bat`, `run.ps1` or the workflow itself; the 15th of every month; manual dispatch.
+
+Why it exists: lanes 1 and 2 install a short list written into the workflow, never `requirements.txt`. A change to that file, or a dependency that shipped a bad release inside its allowed range, was never installed by anything, so a green run said nothing about whether a fresh clone installs. Dependabot's #34 showed it: on Python 3.11 its file could not be installed at all, and every check was green.
+
+- `install`: a clean Windows machine for each Python the launcher accepts (read from `MIN_PY` and `MAX_PY` in `scripts/bootstrap.py`, which a test keeps in step). It runs `scripts/bootstrap.py` exactly as `run.bat` does, then `scripts/check_install.py`, because the launcher lets an optional package fail to install and still exits 0. The job summary lists what a fresh install gets today.
+- `suite`: Linux with every package installed (`requirements.txt` and `requirements-dev.txt`), running the whole suite. The short list installs only what the suite imports, so a problem that needs the other packages to show itself is looked for here.
+
+First run on GitHub, 2026-11-25 (run 45648162971): all four jobs passed. Neither job is a required check, on purpose: a slow or failing install must not block an unrelated merge. Read them on any pull request that touches a requirements file, and before merging one.
+
+## Lane 4 — the Rust helper builds (not a required check)
+
+Workflow: **.github/workflows/native-build.yml**
+Triggers: a push to **main** or a pull request that changes anything under `native/`, the workflow itself, or the Python end of the pipe (`core/ipc_client.py`, `core/heartbeat.py`, `core/native_core.py`, `tests/test_hybrid_ipc.py`); the 17th of every month; manual dispatch.
+
+Why it exists: `native/ultron-core` is a Rust program that Ultron starts only when the owner switches the freeze watch on (`docs/FREEZE_WATCH.md`), and from its first commit on 2026-11-15 nothing built it (the notes beside it said "NOT COMPILED, NOT RUN"). The owner kept it on 2026-11-27 ("I think it may be needed") and asked for it to be built and for a check that keeps it building.
+
+- `build` (Windows, because the crate uses Win32): `cargo build --locked --release` from the versions in `Cargo.lock`; the crate's own unit tests (`cargo test --locked`); then the program it built is started and `TestHybridIPCE2E` in `tests/test_hybrid_ipc.py` runs against it. One test opens the shared audio ring from Python, connects to the named pipe, sends a heartbeat, checks that the heartbeat comes back, and ends the session. Three more start the program with its options: a client that goes silent is noted once (`[Watch] STALL`) and not disconnected, then `[Watch] RECOVERED` when it speaks again, and the program ends with its one session; a program nobody connects to ends by itself; an option it does not know is refused. They skip without a binary, and a skip fails the job. The program is kept as a download for 14 days (`ultron-core-windows-x64`).
+
+First run on GitHub, 2026-11-27 (run 46031967963): green. Rust 1.100.0 on the `windows-2025-vs2026` image; the release build took 1 min 34 s with no warning, 9 unit tests passed, the end-to-end test ran in about a second and did not skip. The whole job took under 3 minutes. It is not a required check, on purpose. What it does not show: that a frozen Ultron on a real PC is noticed (the tests drive the program with a Python client and do not start Ultron); and anything about the rollback, blue/green swap, job-object limits and sealer, which are compiled and not run.
+
+`tests/test_native_build_check.py` holds the workflow to what it says, and holds the lock file and the ring header to the manifest and to the Python reader, so that a drift fails the fast gate in seconds and not after a Windows build.
+
 ## Local use
 
 Run the quick preflight before committing or pushing:
@@ -77,6 +105,10 @@ Run the complete offline and regression suite before proposing an integration:
 Run the machine verifier on the actual target computer when the change depends on Windows, display, audio, camera, browser, GPU, or installed applications:
 
     python scripts/verify_all.py
+
+To see whether `requirements.txt` really installed in the environment you are in (it installs nothing):
+
+    python scripts/check_install.py
 
 A fast pass is not a full pass. A skipped hardware check is not a pass. A green CI result proves only the checks that actually ran on that commit and runner.
 
@@ -97,7 +129,7 @@ To make the test system a hard merge gate, configure branch protection for `main
 - `linux — suite and instruments`
 - `windows — the machine the claims are about`
 
-The fast gate also runs on every branch push. The full checks run on pull requests to `main` and pushes to `main`. Verify the required-check list in GitHub after changing repository settings. The 2026-11-11 audit could not inspect or change branch protection because the API returned HTTP 403. Do not claim that failed checks block merges until the settings have been read back and verified.
+The fast gate also runs on every branch push. The full checks run on pull requests to `main` and pushes to `main`. Verify the required-check list in GitHub after changing repository settings; it was read back on 2026-11-12 and on 2026-11-20 (above). It does not stop an administrator pushing a failing commit to `main`, and the red streak of 2026-11-15 shows it happening: turning on "do not allow bypassing the above settings" is the owner's decision.
 
 ## Failure handling
 

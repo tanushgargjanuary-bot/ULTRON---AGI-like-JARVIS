@@ -77,6 +77,9 @@ class UiError(Exception):
         return self.disposition in (RETRY_SAFE, RESNAPSHOT)
 
     def as_dict(self) -> dict:
+        """The error as a dict for the model: `ok` false, the code, the message, what to do about it
+        (`disposition`), whether a retry may help, and extra detail.
+        """
         return {
             "ok": False,
             "code": self.code,
@@ -130,6 +133,10 @@ class Result:
     error: UiError | None = None
 
     def as_dict(self) -> dict:
+        """The result as a dict for the model. A failure carries the error's fields plus the action,
+        the element reference and the app. A success carries the message, the snapshot id and how
+        long it waited, in milliseconds.
+        """
         if not self.ok and self.error is not None:
             payload = self.error.as_dict()
             payload.update({"action": self.action, "ref": self.ref, "app": self.app})
@@ -145,6 +152,9 @@ class Result:
         }
 
     def spoken(self) -> str:
+        """A short phrase to say aloud: the success message (or "done"), or the error code in words and
+        its message ("failed" when there is none).
+        """
         if self.ok:
             return self.message or "done"
         return f"{self.error.code.lower().replace('_', ' ')}: {self.error}" if self.error else "failed"
@@ -200,6 +210,9 @@ class Session:
         return self._adapter
 
     def capabilities(self) -> set[str]:
+        """What the adapter can do, as a set. Empty when asking it fails, because a probe that breaks
+        is not a capability.
+        """
         try:
             return set(self.adapter.capabilities())
         except Exception:                 # noqa: BLE001 - a broken probe is not a capability

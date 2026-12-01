@@ -24,6 +24,9 @@ def _recency_bonus(pushed_at: str) -> float:
 
 
 def _score(repo: dict) -> float:
+    """Rank a repository: the logarithm of its stars (so one huge old project cannot win on age alone),
+    a bonus for recent pushes, 2 points for a licence and 1 for a description.
+    """
     # Popularity is logarithmic so one enormous project cannot dominate solely
     # because it is old; recent maintenance and an explicit license matter too.
     return (

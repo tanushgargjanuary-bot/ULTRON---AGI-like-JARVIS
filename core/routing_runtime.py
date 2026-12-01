@@ -13,6 +13,7 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from core import failures
 from core.routing import (
     Provider, Purpose, Refusal, Route, RoutingTable, apply_switch, parse_switch,
 )
@@ -84,9 +85,30 @@ class RoutedLLM:
 
     @property
     def caps(self) -> dict:
-        return dict(self._caps)
+        """The capabilities shared by all routes, with `vision` taken from the client of the active
+        conversation route when that client reports one. When no conversation route can be chosen
+        the shared set is returned and a note is left in `core.failures`.
+        """
+        base = dict(self._caps)
+        # Use active conversation route's vision capability if available
+        try:
+            route = self.table.choose(Purpose.CONVERSATION)
+            active_client = self._clients.get(route.provider.lower())
+            if active_client is not None:
+                client_caps = getattr(active_client, "caps", {}) or {}
+                if "vision" in client_caps:
+                    base["vision"] = bool(client_caps["vision"])
+        except Exception as error:
+            # The shared capabilities are still a safe answer, but a conversation
+            # route that cannot be chosen is a configuration fault: leave a trace.
+            failures.note("routing_runtime.caps", error,
+                          detail="no active conversation route; using shared caps")
+        return base
 
     def select(self, purpose: Purpose | str = Purpose.CONVERSATION):
+        """Choose the route for a purpose and return it with its client, logging the choice. Raises
+        `Refusal` when the chosen provider has no active client.
+        """
         route = self.table.choose(purpose)
         client = self._clients.get(route.provider.lower())
         if client is None:
@@ -98,6 +120,7 @@ class RoutedLLM:
 
     @property
     def model(self) -> str:
+        """The conversation route as text ("provider/model"), or "unrouted" when there is none."""
         try:
             route = self.table.route_for(Purpose.CONVERSATION)
             return route.describe() if route else "unrouted"
@@ -106,6 +129,9 @@ class RoutedLLM:
 
     @property
     def base(self) -> str:
+        """The `base` (address) of the conversation route's client, or an empty string when there is
+        none.
+        """
         try:
             route = self.table.route_for(Purpose.CONVERSATION)
             client = self._clients.get(route.provider.lower()) if route else None
@@ -160,10 +186,13 @@ class RoutedLLM:
                 self._rest(route, error)
                 continue
             if produced == 0:
-                # A clean stream that answered nothing still spent a request,
-                # and the ROUTE line still belongs in the log.
-                self.table.record_use(route)
-                self._announce(route)
+                # An empty answer from the provider is treated as a failed turn
+                # so the ladder advances to the next candidate route instead of
+                # dropping the conversation in silence.
+                self._note(f"{route.provider} returned an empty answer — falling back")
+                last_error = RuntimeError(f"{route.provider} returned an empty answer")
+                self._rest(route, last_error)
+                continue
             return
 
         if last_error is not None:

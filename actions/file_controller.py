@@ -1,4 +1,16 @@
+"""The file tool: list, create, read, write, copy, move, rename, delete and search files and folders,
+and tidy the desktop, with safety checks.
+
+Paths are friendly: "desktop", "downloads", "documents" and so on, drive names on Windows, and a
+shortcut followed by a sub-path. Every path goes through `_is_safe_path`, which decides what is
+reachable (drive-wide access is opt-in), and sensitive files are refused. Changes register an undo
+with `push_undo`, deleting goes to the trash and never permanently, and a move or copy that would
+overwrite is refused. Every function returns a sentence the assistant can say; `file_controller`
+routes an `action` to them.
+"""
+
 import os
+import re
 import shutil
 import platform
 from pathlib import Path
@@ -10,6 +22,7 @@ try:
 except ImportError:
     _SEND2TRASH = False
 
+from core import failures
 from core.undo import push_undo
 
 _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
@@ -106,20 +119,64 @@ _SAFE_ROOTS: list[Path] = [
 # put in my own folders", which has no fixed shape. Denying by directory name and
 # by file name costs the user nothing they were going to ask for, and a refusal
 # that names the reason is something they can act on.
+# EVERY entry is lower-case and uses "/": the path it is compared with is lowered
+# and slash-normalised first. `.config/BraveSoftware` used to sit here in mixed case,
+# so it could never match anything — the Brave profile, which holds saved logins,
+# was readable while the owner's own list said browser profiles were not.
+#
+# An entry matches where it starts a path component and is not the front of a longer
+# name: `.ssh`, `.ssh/id_rsa` and `.ssh-old` match; `.dockerignore` does not match
+# `.docker` (a project file nobody means as a credential store, refused as one).
 _SENSITIVE_DIR_PARTS = (
     ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store",
-    ".local/share/keyrings", ".config/gcloud",
+    ".local/share/keyrings", ".config/gcloud", ".config/gh", ".config/rclone",
+    ".thunderbird", ".git/config",          # a remote URL in .git/config can hold a token
     "appdata/roaming/microsoft/credentials", "appdata/roaming/microsoft/protect",
-    "google/chrome/user data", "mozilla/firefox/profiles", ".mozilla",
-    ".config/google-chrome", ".config/chromium", ".config/BraveSoftware",
+    "appdata/local/microsoft/credentials", "appdata/roaming/github cli",
+    "appdata/roaming/rclone", "appdata/roaming/thunderbird",
+    # browser profiles: saved logins, cookies, tokens
+    "google/chrome/user data", "microsoft/edge/user data",
+    "bravesoftware/brave-browser/user data", "vivaldi/user data",
+    "opera software", "mozilla/firefox/profiles", ".mozilla",
+    ".config/google-chrome", ".config/chromium", ".config/microsoft-edge",
+    ".config/bravesoftware", ".config/vivaldi", ".config/opera",
+    # macOS
+    "library/keychains", "library/application support/google/chrome",
+    "library/application support/firefox", "library/application support/microsoft edge",
+    "library/application support/bravesoftware",
 )
 _SENSITIVE_FILE_NAMES = {
     "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519", "api_keys.json",
     ".env", ".netrc", ".git-credentials", ".pgpass", "credentials",
     "login data", "cookies", "key4.db", "logins.json", "wallet.dat", "ntds.dit",
     "secrets.json", "secret.json",
+    # tokens and passwords that live in a plain file
+    ".npmrc", ".pypirc", ".yarnrc", ".yarnrc.yml", ".dockercfg", ".s3cfg", ".boto",
+    ".my.cnf", ".vault-token", ".htpasswd", "rclone.conf", "kubeconfig",
+    "terraform.tfstate", "terraform.tfstate.backup",
+    # shell histories collect whatever was pasted into a terminal, tokens included
+    ".bash_history", ".zsh_history", ".python_history", ".mysql_history",
+    ".psql_history", ".node_repl_history", "consolehost_history.txt",
 }
-_SENSITIVE_SUFFIXES = (".pem", ".key", ".pfx", ".p12", ".kdbx", ".keystore", ".jks")
+_SENSITIVE_SUFFIXES = (".pem", ".key", ".pfx", ".p12", ".kdbx", ".kdb", ".keystore",
+                       ".jks", ".ppk", ".ovpn", ".p8")
+# `id_rsa_work`, `id_ed25519.bak` — a copy of a private key is still one. The public
+# half (`.pub`) is meant to be shared and is left alone.
+_SENSITIVE_NAME_PREFIXES = ("id_rsa", "id_dsa", "id_ecdsa", "id_ed25519")
+_CRITICAL_SYSTEM_DIR_PARTS = (
+    "windows/system32", "windows/syswow64", "windows/winsxs",
+    "$recycle.bin", "system volume information",
+)
+
+
+def _parts_regex(parts) -> "re.Pattern":
+    """One compiled test for a tuple of path fragments (see the note above)."""
+    return re.compile(r"(?:^|/)(?:" + "|".join(re.escape(part) for part in parts)
+                      + r")(?![a-z0-9])")
+
+
+_SENSITIVE_DIR_RE = _parts_regex(_SENSITIVE_DIR_PARTS)
+_CRITICAL_DIR_RE = _parts_regex(_CRITICAL_SYSTEM_DIR_PARTS)
 
 
 def _as_posix_lower(target: Path) -> str:
@@ -131,14 +188,16 @@ def _as_posix_lower(target: Path) -> str:
 
 
 def _is_sensitive(target: Path) -> bool:
-    """True for credential stores and anything else nobody means by "a file"."""
+    """True for credential stores, system critical folders, and anything nobody means by 'a file'."""
     text = _as_posix_lower(target)
-    if any(part in text for part in _SENSITIVE_DIR_PARTS):
+    if _CRITICAL_DIR_RE.search(text) or _SENSITIVE_DIR_RE.search(text):
         return True
     name = target.name.lower()
     if name in _SENSITIVE_FILE_NAMES:
         return True
     if name.startswith(".env.") or name.startswith("credentials."):
+        return True
+    if name.startswith(_SENSITIVE_NAME_PREFIXES) and not name.endswith(".pub"):
         return True
     return name.endswith(_SENSITIVE_SUFFIXES)
 
@@ -150,14 +209,64 @@ def _denial_message(target: Path) -> str:
     permissions problem, and sends people looking for one. A credential store is
     a different answer and deserves saying.
     """
+    text = _as_posix_lower(target)
+    if _CRITICAL_DIR_RE.search(text):
+        return (f"I will not touch {target.name} — it is a critical operating system directory.")
     if _is_sensitive(target):
         return (f"I will not touch {target.name} — it holds credentials. "
                 f"Open it yourself if you need what is in it.")
     return f"Access denied: {target}"
 
 
+def _configured_roots(cfg: dict) -> list[Path]:
+    """The folders the owner listed in `allowed_roots` that exist."""
+    raw = cfg.get("allowed_roots", [])
+    if not isinstance(raw, (list, tuple)):
+        failures.note("file_controller.roots",
+                      f"allowed_roots must be a list, not {type(raw).__name__}")
+        return []
+    found: list[Path] = []
+    for custom_path in raw:
+        try:
+            resolved = Path(custom_path).resolve()
+        except (OSError, RuntimeError, TypeError, ValueError) as error:
+            failures.note("file_controller.roots", error, detail=str(custom_path))
+            continue
+        if resolved.exists() and resolved not in found:
+            found.append(resolved)
+    return found
+
+
+def _get_laptop_roots() -> list[Path]:
+    """The folders the file tool may use: home, the owner's `allowed_roots`, and (Windows, only if
+    the owner turned `laptop_wide_access` on) every drive that exists."""
+    roots = list(_SAFE_ROOTS)
+    try:
+        from memory.config_manager import load_api_keys
+        cfg = load_api_keys()
+    except Exception as error:                                  # noqa: BLE001
+        failures.note("file_controller.roots", error)
+        return roots
+    for path in _configured_roots(cfg):
+        if path not in roots:
+            roots.append(path)
+    # Every drive is a choice, not a default. It was on unless the settings said otherwise, and on
+    # Windows that made the proof gate's claim ("a write outside your folders is refused") false:
+    # the first hosted Windows run of the gate wrote \tmp\proof-gate-nope.txt at the top of the
+    # runner's D: drive. Only a saved `true` turns it on, as with the morning brief; a missing entry,
+    # "true" in quotes or any other type leaves the roots as they are. The credential and system
+    # deny-list still applies to every drive, and a write outside the approved workspace still asks
+    # first (`core/policy.py`).
+    if cfg.get("laptop_wide_access") is True and _OS == "Windows":
+        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+            drive = Path(f"{letter}:/")
+            if drive.exists() and drive not in roots:
+                roots.append(drive)
+    return roots
+
+
 def _is_safe_path(target: Path) -> bool:
-    """Is the given path inside _SAFE_ROOTS and not a credential store?
+    """Is the given path inside _SAFE_ROOTS (or laptop roots) and not a credential/system store?
 
     Known user folders (Downloads, Documents, ...) count as safe roots too.
     OneDrive and others redirect them outside the home folder (for example
@@ -174,14 +283,15 @@ def _is_safe_path(target: Path) -> bool:
         resolved = target.resolve()
         if _is_sensitive(resolved):
             return False
-        roots = list(_SAFE_ROOTS)
+        roots = _get_laptop_roots()
         # `_get_*` are defined below; resolve them lazily so this check
         # stays cheap and keeps working if a folder is redirected.
         for helper in (_get_desktop, _get_downloads, _get_documents,
                        _get_pictures, _get_music, _get_videos):
             try:
                 path = helper()
-            except Exception:
+            except Exception as error:                          # noqa: BLE001
+                failures.note("file_controller.folders", error, detail=helper.__name__)
                 continue
             if path not in roots:
                 roots.append(path)
@@ -236,6 +346,14 @@ def _get_videos() -> Path:
 
 
 def _resolve_path(raw: str) -> Path:
+    """Turn what the user said into a path: a shortcut such as "desktop" or "downloads", a drive on
+    Windows ("d:", "drive_d", "d:notes"), a shortcut followed by a sub-path ("desktop/notes/a.md"),
+    or an ordinary path with `~` expanded.
+
+    A shortcut plus sub-path has to be handled here. Otherwise it resolves against the process's
+    working directory, which is either an access-denied or a silent write into a stray folder inside
+    the project.
+    """
     shortcuts: dict[str, Path] = {
         "desktop":   _get_desktop(),
         "downloads": _get_downloads(),
@@ -245,7 +363,23 @@ def _resolve_path(raw: str) -> Path:
         "videos":    _get_videos(),
         "home":      Path.home(),
     }
-    raw   = raw.strip().strip('"').strip("'")
+    if _OS == "Windows":
+        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+            drive = Path(f"{letter}:/")
+            if drive.exists():
+                shortcuts[f"{letter.lower()}:"] = drive
+                shortcuts[f"drive_{letter.lower()}"] = drive
+                shortcuts[f"{letter.lower()}_drive"] = drive
+
+    raw = raw.strip().strip('"').strip("'")
+    if _OS == "Windows":
+        # "d:" or "D:" -> Path("D:/")
+        if re.match(r"^[A-Za-z]:[\\/]?$", raw):
+            return Path(f"{raw[0].upper()}:/")
+        # "d:notes" -> Path("D:/notes")
+        if re.match(r"^[A-Za-z]:[^\\/]", raw):
+            return Path(f"{raw[0].upper()}:/{raw[2:]}")
+
     lower = raw.lower()
     if lower in shortcuts:
         return shortcuts[lower]
@@ -271,6 +405,9 @@ def _format_size(b: int) -> str:
     return f"{b:.1f} TB"
 
 def _safe_trash(target: Path) -> str:
+    """Move a path to the trash with `send2trash`. When that is not installed it says so and deletes
+    nothing, because permanent deletion is disabled for safety.
+    """
 
     if not _SEND2TRASH:
         return (
@@ -283,6 +420,9 @@ def _safe_trash(target: Path) -> str:
 
 
 def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
+    """List a folder's contents by name, with an icon and the size for files; hidden entries only on
+    request. Refuses unsafe paths, and says when the path is missing, is not a folder, or is empty.
+    """
     try:
         target = _resolve_path(path)
         if not _is_safe_path(target):
@@ -314,6 +454,9 @@ def list_files(path: str = "desktop", show_hidden: bool = False) -> str:
 
 
 def create_file(path: str, name: str = "", content: str = "") -> str:
+    """Create a file, or replace one, with the given content, making missing parent folders. Registers
+    an undo: delete a new file, or restore the old content of one that was replaced.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -336,6 +479,9 @@ def create_file(path: str, name: str = "", content: str = "") -> str:
 
 
 def create_folder(path: str, name: str = "") -> str:
+    """Create a folder and its parents. An undo is registered only when the folder did not exist,
+    because undoing a `mkdir -p` over a folder the user already had would delete it.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -354,6 +500,9 @@ def create_folder(path: str, name: str = "") -> str:
 
 
 def delete_file(path: str, name: str = "") -> str:
+    """Move a file or folder to the trash, with an undo that restores it. Refuses the home folder and
+    the standard user folders (Desktop, Downloads, Documents, Pictures, Music, Videos) themselves.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -384,6 +533,10 @@ def delete_file(path: str, name: str = "") -> str:
 
 
 def move_file(path: str, name: str = "", destination: str = "") -> str:
+    """Move a file or folder to a destination, a folder or a new path. Both ends must be safe paths.
+    Refuses to replace an existing item, because `shutil.move` would overwrite it and the undo would
+    move the new file back, losing the old one for good. Registers an undo.
+    """
     try:
         base   = _resolve_path(path)
         src    = (base / name) if name else base
@@ -401,6 +554,13 @@ def move_file(path: str, name: str = "", destination: str = "") -> str:
         if dst.is_dir():
             dst = dst / src.name
 
+        # Refuse rather than replace. `shutil.move` onto an existing file replaces
+        # it, and the undo this registers moves the NEW file back — so the file that
+        # was overwritten was gone for good. `rename_file` already refuses.
+        if dst.exists():
+            return (f"'{dst.name}' already exists in {dst.parent.name}/ — nothing was "
+                    f"moved. Rename or remove one of them first.")
+
         dst.parent.mkdir(parents=True, exist_ok=True)
         origin = src.resolve()
         shutil.move(str(src), str(dst))
@@ -413,6 +573,10 @@ def move_file(path: str, name: str = "", destination: str = "") -> str:
 
 
 def copy_file(path: str, name: str = "", destination: str = "") -> str:
+    """Copy a file or folder to a destination, refusing to replace an existing item, since undoing an
+    overwriting copy would delete the file that had been there first. Both ends must be safe paths.
+    Registers an undo.
+    """
     try:
         base = _resolve_path(path)
         src  = (base / name) if name else base
@@ -429,6 +593,13 @@ def copy_file(path: str, name: str = "", destination: str = "") -> str:
 
         if dst.is_dir():
             dst = dst / src.name
+
+        # Refuse rather than replace. `copy2` onto an existing file overwrites it, and
+        # the undo below deletes the destination — so undoing an overwriting copy
+        # removed the file that had been there first, with no way back.
+        if dst.exists():
+            return (f"'{dst.name}' already exists in {dst.parent.name}/ — nothing was "
+                    f"copied. Rename or remove one of them first.")
 
         dst.parent.mkdir(parents=True, exist_ok=True)
 
@@ -456,6 +627,7 @@ def copy_file(path: str, name: str = "", destination: str = "") -> str:
 
 
 def rename_file(path: str, name: str = "", new_name: str = "") -> str:
+    """Rename a file or folder in place, refusing a name that already exists. Registers an undo."""
     try:
         base     = _resolve_path(path)
         target   = (base / name) if name else base
@@ -481,6 +653,9 @@ def rename_file(path: str, name: str = "", new_name: str = "") -> str:
 
 
 def read_file(path: str, name: str = "", max_chars: int = 4000) -> str:
+    """Read a text file, returning at most `max_chars` characters (4000 by default) with a note of the
+    full length when it was cut. Bytes that cannot be decoded are ignored.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -502,6 +677,10 @@ def read_file(path: str, name: str = "", max_chars: int = 4000) -> str:
 
 def write_file(path: str, name: str = "", content: str = "",
                append: bool = False) -> str:
+    """Write text to a file, replacing it or appending, making parent folders as needed. The old
+    content is kept for undo. A file too large to keep (`_UNDO_CONTENT_LIMIT`), or unreadable, is
+    still written, but the reply says it cannot be undone.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -539,6 +718,10 @@ def write_file(path: str, name: str = "", content: str = "",
 
 def find_files(name: str = "", extension: str = "",
                path: str = "home", max_results: int = 20) -> str:
+    """Search for files by part of the name and, or, extension under a folder (home by default), up to
+    `max_results` (20). Sensitive files are skipped at every level, and the search stops after 500
+    folders so it stays quick.
+    """
     try:
         search_path = _resolve_path(path)
         if not _is_safe_path(search_path):
@@ -583,6 +766,9 @@ def find_files(name: str = "", extension: str = "",
 
 
 def get_largest_files(path: str = "downloads", count: int = 10) -> str:
+    """List the largest files under a folder (downloads by default), at most 50, with size, name and
+    folder.
+    """
     count = min(count, 50)  # maksimum 50
     try:
         search_path = _resolve_path(path)
@@ -616,6 +802,9 @@ def get_largest_files(path: str = "downloads", count: int = 10) -> str:
 
 
 def get_disk_usage(path: str = "home") -> str:
+    """Report the total, used (with a percentage) and free space of the disk that holds a path (home by
+    default).
+    """
     try:
         target = _resolve_path(path)
         usage  = shutil.disk_usage(target)
@@ -631,6 +820,10 @@ def get_disk_usage(path: str = "home") -> str:
 
 
 def organize_desktop() -> str:
+    """Sort the loose files on the Desktop into Images, Documents, Videos, Music, Archives, Code and
+    Others folders by extension. Folders, hidden files and the sorting folders are left alone. One
+    undo is registered that moves everything back.
+    """
     type_map = {
         "Images":    {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".svg", ".ico", ".heic"},
         "Documents": {".pdf", ".doc", ".docx", ".txt", ".xls", ".xlsx",
@@ -714,6 +907,9 @@ def organize_desktop() -> str:
 
 
 def get_file_info(path: str, name: str = "") -> str:
+    """Describe a file or folder: name, type, size, location, created and modified times, and
+    extension.
+    """
     try:
         base   = _resolve_path(path)
         target = (base / name) if name else base
@@ -737,6 +933,12 @@ def get_file_info(path: str, name: str = "") -> str:
     except Exception as e:
         return f"Could not get file info: {e}"
 
+# The file tool the assistant calls.
+#
+# `action` is one of `list`, `create_file`, `create_folder`, `delete`, `move`, `copy`, `rename`,
+# `read`, `write`, `find`, `largest`, `disk_usage`, `organize_desktop` or `info`, with `path`,
+# `name` and the other parameters that action needs. Returns a sentence, including for an unknown
+# action and for any error.
 def file_controller(
     parameters: dict = None,
     response=None,

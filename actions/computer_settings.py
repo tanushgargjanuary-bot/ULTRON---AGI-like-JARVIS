@@ -1,5 +1,17 @@
 #computer_settings.py
+
+"""Computer settings and window controls: volume, brightness, windows, tabs, scrolling, typing,
+screenshots, power and the like, on Windows, macOS and Linux.
+
+Each setting is a small function that picks the method for the operating system (keys through
+`pyautogui`, `osascript`, `pactl`, PowerShell and so on). `computer_settings` is the entry point the
+assistant calls with an `action`, or with a plain-language `description` that `_detect_action` turns
+into one. Mute, volume and brightness are read back after the change and reported as verified or
+unverified.
+"""
+
 import json
+import os
 import re
 import sys
 import time
@@ -45,6 +57,7 @@ def _get_api_key() -> str:
         return json.load(f)["gemini_api_key"]
 
 def _get_macos_wifi_interface() -> str:
+    """The macOS Wi-Fi interface name from `networksetup`, or "en0" when it cannot be found."""
     try:
         result = subprocess.run(
             ["networksetup", "-listallhardwareports"],
@@ -61,6 +74,7 @@ def _get_macos_wifi_interface() -> str:
     return "en0" 
 
 def volume_up():
+    """Raise the volume by about 10 percent (five key presses on Windows)."""
     if _OS == "Windows":
         for _ in range(5): pyautogui.press("volumeup")
     elif _OS == "Darwin":
@@ -72,6 +86,7 @@ def volume_up():
             capture_output=True)
 
 def volume_down():
+    """Lower the volume by about 10 percent (five key presses on Windows)."""
     if _OS == "Windows":
         for _ in range(5): pyautogui.press("volumedown")
     elif _OS == "Darwin":
@@ -82,11 +97,74 @@ def volume_down():
         subprocess.run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "-10%"],
             capture_output=True)
 
-def volume_mute():
+def mute_get() -> bool | None:
+    """Whether the sound is muted, or None where this system will not say.
+
+    Mute is its own switch: muting leaves the volume level where it was, so reading the level before and
+    after a mute says nothing about whether the mute worked. The answer and undo both need this reading."""
+    try:
+        if _OS == "Windows":
+            return bool(_win_endpoint_volume().GetMute())
+        if _OS == "Darwin":
+            r = subprocess.run(["osascript", "-e", "output muted of (get volume settings)"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5)
+            out = r.stdout.strip().lower()
+            return True if out == "true" else False if out == "false" else None
+        # pactl prints "Mute: yes" or "Mute: no" with the yes or no in the user's language
+        # (pa_yes_no_localised), so it is asked in plain English; read in another language, the answer
+        # would come back as None and nothing could ever be confirmed.
+        r = subprocess.run(["pactl", "get-sink-mute", "@DEFAULT_SINK@"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
+                           env={**os.environ, "LC_ALL": "C"})
+        found = re.search(r"Mute:\s*(yes|no)\b", r.stdout, re.IGNORECASE)
+        return found.group(1).lower() == "yes" if found else None
+    except Exception:
+        return None
+
+
+def mute_set(muted: bool) -> None:
+    """Muted, or not, as asked. Never a flip.
+
+    'unmute' used to press the mute KEY, which is a toggle: on a machine that was not muted, asking to
+    unmute muted it, and "mute" said twice unmuted it again. On macOS both words ran "set volume with
+    output muted", which only ever mutes. The key stays as the last resort on Windows, for a machine whose
+    audio interface cannot be reached; there the answer says that nothing could be confirmed."""
+    muted = bool(muted)
     if _OS == "Windows":
+        try:
+            _win_endpoint_volume().SetMute(1 if muted else 0, None)
+            return
+        except Exception as e:
+            print(f"[Settings] pycaw mute failed, using the mute key: {e}")
+            pyautogui.press("volumemute")
+    elif _OS == "Darwin":
+        subprocess.run(["osascript", "-e", f"set volume output muted {'true' if muted else 'false'}"],
+            capture_output=True)
+    else:
+        subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0"],
+            capture_output=True)
+
+
+def volume_mute():
+    mute_set(True)
+
+
+def volume_unmute():
+    mute_set(False)
+
+
+def volume_toggle_mute():
+    """Toggle mute through the real mute state when it can be read, otherwise with the mute key or the
+    system's own toggle.
+    """
+    state = mute_get()
+    if state is not None:
+        mute_set(not state)
+    elif _OS == "Windows":
         pyautogui.press("volumemute")
     elif _OS == "Darwin":
-        subprocess.run(["osascript", "-e", "set volume with output muted"],
+        subprocess.run(["osascript", "-e",
+            "set volume output muted not (output muted of (get volume settings))"],
             capture_output=True)
     else:
         subprocess.run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"],
@@ -189,6 +267,13 @@ def brightness_set(value: int) -> None:
 
 
 def volume_set(value: int):
+    """Set the volume to a percentage (0 to 100, clamped).
+
+    On Windows it sets the master volume as a scalar through pycaw, which is the number the slider
+    shows, so "set the volume to 40" lands where the user expects. If pycaw fails the error is
+    printed and the volume is left as it was: the fallback presses the mute key twice, which sets no
+    level.
+    """
     value = max(0, min(100, int(value)))
     if _OS == "Windows":
         try:
@@ -211,6 +296,9 @@ def volume_set(value: int):
         return
 
 def brightness_up():
+    """Raise the screen brightness by about 10 percent: the brightness key on macOS, `brightnessctl`
+    (else `xrandr`) on Linux, WMI through PowerShell on Windows.
+    """
     if _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             'tell application "System Events" to key code 144'],
@@ -240,6 +328,9 @@ def brightness_up():
             print(f"[Settings] Brightness up failed on Windows: {e}")
 
 def brightness_down():
+    """Lower the screen brightness by about 10 percent: the brightness key on macOS, `brightnessctl`
+    (else `xrandr`) on Linux, WMI through PowerShell on Windows.
+    """
     if _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             'tell application "System Events" to key code 145'],
@@ -312,6 +403,9 @@ def minimize_window():
     else:               pyautogui.hotkey("win", "down")
 
 def maximize_window():
+    """Maximize the active window: Win+Up on Windows, Ctrl+Cmd+F on macOS, `wmctrl` (else Super+Up) on
+    Linux.
+    """
     if _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             'tell application "System Events" to keystroke "f" '
@@ -327,6 +421,10 @@ def maximize_window():
             pyautogui.hotkey("super", "up")
 
 def snap_left():
+    """Snap the active window to the left half: Win+Left on Windows. On macOS it opens Rectangle if
+    installed and sends its shortcut, since macOS has no built-in snap. On Linux `wmctrl` resizes it
+    to 960 by 1080 at the left, which assumes a 1920 by 1080 screen.
+    """
     if _OS == "Windows":
         pyautogui.hotkey("win", "left")
     elif _OS == "Darwin":
@@ -344,6 +442,10 @@ def snap_left():
             pass
 
 def snap_right():
+    """Snap the active window to the right half: Win+Right on Windows. On macOS it opens Rectangle if
+    installed and sends its shortcut. On Linux `wmctrl` resizes it to 960 by 1080 at the right,
+    which assumes a 1920 by 1080 screen.
+    """
     if _OS == "Windows":
         pyautogui.hotkey("win", "right")
     elif _OS == "Darwin":
@@ -364,11 +466,15 @@ def switch_window():
     else:               pyautogui.hotkey("alt", "tab")
 
 def show_desktop():
+    """Show the desktop: Win+D on Windows, Fn+F11 on macOS, Super+D on Linux."""
     if _OS == "Darwin":   pyautogui.hotkey("fn", "f11")
     elif _OS == "Windows": pyautogui.hotkey("win", "d")
     else:                  pyautogui.hotkey("super", "d")
 
 def open_task_manager():
+    """Open the task manager: Ctrl+Shift+Esc on Windows, Activity Monitor on macOS, and on Linux the
+    first of GNOME System Monitor, XFCE Task Manager or htop that is installed.
+    """
     if _OS == "Windows":
         pyautogui.hotkey("ctrl", "shift", "esc")
     elif _OS == "Darwin":
@@ -431,6 +537,7 @@ def find_on_page():
     else:               pyautogui.hotkey("ctrl", "f")
 
 def reload_page_n(n: int):
+    """Refresh the page `n` times (at least once), 0.8 seconds apart."""
     for _ in range(max(1, n)):
         refresh_page()
         time.sleep(0.8)
@@ -484,6 +591,9 @@ def press_escape():  pyautogui.press("escape")
 def press_key(key: str): pyautogui.press(key)
 
 def type_text(text: str, press_enter_after: bool = False):
+    """Type text into the focused field: pasted through the clipboard when `pyperclip` is available,
+    otherwise typed key by key. Presses Enter afterwards when asked.
+    """
     if not text:
         return
     if _PYPERCLIP:
@@ -497,6 +607,9 @@ def type_text(text: str, press_enter_after: bool = False):
         pyautogui.press("enter")
 
 def take_screenshot():
+    """Take a screenshot with the system's own tool: Win+Shift+S, Cmd+Shift+3, or on Linux `scrot`,
+    `gnome-screenshot` or ImageMagick `import`, else Ctrl+PrintScreen.
+    """
     if _OS == "Windows":
         pyautogui.hotkey("win", "shift", "s")
     elif _OS == "Darwin":
@@ -509,6 +622,9 @@ def take_screenshot():
         pyautogui.hotkey("ctrl", "print_screen")
 
 def lock_screen():
+    """Lock the screen: Win+L on Windows, `pmset displaysleepnow` on macOS, and on Linux the first
+    available of gnome-screensaver, xdg-screensaver or loginctl.
+    """
     if _OS == "Windows":
         pyautogui.hotkey("win", "l")
     elif _OS == "Darwin":
@@ -524,6 +640,9 @@ def lock_screen():
                 return
 
 def open_system_settings():
+    """Open the system settings: Win+I on Windows, System Preferences on macOS, or the first desktop
+    settings tool found on Linux.
+    """
     if _OS == "Windows":
         pyautogui.hotkey("win", "i")
     elif _OS == "Darwin":
@@ -535,6 +654,9 @@ def open_system_settings():
                 return
 
 def open_file_explorer():
+    """Open the file manager: Win+E on Windows, the home folder on macOS, the first known file manager
+    on Linux (else `xdg-open` on the home folder).
+    """
     if _OS == "Windows":
         pyautogui.hotkey("win", "e")
     elif _OS == "Darwin":
@@ -547,6 +669,9 @@ def open_file_explorer():
         subprocess.Popen(["xdg-open", str(Path.home())])
 
 def sleep_display():
+    """Turn the display off, not the whole computer: the monitor power message on Windows, `pmset
+    displaysleepnow` on macOS, `xset dpms force off` on Linux.
+    """
     if _OS == "Windows":
         try:
             import ctypes
@@ -563,6 +688,9 @@ def open_run():
         pyautogui.hotkey("win", "r")
 
 def dark_mode():
+    """Switch between dark and light mode. Windows flips both theme values in the current user's
+    registry, macOS flips the system appearance, and Linux flips GNOME's color scheme.
+    """
     if _OS == "Darwin":
         subprocess.run(["osascript", "-e",
             'tell app "System Events" to tell appearance preferences '
@@ -595,6 +723,9 @@ def dark_mode():
             print(f"[Settings] dark_mode Linux failed: {e}")
 
 def toggle_wifi():
+    """Turn Wi-Fi off when it is on and on when it is off: `networksetup` on macOS, enabling or
+    disabling the 802.11 adapter through PowerShell on Windows, `nmcli` on Linux.
+    """
     if _OS == "Darwin":
         iface = _get_macos_wifi_interface()
         result = subprocess.run(
@@ -624,6 +755,9 @@ def toggle_wifi():
             print(f"[Settings] toggle_wifi Linux failed: {e}")
 
 def restart_computer():
+    """Restart the computer: `shutdown /r` with a 10 second delay on Windows, a System Events restart
+    on macOS, `systemctl reboot` on Linux.
+    """
     if _OS == "Windows":
         subprocess.run(["shutdown", "/r", "/t", "10"], capture_output=True, **_WIN_HIDE)
     elif _OS == "Darwin":
@@ -634,6 +768,9 @@ def restart_computer():
         subprocess.run(["systemctl", "reboot"], capture_output=True)
 
 def shutdown_computer():
+    """Shut the computer down: `shutdown /s` with a 10 second delay on Windows, System Events on macOS,
+    `systemctl poweroff` on Linux.
+    """
     if _OS == "Windows":
         subprocess.run(["shutdown", "/s", "/t", "10"], capture_output=True)
     elif _OS == "Darwin":
@@ -647,8 +784,8 @@ ACTION_MAP: dict[str, callable] = {
     "volume_up":           volume_up,
     "volume_down":         volume_down,
     "mute":                volume_mute,
-    "unmute":              volume_mute,
-    "toggle_mute":         volume_mute,
+    "unmute":              volume_unmute,
+    "toggle_mute":         volume_toggle_mute,
     "brightness_up":       brightness_up,
     "brightness_down":     brightness_down,
     "sleep_display":       sleep_display,
@@ -841,6 +978,13 @@ def computer_settings(
     player=None,
     session_memory=None,
 ) -> str:
+    """The settings tool the assistant calls.
+
+    `action` names one of the functions above (spaces and dashes become underscores). When only a
+    plain-language `description` is given, `_detect_action` works out the action and value; with
+    neither it replies with suggestions. Fails with a clear message when `pyautogui` is not
+    installed. Mute, volume and brightness are read back and reported as verified or unverified.
+    """
     if not _PYAUTOGUI:
         return outcome.failed(
             "computer_settings",
@@ -955,8 +1099,10 @@ def computer_settings(
     # tell us the current value, nothing is registered — an undo that restores
     # a guess is worse than no undo at all.
     _before = None
-    if action in ("volume_up", "volume_down", "mute", "unmute", "toggle_mute"):
+    if action in ("volume_up", "volume_down"):
         _before = ("volume", volume_get())
+    elif action in ("mute", "unmute", "toggle_mute"):
+        _before = ("mute", mute_get())
     elif action in ("brightness_up", "brightness_down"):
         _before = ("brightness", brightness_get())
 
@@ -970,7 +1116,10 @@ def computer_settings(
     if _before:
         kind, old = _before
         if old is not None:
-            if kind == "volume":
+            if kind == "mute":
+                push_undo(f"sound ({action})",
+                          lambda b=old: (mute_set(b), "Sound back as it was.")[1])
+            elif kind == "volume":
                 push_undo(f"volume ({action})",
                           lambda b=old: (volume_set(b), f"Volume back to {b}%.")[1])
             elif kind == "brightness":
@@ -1003,6 +1152,30 @@ def computer_settings(
     #     actually done. `open_app` lied because it reported an application
     #     opening from a shell starting — two different events. Reporting a
     #     keystroke as a keystroke is not that.
+    if _before and _before[0] == "mute":
+        old_state = _before[1]
+        now_muted = mute_get()
+        if now_muted is None:
+            return outcome.unverified(
+                "computer_settings",
+                "this system does not report whether its sound is muted, so the "
+                "change could not be read back",
+                wanted=action)
+        reads = "muted" if now_muted else "not muted"
+        if action == "toggle_mute" and old_state is None:
+            return outcome.unverified(
+                "computer_settings",
+                f"the sound now reads {reads}, but it was not known beforehand, "
+                "so a flip could not be confirmed",
+                wanted=action, muted=now_muted)
+        wanted_state = {"mute": True, "unmute": False}.get(action, not old_state)
+        if now_muted != wanted_state:
+            return outcome.unverified(
+                "computer_settings", f"the sound still reads {reads}",
+                wanted=action, muted=now_muted)
+        return outcome.done("computer_settings", wanted=action, muted=now_muted,
+                            verified=True)
+
     if _before:
         kind, old_value = _before
         now = volume_get() if kind == "volume" else brightness_get()
@@ -1050,7 +1223,7 @@ TOOL = {
                 "type": "STRING",
                 "description": (
                     "The exact action. Prefer this over `description` — pick one of: "
-                    "volume_up | volume_down | volume_set | mute | "
+                    "volume_up | volume_down | volume_set | mute | unmute | "
                     "brightness_up | brightness_down | sleep_display | "
                     "pause_video | close_window | full_screen | "
                     "minimize | maximize | snap_left | snap_right | "

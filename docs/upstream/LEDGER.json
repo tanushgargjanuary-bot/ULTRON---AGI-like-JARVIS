@@ -1,0 +1,84 @@
+{
+  "what": "One decision per kind of upstream file, first match wins. `*` matches anything, `/` included. A file no entry matches is HELD: reported, never copied. Dispositions: ours (Ultron's version always wins; upstream's is read, not applied), take (apply upstream's change after tests), merge (by hand), later (wanted, in a planned slice), parked (known, not copied), rejected. Add `reconciled` (a full upstream commit id) once a file has been brought up to that upstream version, so the next comparison measures from there.",
+  "entries": [
+    {
+      "paths": ["AGENTS.md", "DECISIONS.md", "WORKING-PHILOSOPHY.md", "GATEKEEPERS.md", "core/prompt.txt", "LICENSE"],
+      "disposition": "ours",
+      "reason": "They steer agents and models, or hold the licence terms. Upstream's version is read and never applied (DECISIONS.md section 8); anything worth keeping is written into Ultron's own file by hand.",
+      "decided": "DECISIONS.md section 8"
+    },
+    {
+      "paths": ["core/policy.py", "core/confirm.py", "core/self_change.py", "core/boot_guard.py", "core/ast_guardian.py", "scripts/proof_gate.py", "scripts/bootstrap.py", "run.bat", "run.ps1", ".github/*"],
+      "disposition": "ours",
+      "reason": "Ultron's safety, launch and CI files. The in-app agent may not edit them, and an upstream version is never taken in their place.",
+      "decided": "AGENTS.md, DECISIONS.md section 8"
+    },
+    {
+      "paths": ["readme.md"],
+      "disposition": "ours",
+      "reason": "Ultron's own readme. What a new Mark adds is credited by hand in docs/UPSTREAM_RESEARCH.md; the attribution paragraph stays.",
+      "decided": "DECISIONS.md section 8"
+    },
+    {
+      "paths": ["memory/config_manager.py"],
+      "disposition": "merge",
+      "reason": "Ultron's read, lock and write rules for the settings file win (the file is never replaced by one made from a failed read). New upstream settings are ported by hand, through this file only.",
+      "decided": "DECISIONS.md, the settings-file row"
+    },
+    {
+      "paths": ["ui.py", "gui/*"],
+      "disposition": "later",
+      "reason": "The owner chose to adopt upstream's window layer last, after the back-end features. Ultron's own window work lives in ui.py: the Tools panel, multi-provider setup, the confirm banner the self-change gate uses, and the proof gate and three test files read ui.py as text.",
+      "decided": "owner, 2026-11-22"
+    },
+    {
+      "paths": ["core/cloud.py", "core/screenview.py", "core/screenact.py"],
+      "disposition": "parked",
+      "reason": "Nothing in upstream's own program imports them (checked at 752ff61). They open sockets, deploy to a server over SSH and talk to Telegram. Not copied until upstream wires them in and the owner agrees.",
+      "decided": "plan approved by the owner, 2026-11-22"
+    },
+    {
+      "paths": ["dashboard/*"],
+      "disposition": "rejected",
+      "reason": "The owner removed the phone and web remote dashboard on 2026-11-26. What a new Mark changes in it is named in the report and never applied.",
+      "decided": "owner, 2026-11-26; DECISIONS.md"
+    },
+    {
+      "paths": ["core/tasks/*", "actions/background_tasks.py", "agents/*"],
+      "disposition": "later",
+      "reason": "Planned slice: background tasks and deep research. Ships switched off, and reuses Ultron's public-address guard instead of keeping upstream's second copy.",
+      "decided": "plan approved by the owner, 2026-11-22"
+    },
+    {
+      "paths": ["core/routines/*", "actions/routines.py"],
+      "disposition": "later",
+      "reason": "Planned slice: routines. It must satisfy exclusions E1 to E3 in EXCLUSIONS.json: no news on open, no news watch, nothing that runs tools by itself at launch.",
+      "decided": "plan approved by the owner, 2026-11-22"
+    },
+    {
+      "paths": ["core/wake_word.py", "actions/computer_control.py"],
+      "disposition": "take",
+      "reason": "Everything upstream changed in these two files is now in Ultron: the wake-word reset (with Ultron's failure trail in place of a silent pass, and one call in main.py's sleep()) and the Windows scroll units. Each was written test first (tests/test_wake_word.py, tests/test_scroll_units.py).",
+      "decided": "the owner's go, 2026-11-24; docs/UPSTREAM_RESEARCH.md section 10",
+      "reconciled": "752ff618a4e6a4bf2e675866b993071d739cfce2"
+    },
+    {
+      "paths": ["providers/tts_piper.py"],
+      "disposition": "merge",
+      "reason": "Partly taken, by hand: a voice downloads into a scratch folder and moves in only when whole (reimplemented, with a lock per voice and the model moved last; tests/test_piper_download.py). Left out: upstream's certifi retry for macOS, which waits for the owner's consent about certifi.",
+      "decided": "the owner's go, 2026-11-24; docs/UPSTREAM_RESEARCH.md section 10"
+    },
+    {
+      "paths": ["main.py"],
+      "disposition": "merge",
+      "reason": "By hand, a piece at a time, never dropped in: upstream's new lines hold E1 (news on open) and E2 (the news watch). Taken so far: sleep() tells the wake-word detector to forget what it heard.",
+      "decided": "the owner's go, 2026-11-24; DECISIONS.md section 8"
+    },
+    {
+      "paths": ["actions/computer_settings.py"],
+      "disposition": "merge",
+      "reason": "By hand, a piece at a time, never dropped in. Taken so far: the mute words (mute and unmute set the state asked for instead of flipping it, a real toggle, an answer read back from the mute flag, undo that restores the flag, and the word unmute shown to the model; tests/test_mute_state.py). Still to take, each as its own piece: volume_set switching the sound on, the volume-key fallback, the volume step size, brightness on macOS and Linux.",
+      "decided": "the owner's go, 2026-11-24; docs/UPSTREAM_RESEARCH.md section 10"
+    }
+  ]
+}

@@ -36,6 +36,9 @@ def _load(text):
 
 
 def _walk(value, path):
+    """Follow a dotted path through nested dicts and lists (list items by number) and return the value.
+    Raises `KeyError`, `IndexError` or `ValueError` when the path does not fit.
+    """
     current = value
     for part in str(path or "").split("."):
         if not part:
@@ -50,6 +53,11 @@ def _walk(value, path):
 
 
 def run(parameters, player=None, session_memory=None):
+    """The plugin's entry point: work on pasted JSON with `action` `validate` (the default), `format`,
+    `minify` or `get` (the value at a dotted `path`). Refuses input over `MAX_INPUT` and reports
+    invalid JSON with its line and column.
+    """
+    parameters = parameters or {}
     action = str(parameters.get("action") or "validate").strip().lower()
     text = str(parameters.get("text") or "")
     if len(text) > MAX_INPUT:

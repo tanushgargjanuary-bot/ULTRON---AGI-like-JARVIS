@@ -257,6 +257,12 @@ class Snapshot:
         return snap
 
     def _fill(self, root: Node, root_ref: str | None) -> None:
+        """Walk the tree depth first and add each node to the snapshot, up to `max_nodes` nodes and
+        `max_depth` levels.
+
+        Rather than dropping the rest silently, a node at the depth limit is marked truncated so the
+        caller can drill into it, and stopping at the node limit is counted in `truncated_count`.
+        """
         stack: list[tuple[Node, int, str | None, bool]] = [(root, 0, root_ref, False)]
         while stack:
             if len(self._order) >= self.max_nodes:
@@ -277,6 +283,11 @@ class Snapshot:
             stack.extend(reversed(push))
 
     def _add(self, node: Node, depth: int, parent: str | None, truncated: bool) -> Entry:
+        """Add one node as an entry with a reference like `@<snapshot>:e<n>`, linked to its parent.
+
+        Passwords and other sensitive roles keep their place but lose their value and are counted in
+        `redacted_count`. Actions are lower-cased, de-duplicated and sorted.
+        """
         role = node.normalised_role()
         sensitive = bool(node.sensitive) or role in SENSITIVE_ROLES
         ref = f"@{self.snapshot_id}:e{len(self._order)}"

@@ -8,10 +8,14 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 |---|---|---|
 | [`../readme.md`](../readme.md) | Everyone | What Ultron does, setup, privacy, and supported capabilities |
 | [`STRUCTURE.md`](STRUCTURE.md) | Contributors | Repository map, package responsibilities, and paths that must stay stable |
-| [`../OwnerFiles/ULTIMATE_Context.md`](../OwnerFiles/ULTIMATE_Context.md) | New agents | Canonical current handoff: product scope, repository state, evidence, known limits, and next actions |
+| [`specifications/SYSTEM_OVERVIEW.md`](specifications/SYSTEM_OVERVIEW.md) | New agents | Canonical current handoff: product scope, repository state, evidence, known limits, and next actions |
 | [`../WORKING-PHILOSOPHY.md`](../WORKING-PHILOSOPHY.md) | Contributors | Evidence-first work, debugging, and contribution process |
+| [`../GLOSSARY.md`](../GLOSSARY.md) | Everyone | The words we use, each defined once, in plain words |
 | [`../AGENTS.md`](../AGENTS.md) | Coding agents | Hard coding, threading, plugin, and safety rules |
 | [`AGENT_WORKSPACE.md`](AGENT_WORKSPACE.md) | Agents resuming work | How to inspect commits, branch differences, and local edits |
+| [`AGY_CLI.md`](AGY_CLI.md) | Owner using Antigravity CLI | Start ULTRON in the terminal, resume from repository memory, and review changes |
+| [`AES-ADOPTION.md`](AES-ADOPTION.md) | Coding agents | AES task scoping, protected paths, evidence, and integration boundaries |
+| [`.agents/skills/ultron-session-handoff/SKILL.md`](../.agents/skills/ultron-session-handoff/SKILL.md) | Coding agents | Mandatory task closeout; available as `/ultron-session-handoff` in Antigravity CLI |
 | [`AGENT_PLAYBOOK.md`](AGENT_PLAYBOOK.md) | Coding agents | Safe task planning, implementation, testing, and reporting |
 | [`AGENT_MAINTENANCE.md`](AGENT_MAINTENANCE.md) | Every agent | Mandatory documentation, durable handoffs, safe cleanup, and structure rules |
 | [`AGENT_NOTION.md`](AGENT_NOTION.md) | Every agent | How to write a Notion page another agent can use in ten seconds |
@@ -54,6 +58,9 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 | [`HEALTH_CENTER.md`](HEALTH_CENTER.md) | Persistent detected-issue notices, ignore/dismiss controls, and background repair proposals |
 | [`SELF-CHANGE.md`](SELF-CHANGE.md) | Guarded source-change process and protected referee files |
 | [`UPDATE_ARCHITECTURE.md`](UPDATE_ARCHITECTURE.md) | Owner-canary releases, signed updates, and no-shutdown worker handoff design |
+| [`specifications/AUTONOMOUS_EVOLUTION_SPEC.md`](specifications/AUTONOMOUS_EVOLUTION_SPEC.md) | Autonomous self-evolution, blue/green hot swapping, canary sandbox, and referee integrity architecture |
+| [`FREEZE_WATCH.md`](FREEZE_WATCH.md) | The Rust helper's first job: a setting that is off until you switch it on, what it notes when Ultron stops answering, how to get the program, and what is tested |
+| [`HYBRID_RUST_PYTHON_SPEC.md`](HYBRID_RUST_PYTHON_SPEC.md) | Phase 1 hybrid Rust daemon, Named Pipe IPC, and shared memory ring specification |
 | [`INSTALL.md`](INSTALL.md) | Installation, setup, and troubleshooting |
 | [`SIDECAR.md`](SIDECAR.md) | Go watcher responsibilities, build, and fallback behavior |
 | [`SPACE.md`](SPACE.md) | Why there is no size budget; keep generated output and machine state out of Git |
@@ -68,6 +75,7 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 | [`LANGUAGE_MATRIX.md`](LANGUAGE_MATRIX.md) | Language comparison and measured selection rationale |
 | [`BRANCH_REVIEW.md`](BRANCH_REVIEW.md) | Dated branch audits, selected work, and rejected candidates |
 | [`UPSTREAM_RESEARCH.md`](UPSTREAM_RESEARCH.md) | FatihMakes MARK/JARVIS repositories, source comparison, issues/PRs, reuse decisions, and licence controls |
+| [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md) | How ULTRON follows new Mark releases: the read-only check, the scheduled report, the pin and the ledger, what stays out, and how to take a slice in and roll it back |
 | [`BRANCH_ARCHIVE.md`](BRANCH_ARCHIVE.md) | Exact archived branch tips, cleanup rules, and restore commands |
 | [`TEST_AUTOMATION.md`](TEST_AUTOMATION.md) | Fast checks on every branch update, full Linux/Windows regression gates, local commands, and edge-case coverage |
 | [`CODE_REVIEW.md`](CODE_REVIEW.md) | CI, Reviewdog/Ruff, optional PR-Agent, and manual review standards |
@@ -77,16 +85,17 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 | [`reference/ALGORITHMS.md`](reference/ALGORITHMS.md) | Algorithms in use, syllabus links, and deferred algorithms |
 | [`reference/CUSTOM_ULTRON.md`](reference/CUSTOM_ULTRON.md) | Changes from upstream MARK and user guide |
 | [`reference/PUBLISH.md`](reference/PUBLISH.md) | Publishing steps, attribution, and license requirements |
+| [`reference/CODING_AGENT_PLAYBOOK.md`](reference/CODING_AGENT_PLAYBOOK.md) | Rules and procedures for coding agents, with sources (a proposal, not Ultron's own rules) |
 
 ## Project records
 
 | File | Purpose |
 |---|---|
-| [`../HANDOFF.md`](../HANDOFF.md) | Historical phase notes; current state is in `OwnerFiles/ULTIMATE_Context.md` |
+| [`../HANDOFF.md`](../HANDOFF.md) | Historical phase notes; current state is in `specifications/SYSTEM_OVERVIEW.md` |
 | [`../log.txt`](../log.txt) | Append-only build and investigation log |
-| [`../OwnerFiles/history/journey.md`](../OwnerFiles/history/journey.md) | Owner-facing project journey, including defects and corrections |
-| [`../OwnerFiles/history/session-log.md`](../OwnerFiles/history/session-log.md) | Dated task and handoff notes |
-| [`../OwnerFiles/owner/owner-notes.md`](../OwnerFiles/owner/owner-notes.md) | Owner's recorded preferences and unresolved prompts |
+| [`engineering/HISTORICAL_JOURNEY.md`](engineering/HISTORICAL_JOURNEY.md) | Owner-facing project journey, including defects and corrections |
+| [`engineering/SESSION_LOG.md`](engineering/SESSION_LOG.md) | Dated task and handoff notes |
+| [`MAINTAINERS.md`](MAINTAINERS.md) | Owner's recorded preferences and unresolved prompts |
 | [`../verification-results.txt`](../verification-results.txt) | Output from the last recorded full verification; rerun before relying on it |
 
 ## Scripts and the evidence they produce
@@ -104,7 +113,7 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 
 ## Repository layout
 
-The package-level map and its path-stability rules live in [`STRUCTURE.md`](STRUCTURE.md). In brief: `actions/` and `plugins/` hold capabilities; `core/` holds shared runtime and safety; `providers/` and `custom_jarvis/` hold integrations and planning; `memory/` and `config/` hold managed state; `scripts/` and `tests/` hold verification; and `dashboard/`, `curriculum/`, `native/`, `sidecar/`, and `packaging/` hold focused assets. `OwnerFiles/` contains owner context. Do not move private state or keys into source control.
+The package-level map and its path-stability rules live in [`STRUCTURE.md`](STRUCTURE.md). In brief: `actions/` and `plugins/` hold capabilities; `core/` holds shared runtime and safety; `providers/` and `custom_jarvis/` hold integrations and planning; `memory/` and `config/` hold managed state; `scripts/` and `tests/` hold verification; and `curriculum/`, `native/`, `sidecar/`, and `packaging/` hold focused assets. `docs/specifications/` and `docs/engineering/` contain system context and history. Do not move private state or keys into source control.
 
 ## Organization rule
 

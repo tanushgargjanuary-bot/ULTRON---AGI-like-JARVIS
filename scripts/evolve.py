@@ -111,6 +111,9 @@ class ThresholdEvaluator:
         return list(self._cases)
 
     def score(self, value: float, case: Case) -> float:
+        """Score one confidence-floor value on one case: 1 when the fuzzy matcher, using that floor,
+        finds the expected app (or, for a case that must find nothing, finds nothing), otherwise 0.
+        """
         expected = self._phrases[case.id]
         found = self._index.query(case.id, limit=1, threshold=float(value))
         if not expected:
@@ -119,6 +122,11 @@ class ThresholdEvaluator:
 
 
 def build_cases(extra_csv: Path | None = None) -> tuple[list[Case], dict[str, str]]:
+    """The test cases for the evaluator: the built-in misheard phrases and, optionally, the rows of a
+    CSV of `spoken,expected` (a header row is skipped, and an empty expected value means the phrase
+    must match nothing, which is a safety case). Returns the cases and the expected app for each
+    phrase.
+    """
     phrases: dict[str, str] = {}
     cases: list[Case] = []
     for spoken, expected in BUILT_IN:
@@ -142,6 +150,10 @@ def build_cases(extra_csv: Path | None = None) -> tuple[list[Case], dict[str, st
 
 def run(cases: list[Case], phrases: dict[str, str], *, current: float,
         budget: int = 12) -> dict:
+    """Try candidate values for the fuzzy-match floor (up to `budget` of them) against the cases and
+    return the verdict. It applies nothing: a threshold can be undone with one edit, but it is still
+    never applied automatically.
+    """
     evaluator = ThresholdEvaluator(cases, phrases)
     artefact = Artefact(
         "app_resolver.fuzzy_floor",
@@ -195,6 +207,10 @@ def record(payload: dict, *, path: Path | None = None) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line: measure whether a change to the fuzzy-match floor is real (`--current`,
+    `--budget`, `--csv`), print the result as text or JSON, and record it unless `--no-log` is
+    given. Applies nothing, and returns 1 when the evolution budget is already spent.
+    """
     parser = argparse.ArgumentParser(
         prog="evolve.py", description="Measure whether a change is real. Applies nothing."
     )

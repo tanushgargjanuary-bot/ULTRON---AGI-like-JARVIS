@@ -35,6 +35,9 @@ class ProactiveEngine:
     # ── Trigger gate ───────────────────────────────────────────────────────────
 
     def should_trigger(self, last_user_speech: float) -> bool:
+        """True when the user has been silent for `min_silence_secs` and the last proactive message was
+        at least `check_cooldown` seconds ago.
+        """
         now = time.monotonic()
         return (
             (now - last_user_speech) >= self.min_silence_secs

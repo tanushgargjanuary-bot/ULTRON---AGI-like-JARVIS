@@ -23,6 +23,9 @@ BASE = {
 
 
 def _colour(value, foreground=True):
+    """A terminal colour as a hex string: the default, a named one, a 256-colour palette index (the 16
+    base colours, then the 6 by 6 by 6 cube, then greys), or the default for anything unreadable.
+    """
     if value in (None, "default"):
         return "#d8f8ff" if foreground else "#070b14"
     if value in BASE:
@@ -44,6 +47,9 @@ def _colour(value, foreground=True):
 
 
 def _font(size):
+    """A monospace font at a size: the first of DejaVu, Liberation Mono or Consolas that exists,
+    otherwise Pillow's default.
+    """
     candidates = (
         "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationMono-Regular.ttf",
@@ -56,6 +62,9 @@ def _font(size):
 
 
 def _render(screen, cols, rows, font, cell_w, cell_h):
+    """Draw one terminal screen as an image: a window with three dots and a title, each cell with its
+    background and its colour (bold text brighter), and an "offline demo" footer.
+    """
     margin_x, top, bottom = 24, 58, 22
     width = margin_x * 2 + cols * cell_w
     height = top + rows * cell_h + bottom
@@ -88,6 +97,10 @@ def _render(screen, cols, rows, font, cell_w, cell_h):
 
 
 def render(cast_path: Path, gif_path: Path):
+    """Turn an asciinema recording into an animated GIF. Each output event is replayed through a
+    terminal emulator and the screen is drawn after it, and each frame lasts as long as the gap to
+    the next event (0.12 to 1.8 seconds). Raises `ValueError` when the recording has no output.
+    """
     lines = cast_path.read_text(encoding="utf-8").splitlines()
     header = json.loads(lines[0])
     cols, rows = int(header["width"]), int(header["height"])
