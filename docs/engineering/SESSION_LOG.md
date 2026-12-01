@@ -1578,3 +1578,18 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** The hosted required checks had not run on this merge commit when this record was written.
 
 ---
+
+
+---
+
+## 2026-12-01 — baseline integration, dependency refresh and undo security follow-up
+
+**Asked for.** Merge safe remaining work, start closing the remaining engineering gaps, and keep the repository handoff accurate.
+
+**Merged.** PR #21 (`b1929db`): read-only situation awareness and written-skill loading; PR #58 (`45302d1`): typed route switching, vision capability synchronization and spoken refusal handling; PR #59 (`12587dc`): unified undo wiring; PR #60 (`4439f05`): handoff refresh; PR #62 (`de18074`): Actions dependency updates; PR #41 (`08f748d`): Python dependency updates. PR #21, #58, #59 and #60 have successful post-merge fast, Linux and Windows required checks. PR #62 and #41 had successful PR-head matrices; their post-merge runs were still in progress at this record.
+
+**Security follow-up.** PR #59's merged file-undo implementation still needs stronger symlink and path-identity protection. Opened draft PR #63, `fix/undo-symlink-safe-restore`, adding symlink-component rejection, target/parent identity checks, atomic restore, and tests for target and parent symlink replacement. The first fast gate found stale generated `docs/MAP.md`; the map counts were refreshed. The latest fast gate was skipped after the docs-only update, while Linux and Windows suites were still running. A further adversarial concurrent TOCTOU review is still required; PR #63 remains draft and must not be merged as a completed security fix.
+
+**Current main.** `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.
+
+**Not verified.** No owner-machine microphone, camera, UI, desktop-control, provider-credential, real routing/failover, install, or recovery smoke test was performed. Hosted CI is not hardware proof. No claim of end-to-end completion is made.
