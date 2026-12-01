@@ -2829,26 +2829,45 @@ class JarvisLive:
         response = count("response_token_count")
         thoughts = count("thoughts_token_count")
         reported_total = count("total_token_count")
-        prompt_details = getattr(usage, "prompt_tokens_details", None)
-        detailed_prompt = 0
-        details_available = bool(prompt_details)
-        if details_available:
-            for detail in prompt_details:
+        def modality_units(prefix: str, details) -> tuple[int, bool]:
+            total = 0
+            available = bool(details)
+            for detail in details or []:
                 try:
-                    detailed_prompt += max(0, int(getattr(detail, "token_count", 0) or 0))
+                    value = max(0, int(getattr(detail, "token_count", 0) or 0))
                 except (TypeError, ValueError, OverflowError):
                     continue
-        input_tokens = prompt + tool_prompt
+                total += value
+                modality = str(getattr(detail, "modality", "") or "").lower()
+                if modality.isalnum():
+                    units[f"{prefix}_{modality}_tokens"] = (
+                        units.get(f"{prefix}_{modality}_tokens", 0) + value
+                    )
+            return total, available
+
         units = {
             "prompt_tokens": prompt,
             "tool_use_prompt_tokens": tool_prompt,
             "response_tokens": response,
             "thoughts_tokens": thoughts,
             "reported_total_tokens": reported_total,
-            "prompt_breakdown_available": int(details_available),
+            "cached_content_tokens": count("cached_content_token_count"),
         }
-        if details_available:
+        detailed_prompt, prompt_details_available = modality_units(
+            "prompt", getattr(usage, "prompt_tokens_details", None)
+        )
+        _detailed_response, response_details_available = modality_units(
+            "response", getattr(usage, "response_tokens_details", None)
+        )
+        _detailed_tool_prompt, tool_details_available = modality_units(
+            "tool_prompt", getattr(usage, "tool_use_prompt_tokens_details", None)
+        )
+        units["prompt_breakdown_available"] = int(prompt_details_available)
+        units["response_breakdown_available"] = int(response_details_available)
+        units["tool_prompt_breakdown_available"] = int(tool_details_available)
+        if prompt_details_available:
             units["unclassified_prompt_tokens"] = max(0, prompt - detailed_prompt)
+        input_tokens = prompt + tool_prompt
         total = reported_total or input_tokens + response + thoughts
         if total <= 0:
             return
