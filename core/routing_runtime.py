@@ -191,12 +191,13 @@ class RoutedLLM:
                     usage = event.get("usage") if isinstance(event, dict) else None
                     if isinstance(usage, dict):
                         input_tokens, output_tokens, total_tokens = _usage_counts(usage)
-                        self.table.record_use(
+                        await asyncio.to_thread(
+                            self.table.record_use,
                             route,
-                            requests=0 if request_recorded else 1,
-                            tokens=total_tokens,
-                            input_tokens=input_tokens,
-                            output_tokens=output_tokens,
+                            0 if request_recorded else 1,
+                            total_tokens,
+                            input_tokens,
+                            output_tokens,
                         )
                         request_recorded = True
                         if not announced:
@@ -205,7 +206,7 @@ class RoutedLLM:
                         continue
                     if produced == 0:
                         if not request_recorded:
-                            self.table.record_use(route)
+                            await asyncio.to_thread(self.table.record_use, route)
                             request_recorded = True
                         if not announced:
                             self._announce(route)
