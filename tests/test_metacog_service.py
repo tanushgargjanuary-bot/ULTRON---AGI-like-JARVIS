@@ -103,6 +103,18 @@ class RoundTrip(Base):
         self.assertEqual(report["hits"], 1)
         self.assertLess(report["lower_bound"], 0.9)
 
+    def test_calibration_tool_accepts_a_recent_window(self):
+        recorded = self.tool("record_prediction", claim="the latest build passes",
+                             confidence=0.8, domain="ci")
+        identifier = json.loads(recorded["output"])["id"]
+        self.assertTrue(self.tool("resolve_prediction", id=identifier,
+                                  outcome="correct")["success"])
+        result = self.tool("calibration_report", domain="ci", days=30)
+        self.assertTrue(result["success"], result.get("error"))
+        report = json.loads(result["output"])
+        self.assertEqual(report["window_days"], 30)
+        self.assertEqual(report["n"], 1)
+
     def test_the_ledger_lives_beside_the_service_state(self):
         self.tool("record_prediction", claim="x", confidence=0.5)
         self.assertTrue((self.base / "state" / "metacog.json").exists())
