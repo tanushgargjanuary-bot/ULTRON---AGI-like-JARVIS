@@ -9,6 +9,7 @@ import marshal
 from pathlib import Path
 from typing import Any
 
+from core.undo import push_file_write_undo, push_undo, snapshot_file
 from custom_jarvis.evidence import (
     MAX_FILE_BYTES,
     BackupManager,
@@ -256,6 +257,10 @@ class EvidenceEngine:
                 )
         else:
             definition = self.registry.get(requested_name)
+            undoable_raw = False
+            before_raw = None
+            if name == "write_file" and backup_id is None and isinstance(args.get("path"), str):
+                undoable_raw, before_raw = snapshot_file(Path(args["path"]))
             if (
                 definition
                 and name in {"execute_command", "run_shell"}
@@ -303,6 +308,19 @@ class EvidenceEngine:
                         verification="verified",
                         evidence="File read-back matches requested text",
                     )
+                if backup_id and self.workspace is not None:
+                    backups = self.backups
+                    ws = self.workspace
+                    bid = backup_id
+                    fname = target.name
+
+                    def _undo_custom_backup() -> str:
+                        restored = backups.restore(bid, ws)
+                        return f"Restored '{Path(restored['path']).name}'."
+
+                    push_undo(f"custom write {fname}", _undo_custom_backup)
+                elif undoable_raw:
+                    push_file_write_undo(f"custom write {target.name}", target, before_raw)
             except (OSError, UnicodeError, ValueError, KeyError) as exc:
                 result.success = False
                 result.error = f"Write executed but verification failed: {exc}"

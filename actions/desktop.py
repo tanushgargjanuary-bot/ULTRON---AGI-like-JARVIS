@@ -5,7 +5,8 @@
 The wallpaper can be set from a file or a web address and read back. The Desktop can be listed,
 sorted into folders, archived and summarised. `desktop_control` is the entry point, with an
 `action`. Programs and shortcuts (`_SKIP_EXTENSIONS`) are left where they are when sorting or
-archiving. Unlike the file tool's `organize_desktop`, nothing here registers an undo.
+archiving. Mutating actions (`organize`, `clean`, and `wallpaper` when the previous wallpaper is
+known) register an undo with `core.undo`.
 """
 
 import os
@@ -20,6 +21,7 @@ from datetime import datetime
 from urllib.parse import urlsplit
 
 from core import applescript, failures, outcome
+from core.undo import push_undo
 
 # pyautogui is gone from this file along with the generated-code sandbox that
 # was the only thing using it — see the note below. Nothing here drives the
@@ -233,6 +235,12 @@ def set_wallpaper(image_path: str) -> str:
     Linux setups — this says `unverified` rather than guessing, because
     "I set it and cannot confirm" is true and "Wallpaper set" would not be.
     """
+    before_reading = get_current_wallpaper()
+    before_path = (
+        before_reading.split(":", 1)[1].strip()
+        if before_reading.startswith("Current wallpaper:")
+        else ""
+    )
     applied = _apply_wallpaper(image_path)
     name = Path(image_path).name
 
@@ -240,6 +248,18 @@ def set_wallpaper(image_path: str) -> str:
     # the operating system at all — a missing file, an unsupported format.
     if not applied.startswith("Wallpaper set"):
         return outcome.failed("set_wallpaper", applied, image=name)
+
+    if before_path:
+        old_file = Path(before_path)
+        try:
+            changed = old_file.exists() and old_file.resolve() != Path(image_path).expanduser().resolve()
+        except OSError:
+            changed = False
+        if changed:
+            push_undo(
+                f"wallpaper → {name}",
+                lambda old=str(old_file): (_apply_wallpaper(old), f"Wallpaper restored to {Path(old).name}.")[1],
+            )
 
     reading = get_current_wallpaper()
     if not reading.startswith("Current wallpaper:"):
@@ -378,17 +398,44 @@ _SKIP_EXTENSIONS = {
 }
 
 
+def _register_move_undo(label: str, journal: list[tuple[Path, Path]], cleanup_dirs: set[Path]) -> None:
+    entries = tuple(journal)
+    dirs = tuple(cleanup_dirs)
+
+    def _undo_moves() -> str:
+        restored = 0
+        for origin, moved_to in entries:
+            try:
+                if moved_to.exists() and not origin.exists():
+                    origin.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(moved_to), str(origin))
+                    restored += 1
+            except Exception as e:
+                print(f"[Desktop] undo move: {moved_to.name}: {e}")
+        for folder in dirs:
+            try:
+                if folder.exists() and folder.is_dir() and not any(folder.iterdir()):
+                    folder.rmdir()
+            except Exception:
+                pass
+        return f"{restored} file(s) put back on the desktop."
+
+    push_undo(label, _undo_moves)
+
+
 def organize_desktop(mode: str = "by_type") -> str:
     """Sort the loose Desktop files into folders by type or, with `mode="by_date"`, by month
     (`YYYY-MM`).
 
     Folders, hidden files and the programs and shortcuts in `_SKIP_EXTENSIONS` are skipped, and so
     is a file whose name already exists in the target folder. Reports how many moved, listing the
-    first eight. No undo is registered.
+    first eight, and registers an undo to move them back.
     """
     desktop       = _get_desktop()
     skip_exts     = _SKIP_EXTENSIONS.get(_OS, set())
     moved, skipped = [], []
+    journal: list[tuple[Path, Path]] = []
+    created_dirs: set[Path] = set()
 
     for item in desktop.iterdir():
         if item.is_dir() or item.name.startswith("."):
@@ -408,15 +455,25 @@ def organize_desktop(mode: str = "by_type") -> str:
                     break
 
         target_dir = desktop / folder_name
+        existed_dir = target_dir.exists()
         target_dir.mkdir(exist_ok=True)
         new_path = target_dir / item.name
 
         if new_path.exists():
+            if not existed_dir and not any(target_dir.iterdir()):
+                target_dir.rmdir()
             skipped.append(item.name)
             continue
 
+        origin = item.resolve()
         shutil.move(str(item), str(new_path))
+        journal.append((origin, new_path.resolve()))
+        if not existed_dir:
+            created_dirs.add(target_dir.resolve())
         moved.append(f"{item.name} → {folder_name}/")
+
+    if journal:
+        _register_move_undo(f"organized the desktop ({len(journal)} files)", journal, created_dirs)
 
     result = f"Desktop organized ({mode}): {len(moved)} files moved."
     if moved:
@@ -457,15 +514,18 @@ def list_desktop() -> str:
 
 def clean_desktop() -> str:
     """Move all loose Desktop files into a dated folder, `Desktop Archive <date>`, skipping programs
-    and shortcuts and names that already exist there. Returns how many were moved.
+    and shortcuts and names that already exist there. Returns how many were moved and registers an
+    undo to move them back.
     """
     desktop     = _get_desktop()
     skip_exts   = _SKIP_EXTENSIONS.get(_OS, set())
     today       = datetime.now().strftime("%Y-%m-%d")
     archive_dir = desktop / f"Desktop Archive {today}"
+    archive_existed = archive_dir.exists()
     archive_dir.mkdir(exist_ok=True)
 
     moved = 0
+    journal: list[tuple[Path, Path]] = []
     for item in desktop.iterdir():
         if item.is_dir() or item.name.startswith("."):
             continue
@@ -473,8 +533,16 @@ def clean_desktop() -> str:
             continue
         new_path = archive_dir / item.name
         if not new_path.exists():
+            origin = item.resolve()
             shutil.move(str(item), str(new_path))
+            journal.append((origin, new_path.resolve()))
             moved += 1
+
+    if journal:
+        cleanup = set() if archive_existed else {archive_dir.resolve()}
+        _register_move_undo(f"cleaned the desktop ({len(journal)} files)", journal, cleanup)
+    elif not archive_existed and not any(archive_dir.iterdir()):
+        archive_dir.rmdir()
 
     return f"Desktop cleaned: {moved} files archived to '{archive_dir.name}'."
 

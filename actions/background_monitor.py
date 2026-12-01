@@ -8,6 +8,7 @@ import re
 from datetime import datetime
 
 from core import failures
+from core.undo import push_undo
 
 
 # ── Blocked categories (never monitor regardless of what user says) ────────────
@@ -74,8 +75,28 @@ def add_monitor(topic: str) -> str:
         _save(monitors)
     except OSError as error:
         return f"I could not save that, so I am not monitoring {topic}: {error}"
+
+    def _undo_add() -> str:
+        current = _load()
+        if slug not in current:
+            return f"'{topic}' is no longer monitored."
+        current.pop(slug)
+        _save(current)
+        return f"Stopped monitoring: {topic}."
+
+    push_undo(f"monitor '{topic}'", _undo_add)
     print(f"[Monitor] ➕ Added: {topic}")
     return f"Now monitoring: {topic}"
+
+
+def _register_restore_monitor(key: str, removed_entry: dict, label: str) -> None:
+    def _undo_remove() -> str:
+        current = _load()
+        current[key] = dict(removed_entry)
+        _save(current)
+        return f"Restored monitoring: {label}."
+
+    push_undo(f"stop monitoring '{label}'", _undo_remove)
 
 
 def remove_monitor(topic: str) -> str:
@@ -87,21 +108,25 @@ def remove_monitor(topic: str) -> str:
     # exact slug match first
     slug = _slug(topic)
     if slug in monitors:
-        label = monitors.pop(slug)["topic"]
+        removed_entry = dict(monitors.pop(slug))
+        label = removed_entry["topic"]
         try:
             _save(monitors)
         except OSError as error:
             return f"I could not save that, so I have not stopped monitoring {label}: {error}"
+        _register_restore_monitor(slug, removed_entry, label)
         return f"Stopped monitoring: {label}"
     # partial match fallback
     for key, val in list(monitors.items()):
         if topic in val.get("topic", "").lower():
-            label = monitors.pop(key)["topic"]
+            removed_entry = dict(monitors.pop(key))
+            label = removed_entry["topic"]
             try:
                 _save(monitors)
             except OSError as error:
                 return (f"I could not save that, so I have not stopped monitoring "
                         f"{label}: {error}")
+            _register_restore_monitor(key, removed_entry, label)
             return f"Stopped monitoring: {label}"
     return f"Not found in monitored topics: {topic}"
 

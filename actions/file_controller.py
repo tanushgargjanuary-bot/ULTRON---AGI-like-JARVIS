@@ -23,7 +23,7 @@ except ImportError:
     _SEND2TRASH = False
 
 from core import failures
-from core.undo import push_undo
+from core.undo import push_file_write_undo, push_undo, snapshot_file
 
 _OS = platform.system()  # "Windows" | "Darwin" | "Linux"
 
@@ -463,17 +463,14 @@ def create_file(path: str, name: str = "", content: str = "") -> str:
         if not _is_safe_path(target):
             return _denial_message(target)
         target.parent.mkdir(parents=True, exist_ok=True)
-        existed = target.exists()
-        previous = None
-        if existed:
-            try:
-                previous = target.read_text(encoding="utf-8", errors="ignore")
-            except Exception:
-                previous = None
+        undoable, previous = snapshot_file(target, max_bytes=_UNDO_CONTENT_LIMIT)
         target.write_text(content, encoding="utf-8")
-        push_undo(f"created {target.name}",
-                  _undo_write(target, previous) if existed else _undo_create(target))
-        return f"File created: {target.name}"
+        if undoable:
+            push_file_write_undo(f"created {target.name}", target, previous, verify_unchanged=False)
+            return f"File created: {target.name}"
+        return (f"File created: {target.name}. "
+                f"(Too large to keep a copy of the old contents, so this one "
+                f"cannot be undone.)")
     except Exception as e:
         return f"Could not create file: {e}"
 

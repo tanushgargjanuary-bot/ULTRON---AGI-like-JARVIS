@@ -13,6 +13,12 @@ import re
 import time
 from pathlib import Path
 
+# Model choice lives in core/gemini.py, and so does the timeout and the
+# fallback ladder. Writing a model name here is what left this file hanging
+# forever whenever that one alias was unwell.
+from core import gemini
+from core.undo import push_file_write_undo, snapshot_file
+
 
 def get_base_dir():
     """The folder the program runs from: next to the executable when frozen into one, otherwise the
@@ -26,10 +32,6 @@ BASE_DIR           = get_base_dir()
 API_CONFIG_PATH    = BASE_DIR / "config" / "api_keys.json"
 DESKTOP            = Path.home() / "Desktop"
 MAX_BUILD_ATTEMPTS = 3
-# Model choice lives in core/gemini.py, and so does the timeout and the
-# fallback ladder. Writing a model name here is what left this file hanging
-# forever whenever that one alias was unwell.
-from core import gemini
 
 
 def _get_api_key() -> str:
@@ -92,10 +94,13 @@ def _read_file(file_path: str) -> tuple[str, str]:
         return "", f"Could not read file: {e}"
 
 
-def _save_file(path: Path, content: str) -> str:
+def _save_file(path: Path, content: str, *, record_undo: bool = True, label: str = "") -> str:
     try:
+        undoable, before = snapshot_file(path) if record_undo else (False, None)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
+        if record_undo and undoable:
+            push_file_write_undo(label or f"save code {path.name}", path, before)
         return f"Saved to: {path}"
     except Exception as e:
         return f"Could not save: {e}"
@@ -184,7 +189,14 @@ def _detect_intent(description: str, file_path: str, code: str) -> str:
         return "explain"
     return "write"
 
-def _write(description: str, language: str, output_path: str, player=None) -> tuple[str, Path]:
+def _write(
+    description: str,
+    language: str,
+    output_path: str,
+    player=None,
+    *,
+    record_undo: bool = True,
+) -> tuple[str, Path]:
     """Ask Gemini for code that does what a description says (code only, commented, with error
     handling), clean it, save it, and return (code, path).
     """
@@ -207,7 +219,7 @@ Code:"""
     response = model.generate_content(prompt)
     code     = _clean_code(response.text)
     path     = _resolve_save_path(output_path, lang)
-    _save_file(path, code)
+    _save_file(path, code, record_undo=record_undo, label=f"write code {path.name}")
     return code, path
 
 
@@ -289,9 +301,11 @@ def _build(description, language, output_path, args, timeout, speak=None, player
         player.write_log("[Code] Build started...")
 
     lang = language or "python"
+    target_hint = _resolve_save_path(output_path, lang)
+    undoable, before = snapshot_file(target_hint)
 
     try:
-        code, path = _write(description, lang, output_path, player)
+        code, path = _write(description, lang, output_path, player, record_undo=False)
         print(f"[Code] ✅ Written: {path}")
     except Exception as e:
         msg = f"Could not write initial code: {e}"
@@ -307,6 +321,8 @@ def _build(description, language, output_path, args, timeout, speak=None, player
         last_output = _run_file(path, args, timeout)
 
         if not _has_error(last_output):
+            if undoable:
+                push_file_write_undo(f"build code {path.name}", path, before)
             msg = (
                 f"Build complete, sir. "
                 f"The code is working after {attempt} attempt{'s' if attempt > 1 else ''}. "
@@ -321,11 +337,16 @@ def _build(description, language, output_path, args, timeout, speak=None, player
 
         try:
             code = _fix_code(code, last_output, description)
-            _save_file(path, code)
+            _save_file(path, code, record_undo=False)
         except Exception as e:
+            if undoable and path.exists():
+                push_file_write_undo(f"build code {path.name}", path, before)
             msg = f"Could not fix code on attempt {attempt}: {e}"
             if speak: speak(msg)
             return msg
+
+    if undoable and path.exists():
+        push_file_write_undo(f"build code {path.name}", path, before)
 
     msg = (
         f"I was unable to build a working version after {MAX_BUILD_ATTEMPTS} attempts, sir. "
@@ -382,7 +403,8 @@ Updated code:"""
     except Exception as e:
         return f"Could not edit code: {e}"
 
-    status = _save_file(Path(file_path), edited)
+    target_path = Path(file_path)
+    status = _save_file(target_path, edited, label=f"edit code {target_path.name}")
     print(f"[Code] ✅ Edited: {file_path}")
     return f"File edited. {status}\n\nPreview:\n{_preview(edited)}"
 
@@ -477,7 +499,7 @@ Optimized code:"""
     else:
         save_path = _resolve_save_path(output_path, lang)
 
-    status = _save_file(save_path, optimized)
+    status = _save_file(save_path, optimized, label=f"optimize code {save_path.name}")
     print(f"[Code] ✅ Optimized: {save_path}")
 
     original_lines  = len(code.splitlines())
@@ -565,7 +587,7 @@ Be specific and actionable. If you see an error message, quote it exactly."""
             if code_match:
                 fixed_code = code_match.group(1).strip()
                 save_path  = Path(file_path)
-                _save_file(save_path, fixed_code)
+                _save_file(save_path, fixed_code, label=f"fix code {save_path.name}")
                 analysis += f"\n\n✅ Fixed code has been saved to: {file_path}"
                 print(f"[Code] ✅ Fixed code saved: {file_path}")
 

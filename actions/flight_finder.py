@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from config import is_windows, is_mac, is_linux
+from core.undo import push_file_write_undo, snapshot_file
 
 def _get_base_dir() -> Path:
     if getattr(sys, "frozen", False):
@@ -310,7 +311,10 @@ def _save_to_desktop(content: str, origin: str, destination: str) -> str:
     desktop.mkdir(parents=True, exist_ok=True)
     filepath = desktop / filename
 
+    undoable, before = snapshot_file(filepath)
     filepath.write_text(content, encoding="utf-8")
+    if undoable:
+        push_file_write_undo(f"saved flights to {filepath.name}", filepath, before)
     print(f"[FlightFinder] 💾 Saved: {filepath}")
 
     try:

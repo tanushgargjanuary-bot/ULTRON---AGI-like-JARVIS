@@ -1565,3 +1565,16 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Not verified.** The hosted required checks had not run on the merge commit when this record was written; the local Windows `UnicodeDecodeError` in `test_automatic_session_summary_storage_is_disabled` persists and is unrelated (it fails the same way on untouched `main`).
 
 ---
+## 2026-12-01 — PR #59 merged up to main a second time (b1929db)
+
+**Asked for.** Merge, and do everything possible.
+
+**What changed.** PR #21 landed as `b1929db`, which put `feat/issue-5-undo` back into conflict. Merging main in again was mechanical: the generated `docs/MAP.md` was regenerated, and `log.txt` plus `docs/engineering/SESSION_LOG.md` were resolved by keeping both sides, so neither this branch's undo record nor main's PR #21 record was dropped. The code merged cleanly.
+
+**Safety boundary.** No force-push, no rewrite. Both log files keep both entries; the first parent of the merge commit stays `44dd3df`, so `git revert -m 1 <merge>` is the rollback path.
+
+**Evidence.** `scripts/fast_verify.py`: PASS, 6/6, 0 provider requests. `scripts/lint_ratchet.py --base origin/main`: OK. `docs/MAP.md` regenerated with 0 conflict markers.
+
+**Not verified.** The hosted required checks had not run on this merge commit when this record was written.
+
+---

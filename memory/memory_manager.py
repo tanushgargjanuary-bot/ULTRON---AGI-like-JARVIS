@@ -359,6 +359,47 @@ def update_memory(memory_update: dict) -> dict:
         return memory
 
 
+def update_memory_with_undo(memory_update: dict) -> dict:
+    """Merge a memory update and register a shared undo entry to revert it."""
+    if not isinstance(memory_update, dict) or not memory_update:
+        return load_memory()
+    snapshots: list[tuple[str, str, bool, object]] = []
+    with _write_lock:
+        before = load_memory()
+        for cat, items in memory_update.items():
+            if not isinstance(items, dict):
+                continue
+            cat_map = before.get(cat)
+            for k in items:
+                had = isinstance(cat_map, dict) and k in cat_map
+                prev = (
+                    dict(cat_map[k]) if had and isinstance(cat_map[k], dict)
+                    else (cat_map[k] if had else None)
+                )
+                snapshots.append((str(cat), str(k), had, prev))
+    saved = update_memory(memory_update)
+    changed = any(
+        (saved.get(cat) if isinstance(saved.get(cat), dict) else {}).get(k)
+        != (before.get(cat) if isinstance(before.get(cat), dict) else {}).get(k)
+        for cat, k, _, _ in snapshots
+    )
+    if snapshots and changed:
+        from core.undo import push_undo
+
+        label_keys = ", ".join(k for _, k, _, _ in snapshots[:3])
+
+        def _undo_memory() -> str:
+            for cat, k, had, prev in snapshots:
+                if not had:
+                    forget(k, cat)
+                else:
+                    update_memory({cat: {k: prev}})
+            return f"Reverted memory entry ({label_keys})."
+
+        push_undo(f"remember '{label_keys}'", _undo_memory)
+    return saved
+
+
 def _record_changes(rows: list) -> None:
     """Newest first, bounded. A history that grows without a limit is a disk leak."""
     if not rows:

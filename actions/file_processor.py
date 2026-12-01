@@ -26,7 +26,7 @@ from pathlib import Path
 from datetime import datetime
 import hashlib
 
-from core.undo import push_undo
+from core.undo import push_file_write_undo, push_undo, snapshot_file
 # Model choice, timeout and fallback ladder all live in core/gemini.py.
 from core import gemini
 
@@ -87,6 +87,15 @@ def _write_text_output(path: Path, text: str, encoding: str = "utf-8") -> None:
         else:
             target.write_bytes(before)
         raise RuntimeError("could not register undo; the output write was rolled back")
+
+
+def _write_output_with_undo(out: Path, label: str, writer_fn) -> None:
+    """Run `writer_fn()` to produce `out` and register a conflict-safe undo entry."""
+    target = Path(out)
+    undoable, before = snapshot_file(target, max_bytes=_MAX_UNDO_SNAPSHOT)
+    writer_fn()
+    if undoable and target.is_file():
+        push_file_write_undo(label, target, before, push_fn=push_undo)
 
 
 def _get_api_key() -> str:
@@ -208,7 +217,11 @@ def _process_image(path: Path, action: str, params: dict, speak=None) -> str:
             else:
                 return "Please specify width, height, or scale."
             out = _output_path(path, f"resized_{new_size[0]}x{new_size[1]}")
-            img.resize(new_size, Image.LANCZOS).save(out)
+            _write_output_with_undo(
+                out,
+                f"resize image {out.name}",
+                lambda: img.resize(new_size, Image.LANCZOS).save(out),
+            )
             return f"Resized from {w}x{h} to {new_size[0]}x{new_size[1]}. Saved: {out.name}"
         except Exception as e:
             return f"Resize failed: {e}"
@@ -221,7 +234,11 @@ def _process_image(path: Path, action: str, params: dict, speak=None) -> str:
         try:
             img = Image.open(path).convert("RGB") if fmt == "jpg" else Image.open(path)
             out = _output_path(path, "converted", f".{fmt}")
-            img.save(out, pil_fmt)
+            _write_output_with_undo(
+                out,
+                f"convert image {out.name}",
+                lambda: img.save(out, pil_fmt),
+            )
             return f"Converted to {fmt.upper()}. Saved: {out.name}"
         except Exception as e:
             return f"Convert failed: {e}"
@@ -231,7 +248,11 @@ def _process_image(path: Path, action: str, params: dict, speak=None) -> str:
         try:
             img = Image.open(path).convert("RGB")
             out = _output_path(path, f"compressed_q{quality}", ".jpg")
-            img.save(out, "JPEG", quality=quality, optimize=True)
+            _write_output_with_undo(
+                out,
+                f"compress image {out.name}",
+                lambda: img.save(out, "JPEG", quality=quality, optimize=True),
+            )
             before = _file_size_str(path)
             after  = _file_size_str(out)
             return f"Compressed: {before} → {after}. Saved: {out.name}"
@@ -339,7 +360,7 @@ def _process_pdf(path: Path, action: str, params: dict, speak=None) -> str:
                 if para.strip():
                     doc.add_paragraph(para.strip())
             out = _output_path(path, "converted", ".docx")
-            doc.save(out)
+            _write_output_with_undo(out, f"convert PDF to {out.name}", lambda: doc.save(out))
             return f"Converted to Word document. Saved: {out.name}"
         except ImportError:
             return "python-docx not installed. Run: pip install python-docx"
@@ -462,13 +483,22 @@ def _process_data(path: Path, file_type: str, action: str,
         try:
             if fmt == "csv":
                 out = _output_path(path, "converted", ".csv")
-                df.to_csv(out, index=False, encoding="utf-8")
+                _write_output_with_undo(
+                    out, f"convert data to {out.name}",
+                    lambda: df.to_csv(out, index=False, encoding="utf-8"),
+                )
             elif fmt == "xlsx":
                 out = _output_path(path, "converted", ".xlsx")
-                df.to_excel(out, index=False)
+                _write_output_with_undo(
+                    out, f"convert data to {out.name}",
+                    lambda: df.to_excel(out, index=False),
+                )
             elif fmt == "json":
                 out = _output_path(path, "converted", ".json")
-                df.to_json(out, orient="records", force_ascii=False, indent=2)
+                _write_output_with_undo(
+                    out, f"convert data to {out.name}",
+                    lambda: df.to_json(out, orient="records", force_ascii=False, indent=2),
+                )
             return f"Converted to {fmt.upper()}. Saved: {out.name}"
         except Exception as e:
             return f"Convert failed: {e}"
@@ -486,7 +516,10 @@ def _process_data(path: Path, file_type: str, action: str,
             elif condition == "lt":       filtered = df[df[col] < float(value)]
             else:                         filtered = df[df[col] == value]
             out = _output_path(path, "filtered", ".csv")
-            filtered.to_csv(out, index=False)
+            _write_output_with_undo(
+                out, f"filter data to {out.name}",
+                lambda: filtered.to_csv(out, index=False),
+            )
             return f"Filtered: {len(filtered)} rows match. Saved: {out.name}"
         except Exception as e:
             return f"Filter failed: {e}"
@@ -497,7 +530,10 @@ def _process_data(path: Path, file_type: str, action: str,
         try:
             sorted_df = df.sort_values(col, ascending=asc)
             out = _output_path(path, "sorted", path.suffix)
-            sorted_df.to_csv(out, index=False)
+            _write_output_with_undo(
+                out, f"sort data to {out.name}",
+                lambda: sorted_df.to_csv(out, index=False),
+            )
             return f"Sorted by '{col}'. Saved: {out.name}"
         except Exception as e:
             return f"Sort failed: {e}"
@@ -550,7 +586,10 @@ def _process_json(path: Path, action: str, params: dict, speak=None) -> str:
             if isinstance(data, list):
                 df  = pd.DataFrame(data)
                 out = _output_path(path, "converted", ".csv")
-                df.to_csv(out, index=False)
+                _write_output_with_undo(
+                    out, f"convert JSON to {out.name}",
+                    lambda: df.to_csv(out, index=False),
+                )
                 return f"Converted to CSV. Saved: {out.name}"
             return "JSON must be an array of objects to convert to CSV."
         except ImportError:
@@ -668,7 +707,10 @@ def _process_audio(path: Path, action: str, params: dict, speak=None) -> str:
             from pydub import AudioSegment
             audio = AudioSegment.from_file(path)
             out   = _output_path(path, "converted", f".{fmt}")
-            audio.export(out, format=fmt)
+            _write_output_with_undo(
+                out, f"convert audio to {out.name}",
+                lambda: audio.export(out, format=fmt),
+            )
             return f"Converted to {fmt.upper()}. Saved: {out.name}"
         except ImportError:
             return "pydub not installed. Run: pip install pydub"
@@ -684,7 +726,10 @@ def _process_audio(path: Path, action: str, params: dict, speak=None) -> str:
             end_ms  = int(end * 1000)   if end   else len(audio)
             trimmed = audio[int(start * 1000):end_ms]
             out     = _output_path(path, f"trim_{int(start)}s_{int(end)}s")
-            trimmed.export(out, format=path.suffix.lstrip("."))
+            _write_output_with_undo(
+                out, f"trim audio to {out.name}",
+                lambda: trimmed.export(out, format=path.suffix.lstrip(".")),
+            )
             return f"Trimmed audio ({int(start)}s–{int(end)}s). Saved: {out.name}"
         except ImportError:
             return "pydub not installed."
@@ -733,9 +778,13 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found. Install ffmpeg to extract audio."
         out = _output_path(path, "audio", ".mp3")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), "-q:a", "0", "-map", "a", str(out), "-y"],
-                capture_output=True, timeout=300
+            _write_output_with_undo(
+                out,
+                f"extract audio {out.name}",
+                lambda: subprocess.run(
+                    ["ffmpeg", "-i", str(path), "-q:a", "0", "-map", "a", str(out), "-y"],
+                    capture_output=True, timeout=300
+                ),
             )
             return f"Audio extracted. Saved: {out.name}"
         except Exception as e:
@@ -752,7 +801,11 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             if end:
                 cmd += ["-to", str(end)]
             cmd += ["-c", "copy", str(out), "-y"]
-            subprocess.run(cmd, capture_output=True, timeout=600)
+            _write_output_with_undo(
+                out,
+                f"trim video {out.name}",
+                lambda: subprocess.run(cmd, capture_output=True, timeout=600),
+            )
             return f"Trimmed video saved: {out.name}"
         except Exception as e:
             return f"Trim failed: {e}"
@@ -763,10 +816,14 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found."
         out = _output_path(path, f"frame_{timestamp.replace(':', '')}", ".jpg")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), "-ss", timestamp,
-                 "-vframes", "1", str(out), "-y"],
-                capture_output=True, timeout=30
+            _write_output_with_undo(
+                out,
+                f"extract frame {out.name}",
+                lambda: subprocess.run(
+                    ["ffmpeg", "-i", str(path), "-ss", timestamp,
+                     "-vframes", "1", str(out), "-y"],
+                    capture_output=True, timeout=30
+                ),
             )
             return f"Frame extracted at {timestamp}. Saved: {out.name}"
         except Exception as e:
@@ -778,12 +835,16 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found."
         out = _output_path(path, f"compressed_crf{crf}", ".mp4")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path),
-                 "-c:v", "libx264", "-crf", str(crf),
-                 "-preset", "medium", "-c:a", "copy",
-                 str(out), "-y"],
-                capture_output=True, timeout=1800
+            _write_output_with_undo(
+                out,
+                f"compress video {out.name}",
+                lambda: subprocess.run(
+                    ["ffmpeg", "-i", str(path),
+                     "-c:v", "libx264", "-crf", str(crf),
+                     "-preset", "medium", "-c:a", "copy",
+                     str(out), "-y"],
+                    capture_output=True, timeout=1800
+                ),
             )
             before = _file_size_str(path)
             after  = _file_size_str(out)
@@ -818,9 +879,13 @@ def _process_video(path: Path, action: str, params: dict, speak=None) -> str:
             return "ffmpeg not found."
         out = _output_path(path, "converted", f".{fmt}")
         try:
-            subprocess.run(
-                ["ffmpeg", "-i", str(path), str(out), "-y"],
-                capture_output=True, timeout=1800
+            _write_output_with_undo(
+                out,
+                f"convert video {out.name}",
+                lambda: subprocess.run(
+                    ["ffmpeg", "-i", str(path), str(out), "-y"],
+                    capture_output=True, timeout=1800
+                ),
             )
             return f"Converted to {fmt.upper()}. Saved: {out.name}"
         except Exception as e:
@@ -854,9 +919,41 @@ def _process_archive(path: Path, action: str, params: dict, speak=None) -> str:
 
     if action == "extract":
         dest = Path(params.get("destination", str(path.parent / path.stem)))
+        existed_dest = dest.exists()
+        pre_existing = {p.resolve() for p in dest.rglob("*")} if existed_dest else set()
         dest.mkdir(parents=True, exist_ok=True)
         try:
             shutil.unpack_archive(path, dest)
+            created = sorted(
+                (p.resolve() for p in dest.rglob("*") if p.resolve() not in pre_existing),
+                key=lambda p: len(p.parts),
+                reverse=True,
+            )
+            if created or not existed_dest:
+                def _undo_extract(items=tuple(created), root=dest.resolve(), root_existed=existed_dest) -> str:
+                    removed = 0
+                    for entry in items:
+                        try:
+                            if entry.is_file() or entry.is_symlink():
+                                entry.unlink()
+                                removed += 1
+                        except OSError:
+                            pass
+                    for entry in items:
+                        try:
+                            if entry.is_dir() and not any(entry.iterdir()):
+                                entry.rmdir()
+                        except OSError:
+                            pass
+                    if not root_existed:
+                        try:
+                            if root.is_dir() and not any(root.iterdir()):
+                                root.rmdir()
+                        except OSError:
+                            pass
+                    return f"Removed {removed} extracted file(s) from {root.name}/."
+
+                push_undo(f"extract {path.name}", _undo_extract)
             return f"Extracted to: {dest}"
         except Exception as e:
             return f"Extract failed: {e}"
