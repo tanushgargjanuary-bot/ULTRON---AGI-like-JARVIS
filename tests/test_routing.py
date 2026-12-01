@@ -268,7 +268,11 @@ class RoutingTableTests(unittest.TestCase):
             route, requests=0, tokens=30, input_tokens=20, output_tokens=10
         )
         self.assertEqual(result, {"priced": True})
-        self.assertEqual(calls, [("Groq", "llama-70b", 20, 10)])
+        value.record_use(route, requests=0, tokens=0, units={"reported_total_tokens": 0})
+        self.assertEqual(calls, [
+            ("Groq", "llama-70b", 20, 10),
+            ("Groq", "llama-70b", 0, 0),
+        ])
 
     def test_describe_mentions_each_purpose_and_raw_usage_vector(self):
         value = self.build()
