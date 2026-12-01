@@ -9,6 +9,8 @@ passed a syntax check and did nothing when used.
 
 **Check the live next-action list:** read [`docs/NEXT_CHECKPOINTS.md`](docs/NEXT_CHECKPOINTS.md), then recheck the live refs, PRs, branch protection, and Actions before taking any listed action. The checkpoint is a snapshot, not permission to add product scope.
 
+**AES task contract:** read [`.aes/manifest.yml`](.aes/manifest.yml) and [`docs/AES-ADOPTION.md`](docs/AES-ADOPTION.md) for task scope, protected paths, and the integration boundary. AES is additive; this repository's evidence-first rules, proof gates, owner decisions, and local governance take precedence.
+
 **Mandatory documentation and repository maintenance:** before medium or large work, read [`docs/AGENT_MAINTENANCE.md`](docs/AGENT_MAINTENANCE.md). Classify the task, review every relevant documentation surface, update the current handoff, and perform the safe cleanup/structure review before declaring the task complete. This is a required part of the work, not an optional final suggestion.
 
 

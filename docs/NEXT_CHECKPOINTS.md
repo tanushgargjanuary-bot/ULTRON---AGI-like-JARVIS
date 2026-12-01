@@ -1,6 +1,14 @@
 # ULTRON — current next actions
 
-**Snapshot date:** 2026-11-29
+> **Current operating snapshot — 2026-11-30.** Live state checked after PR #52 merged. Recheck before acting.
+>
+> - `main` at start of AES adoption: `5029b1208ea30da3e1bb45da3d1e468feedde39e`.
+> - PR #52 (Antigravity CLI handoff) merged as that commit. PR #53 (AES task-contract adoption) is open; head `ce27e69401fb15f389a6d0cd66a6886d445e4d0e`; fast branch checks were in progress at the time of this snapshot.
+> - Latest main fast gate passed [46303920330](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46303920330); archive check passed [46303720345](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46303720345); full verify [46303720340](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46303720340) was still running.
+> - PR #21 remains open but is 106 commits behind main and its verify run failed; do not merge as-is. PR #41 remains open, is 82 commits behind, and is not mergeable; its Pillow 13 update drops Python 3.10 support and its broad SDK/dependency ranges need compatibility review.
+> - Owner-machine hardware/provider checks remain unverified. No AOC MCP runtime or native harness adapter is enabled by the AES adoption.
+>
+**Historical snapshot date:** 2026-11-29
 **Main commit inspected:** `51990d545e27354cea134a50d89f83f7f1f60b27`
 **Permanent integration branch:** `main`
 **Important:** this is a dated snapshot. Re-read live branches, PRs, protection and Actions before acting.

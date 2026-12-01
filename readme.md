@@ -179,3 +179,8 @@ python scripts/verify.py
 <div align="center">
   <sub>Built with ❤️ and verified with empirical test automation on native desktop systems.</sub>
 </div>
+
+
+## Agent task contract
+
+AI agents must read [the repository AES adoption guide](docs/AES-ADOPTION.md) and [the manifest](.aes/manifest.yml) in addition to the rules in `AGENTS.md`. These documents do not replace ULTRON's proof gate, owner decisions, or local safety controls.

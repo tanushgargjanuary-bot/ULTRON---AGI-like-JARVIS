@@ -1478,6 +1478,18 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Limits.** This is a rules-and-documentation integration. It does not install Antigravity CLI, clone the repository to the owner's PC, measure RAM use, or prove that the owner has the CLI command available. Recheck exact branch/PR/CI state after this change is pushed.
 
 
+## 2026-11-30 — AES task-contract adoption
+
+**Asked for.** Apply the shared engineering standard across active repositories without weakening local security or governance.
+
+**What changed.** Added `.aes/manifest.yml` and `docs/AES-ADOPTION.md`; linked them from root `AGENTS.md`, `docs/INDEX.md`, and `readme.md`. The manifest uses the Advanced profile, one active task, required workspace isolation, protected high-risk paths, proposal-only integration, and owner approval gates.
+
+**Safety boundary.** No runtime code, dependencies, workflows, credentials, provider behavior, or owner data changed. AOC is not enabled. Existing proof gates, self-change referee, provider rules, archive protections, and owner-device consent remain authoritative.
+
+**GitHub state.** PR #53: https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/53. Base main at `5029b1208ea30da3e1bb45da3d1e468feedde39e`; head `ce27e69401fb15f389a6d0cd66a6886d445e4d0e`. Fast branch checks were in progress when this record was written. PR #52 (Antigravity CLI handoff) merged as `5029b1208ea30da3e1bb45da3d1e468feedde39e`.
+
+**Not verified.** No Antigravity CLI runtime, local MCP connection, owner device, RAM use, or native harness lifecycle adapter was tested. No runtime code changed.
+
 ---
 
 ## 2026-12-01 — Herdr Lead Architect bootstrap & `docs/AGY_CLI.md` update
