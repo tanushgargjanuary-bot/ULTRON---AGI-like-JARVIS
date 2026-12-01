@@ -134,6 +134,26 @@ class Calibration(Temp):
         self.assertIsNone(report["lower_bound"])
         self.assertIn("no resolved predictions", report["verdict"])
 
+    def test_coverage_reports_no_evidence_pending_and_resolved_domains(self):
+        pending = self.ledger.record_prediction("open", 0.5, "browser")
+        resolved = self.ledger.record_prediction("done", 0.8, "python")
+        self.ledger.resolve_prediction(resolved["id"], "correct")
+        report = self.ledger.coverage(["Windows", "browser", "python", "BROWSER"])
+        self.assertEqual(report["requested"], 3)
+        by_domain = {row["domain"]: row for row in report["domains"]}
+        self.assertEqual(by_domain["windows"]["status"], "no_evidence")
+        self.assertEqual(by_domain["browser"]["status"], "pending_only")
+        self.assertEqual(by_domain["browser"]["open"], 1)
+        self.assertEqual(by_domain["python"]["status"], "has_evidence")
+        self.assertEqual(by_domain["python"]["resolved"], 1)
+        self.assertEqual(pending["domain"], "browser")
+
+    def test_coverage_requires_a_bounded_non_empty_domain_list(self):
+        for domains in ([], [" "], ["python"] * 51, "python", [None]):
+            with self.subTest(domains=domains):
+                with self.assertRaises(ValueError):
+                    self.ledger.coverage(domains)
+
     def test_domains_are_kept_apart(self):
         row = self.ledger.record_prediction("x", 0.9, "windows")
         self.ledger.resolve_prediction(row["id"], "correct")
