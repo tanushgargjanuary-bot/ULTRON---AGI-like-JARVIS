@@ -68,12 +68,9 @@ class _FakeSTT:
 class RoutingRuntimeTests(unittest.TestCase):
     def test_gemini_live_usage_is_recorded_without_inventing_missing_breakdowns(self):
         from core.routing import QuotaLedger
-        from main import JarvisLive
+        from core.usage_accounting import gemini_live_usage_vector
 
         ledger = QuotaLedger(today=lambda: "2026-12-01")
-        live = object.__new__(JarvisLive)
-        live._get_quota_ledger = lambda: ledger
-        live.ui = MagicMock()
         usage = SimpleNamespace(
             prompt_token_count=20,
             tool_use_prompt_token_count=3,
@@ -86,7 +83,9 @@ class RoutingRuntimeTests(unittest.TestCase):
             ],
             response_tokens_details=[SimpleNamespace(modality="AUDIO", token_count=7)],
         )
-        asyncio.run(live._record_gemini_usage(usage))
+        vector = gemini_live_usage_vector(usage)
+        self.assertIsNotNone(vector)
+        ledger.record("gemini_live", **vector)
         row = ledger.snapshot()["gemini_live"]
         self.assertEqual(row["used_requests"], 1)
         self.assertEqual(row["used_tokens"], 30)
@@ -98,8 +97,6 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(row["usage_units"]["response_audio_tokens"], 7)
         self.assertEqual(row["usage_units"]["unclassified_prompt_tokens"], 2)
 
-        missing_ledger = QuotaLedger(today=lambda: "2026-12-01")
-        live._get_quota_ledger = lambda: missing_ledger
         missing = SimpleNamespace(
             prompt_token_count=10,
             response_token_count=4,
@@ -107,12 +104,14 @@ class RoutingRuntimeTests(unittest.TestCase):
             total_token_count=14,
             prompt_tokens_details=None,
         )
-        asyncio.run(live._record_gemini_usage(missing))
-        row = missing_ledger.snapshot()["gemini_live"]
-        self.assertEqual(row["used_requests"], 1)
-        self.assertEqual(row["used_tokens"], 14)
-        self.assertNotIn("unclassified_prompt_tokens", row["usage_units"])
-        self.assertEqual(row["usage_units"]["prompt_breakdown_available"], 0)
+        missing_vector = gemini_live_usage_vector(missing)
+        missing_ledger = QuotaLedger(today=lambda: "2026-12-01")
+        missing_ledger.record("gemini_live", **missing_vector)
+        missing_row = missing_ledger.snapshot()["gemini_live"]
+        self.assertEqual(missing_row["used_requests"], 1)
+        self.assertEqual(missing_row["used_tokens"], 14)
+        self.assertNotIn("unclassified_prompt_tokens", missing_row["usage_units"])
+        self.assertEqual(missing_row["usage_units"]["prompt_breakdown_available"], 0)
 
     def test_openai_usage_reporting_is_opt_in_for_compatible_endpoints(self):
         from providers.llm_openai import OpenAICompatLLM
