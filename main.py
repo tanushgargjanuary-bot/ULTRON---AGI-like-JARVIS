@@ -2205,7 +2205,16 @@ class JarvisLive:
                     self._clear_stall()
 
                     usage_metadata = getattr(response, "usage_metadata", None)
-                    if usage_metadata is not None:
+                    if usage_metadata is not None and any(
+                        getattr(usage_metadata, field, None)
+                        for field in (
+                            "prompt_token_count",
+                            "tool_use_prompt_token_count",
+                            "response_token_count",
+                            "thoughts_token_count",
+                            "total_token_count",
+                        )
+                    ):
                         self._pending_gemini_usage = usage_metadata
 
                     # ── Session resumption ───────────────────────────────────
