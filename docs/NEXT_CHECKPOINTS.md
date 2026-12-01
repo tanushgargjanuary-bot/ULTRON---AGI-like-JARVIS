@@ -35,11 +35,23 @@ This is hosted evidence only. It does not prove the owner's real audio, camera, 
 
 ### 1. Re-scope issue #3 before touching the router
 
-[Issue #3](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/3) opens with "`core/routing.py` is built, tested, and never called". At `85428e0` that is no longer true: `main.py` builds a `RoutingTable` and a `RoutedLLM` for the pipeline engine, and `core/routing_runtime.py` imports from `core.routing` directly. The issue's other named file, `core/intent_router`, is not in the tree.
+[Issue #3](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/3) opens with "`core/routing.py` is built, tested, and never called". At `0f8e7b1`, `main.py` builds `RoutingTable` and `RoutedLLM` for the pipeline engine, and passes the runtime to `PipelineEngine`. `core/gemini.py` and `actions/dev_agent.py` also request configured critic and evolution providers. The issue's other named intent-router module is not in the tree.
 
 - Decide what actually remains. The live path (`_engine_mode() != "pipeline"`) sets `_routing_runtime = None`, so routing covers the pipeline engine only.
-- The issue's proof asks for a console or `verification/` line naming the model each request took. That line was not found in this read; it is the part still worth doing.
-- Do not close the issue on this reading alone. The owner wrote it.
+- `RoutedLLM.select` and `RoutedLLM.chat` print and log `ROUTE: purpose=… model=…`. `tests/test_routing_runtime.py` checks the conversation, evolution and critic routes and their model lines. A new regression test checks that `main.py` keeps `RoutedLLM` connected to `PipelineEngine`.
+- `python -m unittest tests.test_routing_runtime -v` passed 17 tests on branch `feat/issue3-routing-proof`.
+- Local branch `feat/issue3-routing-proof` is based on `0f8e7b1`. Its proof and map-output changes are committed as `c39f482`; documentation changes are committed separately. No hosted CI result exists yet.
+- `python scripts/verify.py` ran 3,044 tests (44 skipped), 108 provider/UI checks, 1,000 offline stress scenarios and 15/15 seeded mutations. The map step then failed because the Windows CP1252 console could not print a Unicode arrow. After fixing that output path, four map tests, a direct map run, and the 6/6 fast gate passed. The full verifier was not rerun after this fix.
+- The code selects configured purpose slots. It does not measure provider prices or infer which model is cheapest. The issue's remaining cost claim needs the owner's provider/account details and an explicit choice of how a “cheap request” is identified. Do not close or call it cost-aware until this is resolved and `python scripts/verify.py` passes on the final change.
+
+### Branch scope: `feat/issue3-routing-proof`
+
+- Purpose: document and prove the existing issue #3 routing wiring, plus fix the Windows console encoding failure found by the local verifier. No product runtime behavior changed.
+- Changed files: `tests/test_routing_runtime.py`, `tests/test_map_claims.py`, `tests/test_proof_gate.py`, `tests/test_suite_assistant.py`, `scripts/map.py`, `CHANGELOG.md`, `log.txt`, `docs/MAP.md`, `docs/NEXT_CHECKPOINTS.md`, `docs/specifications/SYSTEM_OVERVIEW.md`, `docs/engineering/SESSION_LOG.md`.
+- Evidence: `python -m unittest tests.test_routing_runtime tests.test_map_claims tests.test_proof_gate tests.test_suite_assistant` passed 175 tests; `git diff --check` passed; `python scripts/map.py` and `python scripts/map.py --write` passed; `python scripts/fast_verify.py` passed 6/6 checks with 368 Python files parsed and no provider requests. A temporary removal of `self._routing_runtime = llm` made `test_application_wires_the_router_into_the_pipeline` fail, then `main.py` was restored.
+- Earlier full verifier on this tree before the map fix: 3,044 tests (44 skipped), 108/108 provider/UI checks, 1,000/1,000 stress scenarios, 15/15 seeded mutations; map stage failed on CP1252 output.
+- Remaining: hosted CI on this branch, live provider routing, rerun full `python scripts/verify.py` after the final commit, and owner definition of “cheap request.”
+- Next step for the next agent: review the diff, run the focused checks above, commit if coherent, then push/open a PR only with owner approval.
 
 ### 2. Reassess computer-awareness PR #21
 

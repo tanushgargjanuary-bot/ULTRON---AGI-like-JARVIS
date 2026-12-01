@@ -57,6 +57,16 @@ CHECKS
 NOT VERIFIED
   - Full scripts/verify.py and scripts/proof_gate.py were not run for this merge, and no hosted required check had run on the merge commit when this record was written.
   - No computer-use, OCR, or drive-wide file access was exercised against a real desktop.
+=== 2026-12-01 — issue #3 routing proof and Windows map output ===
+
+DONE
+  - On local branch feat/issue3-routing-proof based on 0f8e7b1, added a regression test for the main.py -> RoutedLLM -> PipelineEngine path and exact model logs for conversation, evolution and critic.
+  - Fixed Windows code-page failures in scripts/map.py and two tests; regenerated docs/MAP.md and updated the handoff records.
+  - Full verifier subchecks before the map fix: 3,044 tests (44 skipped), provider/UI 108/108, stress 1,000/1,000, seeded mutations 15/15. The map stage failed on CP1252 output. After the fix, map tests 4/4, direct map and map --write passed, diff check passed, and fast gate passed 6/6 (368 files; 0 provider requests). Full verifier not rerun after the fix.
+
+OPEN
+  - No hosted CI on this uncommitted branch. Live Gemini returned invalid-key errors; Ollama was down.
+  - Issue #3 still lacks a definition and evidence for "cheap request" selection. The owner must choose the request classification and provider/account assumptions before it can close.
 
 === 2026-12-01 — Live-state refresh and the routing-wiring finding (docs only) ===
 
@@ -1463,13 +1473,11 @@ became one archive with all 58 entries verified inside it. Test count unchanged 
 
 Gate 16 PROVEN / 13 PARTIAL / 0 FAILED. 1383 tests OK (skipped=6).
 
-===============================================================================
 MARK (CUSTOM JARVIS) — DECISION & CHANGE LOG
 Append-only. Newest entries at the bottom of each dated section.
 Format:  [YYYY-MM-DD] [AREA] decision or change — evidence / where it lives
 Status words: DECIDED (user agreed) · DONE (implemented+verified) · REJECTED ·
               OPEN (unresolved) · DEFERRED (agreed, later) · SUPERSEDED
-===============================================================================
 
 -------------------------------------------------------------------------------
 2026-11-05  PHASE 0 — original application (historical, SUPERSEDED)
@@ -1680,9 +1688,7 @@ Status words: DECIDED (user agreed) · DONE (implemented+verified) · REJECTED �
 [OPEN]   Windows acceptance run, live provider checks, desktop-operator feasibility
           test on the actual laptop.
 
-===============================================================================
 END OF LOG
-===============================================================================
 
 -------------------------------------------------------------------------------
 2026-11-05  PHASE 6 — avatar expression, backlog traceability, daily digest
@@ -2004,9 +2010,7 @@ END OF LOG
 [VERIFY] 118 files parsed, 392 tests passed, 99 MARK self-checks 0 failed,
           1,000 stress, 15/15 mutations.
 
-================================================================================
 PHASE 14 — PowerShell entry points (user works in PowerShell, not cmd)
-================================================================================
 [ASKED]  User: "I will be using powershell." Every launcher so far was a .bat.
          Rather than telling them to type `cmd /c` or to open a cmd window, the
          launchers exist a second time in PowerShell.
@@ -2060,9 +2064,7 @@ PHASE 14 — PowerShell entry points (user works in PowerShell, not cmd)
 [VERIFY] 119 files parsed, 403 tests passed, 99 MARK self-checks 0 failed,
          1,000 stress, 15/15 mutations, Ruff clean.
 
-================================================================================
 PHASE 15 — launch-path optimisation, measured
-================================================================================
 [ASKED]  "Optimise the ULTRON code."
 [APPROACH] Measured first. scripts/bench_startup.py was written BEFORE any change so
          the claim would have a before-number, and every stage runs in its own
@@ -2116,9 +2118,7 @@ PHASE 15 — launch-path optimisation, measured
 [VERIFY] 121 files parsed, 418 tests passed, 99 MARK self-checks 0 failed,
          1,000 stress, 15/15 mutations.
 
-================================================================================
 PHASE 16 — syllabus to system: AKTU DAA + AIML mapped onto this codebase
-================================================================================
 [ASKED]  User is in B.Tech 3rd year (AKTU) taking DAA and AIML, and wants the
          syllabus - especially the AI/ML algorithms, but also the whole course -
          used in how Ultron works and behaves.
@@ -2151,7 +2151,6 @@ PHASE 16 — syllabus to system: AKTU DAA + AIML mapped onto this codebase
          harness before the algorithms, or every later claim is a vibe.
 
 PHASE 17 — the algorithms, implemented rather than recommended
-================================================================================
 Trigger  "Implement these natively very strongly", after PHASE 16 mapped the
          AKTU DAA and AIML syllabi onto this codebase. The instruction was not
          for a reading list. It was for working code, written here, wired into
@@ -2276,7 +2275,6 @@ STILL NOT DONE (deliberately, in this order)
     improvement depends on it.
 
 PHASE 18 — computer use by structure, and self-improvement that must prove itself
-================================================================================
 Trigger  A pointer to vercel-labs/agent-desktop ("implement this too"), plus two
          questions: can Ultron be recursively self-improving like the recent
          model releases, and what native capabilities could it have.
@@ -2383,7 +2381,6 @@ NEXT
        most of the remaining friction is.
 
 PHASE 19 — closeout: three real defects, and the engine the loop was missing
-================================================================================
 Trigger  "I think we shouldn't do anything else in here... exception being if its
          self improvement doesn't work or some features don't work then we'll fix
          them." So: no new capability. An audit instead, then only the defects.
