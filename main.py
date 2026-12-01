@@ -2838,9 +2838,15 @@ class JarvisLive:
             # Register every fully configured LLM service as an explicit route.
             # No price or privacy property is guessed: hosted services are
             # treated as paid fallbacks, and no fallback is installed silently.
-            route_table = RoutingTable(
-                ledger=QuotaLedger(path=state_dir() / "quota_ledger.json")
-            )
+            try:
+                quota_path = state_dir() / "quota_ledger.json"
+            except OSError as quota_error:
+                self.ui.write_log(
+                    "SYS: Quota persistence unavailable; continuing in memory "
+                    f"({type(quota_error).__name__})."
+                )
+                quota_path = None
+            route_table = RoutingTable(ledger=QuotaLedger(path=quota_path))
             route_clients = {}
             route_ids = {}
             for pid, saved in configured_creds.items():
