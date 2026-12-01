@@ -71,7 +71,7 @@ class CostMeter:
                 raise ValueError("rates must be an object with at most 100 model entries")
             rates = {}
             for key, item in raw_rates.items():
-                if (not isinstance(key, str) or len(key) > 160
+                if (not isinstance(key, str) or len(key) > 240
                         or not re.fullmatch(r"[a-zA-Z0-9_.:/ -]+", key)
                         or not isinstance(item, dict)):
                     raise ValueError("invalid provider/model pricing entry")
