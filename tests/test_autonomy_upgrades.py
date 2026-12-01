@@ -868,6 +868,8 @@ class AutonomyUpgradeTests(unittest.TestCase):
 
 class PlannerPostMortemTests(unittest.TestCase):
     def setUp(self):
+        from custom_jarvis.metacog import Ledger
+
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
         self.ledger = Ledger(self.base / "metacog.json")
