@@ -233,14 +233,19 @@ class Ledger:
             cutoff = time.time() - window * 86400
         else:
             cutoff = None
+        def is_in_window(row: dict) -> bool:
+            if cutoff is None:
+                return True
+            try:
+                return float(row.get("resolved", 0.0) or 0.0) >= cutoff
+            except (TypeError, ValueError, OverflowError):
+                return False
+
         rows = [
             row for row in self._data["predictions"]
             if row.get("outcome")
             and (not wanted or row.get("domain") == wanted)
-            and (
-                cutoff is None
-                or float(row.get("resolved", 0.0) or 0.0) >= cutoff
-            )
+            and is_in_window(row)
         ]
         if not rows:
             return {
@@ -354,11 +359,15 @@ class Ledger:
                         and row.get("trigger") == trigger
                         and row.get("rule") == rule):
                     row["mistake"] = mistake
-                    row["hits"] = int(row.get("hits", 0)) + 1
+                    row["occurrences"] = int(row.get("occurrences", 1)) + 1
                     row["last_seen"] = time.time()
                     self._save()
                     return row
-            return self.record_lesson(trigger, mistake, rule, domain="planner")
+            row = self.record_lesson(trigger, mistake, rule, domain="planner")
+            row["occurrences"] = 1
+            row["last_seen"] = row["created"]
+            self._save()
+            return row
 
     # --------------------------------------------------------------- strategies
     def record_attempt(self, task_type: str, strategy: str, success: bool) -> dict:
