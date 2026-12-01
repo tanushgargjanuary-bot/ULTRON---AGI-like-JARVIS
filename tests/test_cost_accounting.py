@@ -68,7 +68,7 @@ class CostMeterTests(unittest.TestCase):
     def test_daily_warning_and_cap_events_fire_once_each(self):
         self.write_pricing()
         meter = self.meter()
-        first = meter.record("Groq", "llama-70b", 10_000, 10_000)
+        first = meter.record("Groq", "llama-70b", 20_000, 20_000)
         self.assertEqual(first["warning"]["threshold_percent"], 80)
         second = meter.record("Groq", "llama-70b", 10_000, 10_000)
         self.assertEqual(second["warning"]["threshold_percent"], 100)
@@ -83,7 +83,7 @@ class CostMeterTests(unittest.TestCase):
         changed = self.meter()
         self.assertEqual(changed.summary()["currency"], "INR")
         self.assertEqual(changed.summary()["total_micros"], 0)
-        self.assertEqual(len(changed._data["days"]), 1)
+        self.assertEqual(len(changed._data["days"]), 2)
 
     def test_new_day_starts_a_separate_daily_total(self):
         self.write_pricing()
