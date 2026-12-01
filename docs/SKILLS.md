@@ -65,6 +65,9 @@ nothing recorded why the last attempt failed.
   worked. `choose_strategy` picks by the same lower bound, and **prefers an untried
   strategy once** before trusting the rest — the exploration that stops a lucky
   first guess becoming policy.
+- **Windowed calibration**: `calibration_report(days=30)` scores predictions
+  resolved in the last 30 days. It uses resolution time, not creation time, and
+  rejects invalid windows rather than silently treating them as "all time".
 
 - **Automatic post-mortems**: when a planner task ends in a terminal failed step,
   the planner records one bounded lesson for that tool. It stores only the tool
@@ -116,9 +119,7 @@ cannot leave the selected folder and never prompt.
 The automatic post-mortem is implemented. Remaining candidates, ordered by value
 per hour; none is promised until scoped and tested.
 
-1. **Windowed calibration** — "has my accuracy fallen in the last 30 days?" The
-   ledger keeps timestamps; the report needs a window argument.
-2. **Coverage map** — which domains have no record at all.
+1. **Coverage map** — which domains have no record at all.
 3. **`estimate_then_check`** — record an estimate (files, lines or duration) and
    compare it with the measured result later.
 4. **`ambiguity_check`** — identify multiple plausible readings before acting,
