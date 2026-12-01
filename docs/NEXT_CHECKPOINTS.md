@@ -88,3 +88,11 @@ Re-read the branch list, PRs, ruleset and protection before using this snapshot.
 - The optional freeze watch is implemented, disabled by default, and records stalls without restarting ULTRON.
 - The web client and phone/web remote dashboard were removed at the owner's request.
 - Root-level durable handoff and agent-maintenance rules remain the source of project continuity.
+
+
+## Follow-up after routing integration
+
+- PR #21 was refreshed by its author onto current main (`45302d1`), so the prior merge-conflict blocker is gone. Its latest head `8f3df52` fixes the fast-gate finding: an extra blank line at EOF in `docs/engineering/SESSION_LOG.md`. Re-run/confirm fast, Linux and Windows checks before merging.
+- PR #60's Linux suite and fast gate passed; Windows suite was still running at the latest check. Merge only after Windows succeeds.
+- PR #41 is 48 commits behind current main. Its old CI passed, but it needs a fresh rebase and current Linux/Windows/fast plus fresh-install matrix before integration. Its dependency changes broaden major ceilings; preserve the measured PyQt6 <6.12 limit.
+- PR #59 remains blocked by undo path/symlink identity risk and CodeFactor/static-analysis findings. Do not merge as-is.
