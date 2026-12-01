@@ -93,7 +93,7 @@ edit the module docstring instead and run it again.
 | `wake_word.py` | 253 | Local wake-word detection for JARVIS ("Hey Jarvis"). | test_wake_word |
 | `webapi.py` | 159 | core/webapi.py — one bounded, cached JSON reader for the public web. | test_schedule_packs, test_web_platforms |
 
-## `custom_jarvis/` — 37 modules, 14,609 lines
+## `custom_jarvis/` — 37 modules, 14,618 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -111,7 +111,7 @@ edit the module docstring instead and run it again.
 | `knowledge.py` | 350 | Local, transactional operational memory. Never executes learned content. | test_autonomy_upgrades, test_capability_guide, test_collect_install, test_repair_judgment, test_suite_algorithms, test_unified_undo |
 | `local_fallback.py` | 396 | Prepare an explicitly approved, small local model as a temporary fallback. | test_child_output, test_gemini_resilience, test_local_fallback |
 | `mcp_client.py` | 743 | One client for every MCP server on this machine, instead of two hundred adaptors. | test_mcp_client |
-| `metacog.py` | 453 | custom_jarvis/metacog.py — knowing what it knows, and learning how it learns. | test_autonomy_upgrades, test_bandit_weighted, test_decision_layers, test_metacog, test_metacog_service |
+| `metacog.py` | 462 | custom_jarvis/metacog.py — knowing what it knows, and learning how it learns. | test_autonomy_upgrades, test_bandit_weighted, test_decision_layers, test_metacog, test_metacog_service |
 | `metacog_tools.py` | 221 | custom_jarvis/metacog_tools.py — the metacognitive tools, as tools. | test_autonomy_upgrades |
 | `pack_tools.py` | 89 | custom_jarvis/pack_tools.py — the handles that let Ultron extend itself. | test_schedule_packs |
 | `plan_state.py` | 319 | One plan on disk, so a restart does not lose the work. | test_autonomy_upgrades, test_metacog_service, test_plan_state |
