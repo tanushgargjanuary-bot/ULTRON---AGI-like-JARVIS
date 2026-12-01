@@ -2863,8 +2863,8 @@ class JarvisLive:
             f"cap: {currency} {spent:.2f} of {currency} {cap:.2f}."
         )
         self.ui.write_log(f"SYS: {message}")
-        # Live mode can speak through its existing session. Pipeline mode has no
-        # Live session; it still receives the visible warning in the HUD log.
+        # Both Live and pipeline engines implement send_client_content; the
+        # shared session path turns this notice into spoken output.
         try:
             self.plugin_say(message)
         except Exception:
