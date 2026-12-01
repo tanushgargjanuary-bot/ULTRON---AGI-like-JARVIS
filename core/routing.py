@@ -29,12 +29,21 @@ WHY A PARSER AND NOT A TOOL
 
 from __future__ import annotations
 
+import json
+import logging
+import os
 import re
+import tempfile
 import threading
 import time
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 from enum import Enum
 from typing import Callable, Iterable, Optional
+
+from core.atomic_file import replace_with_retry
+
+logger = logging.getLogger(__name__)
 
 
 class Purpose(str, Enum):
@@ -128,60 +137,156 @@ class QuotaGroup:
 
 
 class QuotaLedger:
-    """Usage per quota group. Cheap, thread-safe, no persistence of its own."""
+    """Thread-safe daily usage ledger; optionally persists counters, never credentials."""
 
     def __init__(self, clock: Callable[[], float] | None = None,
-                 today: Callable[[], str] | None = None) -> None:
+                 today: Callable[[], str] | None = None,
+                 path: Path | str | None = None) -> None:
         self._lock = threading.RLock()
         self._groups: dict[str, QuotaGroup] = {}
         self._clock = clock or time.monotonic
         self._today = today or (lambda: time.strftime("%Y-%m-%d"))
+        self._path = Path(path) if path is not None else None
+        self._load()
+
+    def _load(self) -> None:
+        """Load bounded counters and limits; cooldowns are process-local."""
+        if self._path is None or not self._path.is_file():
+            return
+        try:
+            data = json.loads(self._path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or data.get("version") != 1:
+                raise ValueError("unsupported quota ledger format")
+            raw_groups = data.get("groups")
+            if not isinstance(raw_groups, dict):
+                raise ValueError("quota ledger groups must be an object")
+            today = self._today()
+            rolled = False
+            for name, raw in raw_groups.items():
+                if not isinstance(name, str) or not isinstance(raw, dict):
+                    continue
+                day = str(raw.get("day") or "")
+                requests = max(0, int(raw.get("used_requests", 0)))
+                tokens = max(0, int(raw.get("used_tokens", 0)))
+                if day != today:
+                    requests = tokens = 0
+                    day = today
+                    rolled = True
+                group = QuotaGroup(
+                    name=name,
+                    requests_per_day=self._optional_limit(raw.get("requests_per_day")),
+                    tokens_per_day=self._optional_limit(raw.get("tokens_per_day")),
+                    used_requests=requests,
+                    used_tokens=tokens,
+                    day=day,
+                )
+                self._groups[name] = group
+            if rolled:
+                self._save()
+        except (OSError, TypeError, ValueError, json.JSONDecodeError) as error:
+            logger.warning("Quota ledger could not be loaded (%s)", type(error).__name__)
+            try:
+                backup = self._path.with_name(
+                    f"{self._path.name}.broken-{time.time_ns()}"
+                )
+                os.replace(self._path, backup)
+            except OSError:
+                pass
+            self._groups.clear()
+
+    @staticmethod
+    def _optional_limit(value) -> Optional[int]:
+        if value is None:
+            return None
+        return max(0, int(value))
+
+    def _save(self) -> None:
+        """Atomically persist daily counts. A disk failure never breaks a chat turn."""
+        if self._path is None:
+            return
+        payload = {
+            "version": 1,
+            "groups": {
+                name: {
+                    "day": group.day,
+                    "used_requests": group.used_requests,
+                    "used_tokens": group.used_tokens,
+                    "requests_per_day": group.requests_per_day,
+                    "tokens_per_day": group.tokens_per_day,
+                }
+                for name, group in self._groups.items()
+            },
+        }
+        temporary = None
+        try:
+            self._path.parent.mkdir(parents=True, exist_ok=True)
+            fd, temporary_name = tempfile.mkstemp(
+                prefix=f".{self._path.name}.", suffix=".tmp", dir=self._path.parent
+            )
+            temporary = Path(temporary_name)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                json.dump(payload, stream, ensure_ascii=False, sort_keys=True)
+                stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            replace_with_retry(temporary, self._path)
+        except OSError as error:
+            logger.warning("Quota ledger could not be saved (%s)", type(error).__name__)
+            if temporary is not None:
+                try:
+                    temporary.unlink(missing_ok=True)
+                except OSError:
+                    pass
 
     def configure(self, name: str, requests_per_day: Optional[int] = None,
                   tokens_per_day: Optional[int] = None) -> QuotaGroup:
-        """Set a group's daily request and token limits (None for no limit), creating the group if
-        needed, and return it. Counts already recorded are kept.
-        """
+        """Set a group's daily limits, creating it if needed; usage is retained."""
         with self._lock:
             group = self._groups.get(name) or QuotaGroup(name=name)
+            group.roll(self._today())
             group.requests_per_day = requests_per_day
             group.tokens_per_day = tokens_per_day
             self._groups[name] = group
+            self._save()
             return group
 
     def record(self, group: str, requests: int = 1, tokens: int = 0) -> None:
-        """Add usage to a group, creating it if needed and starting a new day first when the date
-        changed. Negative amounts count as zero.
-        """
+        """Add non-negative usage and persist the day's counters."""
         with self._lock:
             entry = self._groups.setdefault(group, QuotaGroup(name=group))
             entry.roll(self._today())
             entry.used_requests += max(0, int(requests))
             entry.used_tokens += max(0, int(tokens))
+            self._save()
 
     def block_for(self, group: str, seconds: float) -> None:
-        """A 429 with Retry-After: honour it rather than trying the next key."""
+        """A 429 with Retry-After: honour it for this process; do not persist monotonic time."""
         with self._lock:
             entry = self._groups.setdefault(group, QuotaGroup(name=group))
             entry.blocked_until = self._clock() + max(0.0, float(seconds))
 
     def available(self, group: str) -> bool:
-        """True when the group is not exhausted. A group nobody configured or used is available."""
+        """True when the group is not exhausted. Cooldowns reset when the process restarts."""
         with self._lock:
             entry = self._groups.get(group)
             if entry is None:
                 return True
+            old_day = entry.day
             entry.roll(self._today())
+            if entry.day != old_day:
+                self._save()
             return not entry.exhausted(self._clock())
 
     def snapshot(self) -> dict[str, dict]:
-        """A copy of every group's usage and limits for display: requests and tokens used, the daily
-        limits, and the seconds left in a pause (`blocked_for`).
-        """
+        """Copy daily counters and limits; blocked_for is process-local."""
         with self._lock:
             out = {}
+            rolled = False
+            today = self._today()
             for name, group in self._groups.items():
-                group.roll(self._today())
+                old_day = group.day
+                group.roll(today)
+                rolled = rolled or group.day != old_day
                 out[name] = {
                     "used_requests": group.used_requests,
                     "used_tokens": group.used_tokens,
@@ -189,6 +294,8 @@ class QuotaLedger:
                     "tokens_per_day": group.tokens_per_day,
                     "blocked_for": max(0.0, round(group.blocked_until - self._clock(), 1)),
                 }
+            if rolled:
+                self._save()
             return out
 
 
