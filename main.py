@@ -793,6 +793,8 @@ class JarvisLive:
         # loop to avoid asking Gemini for a session this install cannot open.
         self._pipeline_error = ""
         self._routing_runtime = None
+        self._quota_ledger = None
+        self._pending_gemini_usage = None
         # The delay the next failure waits, in seconds. Reset on a successful
         # connect, so one bad minute does not slow every later reconnect.
         self._conn_backoff = _RECONNECT_BASE
@@ -2786,6 +2788,74 @@ class JarvisLive:
         self._local_fallback_until = 0.0
         self._local_scan_after = time.monotonic() + 60.0
 
+    def _get_quota_ledger(self):
+        """Return the shared local usage ledger; storage failure must not disable routing."""
+        if self._quota_ledger is not None:
+            return self._quota_ledger
+        from core.routing import QuotaLedger
+        try:
+            from core.paths import state_dir
+            quota_path = state_dir() / "quota_ledger.json"
+        except OSError as error:
+            quota_path = None
+            writer = getattr(getattr(self, "ui", None), "write_log", None)
+            if writer:
+                writer(
+                    "SYS: Quota persistence unavailable; continuing in memory "
+                    f"({type(error).__name__})."
+                )
+        self._quota_ledger = QuotaLedger(path=quota_path)
+        return self._quota_ledger
+
+    def _record_gemini_usage(self, usage) -> None:
+        """Record the final Gemini Live usage vector without retaining conversation data."""
+        def count(name: str) -> int:
+            try:
+                return max(0, int(getattr(usage, name, 0) or 0))
+            except (TypeError, ValueError, OverflowError):
+                return 0
+
+        prompt = count("prompt_token_count")
+        tool_prompt = count("tool_use_prompt_token_count")
+        response = count("response_token_count")
+        thoughts = count("thoughts_token_count")
+        reported_total = count("total_token_count")
+        prompt_details = getattr(usage, "prompt_tokens_details", None) or []
+        detailed_prompt = 0
+        for detail in prompt_details:
+            try:
+                detailed_prompt += max(0, int(getattr(detail, "token_count", 0) or 0))
+            except (TypeError, ValueError, OverflowError):
+                continue
+        input_tokens = prompt + tool_prompt
+        units = {
+            "prompt_tokens": prompt,
+            "tool_use_prompt_tokens": tool_prompt,
+            "response_tokens": response,
+            "thoughts_tokens": thoughts,
+            "reported_total_tokens": reported_total,
+            "unclassified_prompt_tokens": max(0, prompt - detailed_prompt),
+        }
+        total = reported_total or input_tokens + response + thoughts
+        if total <= 0:
+            return
+        try:
+            self._get_quota_ledger().record(
+                "gemini_live",
+                requests=1,
+                tokens=total,
+                input_tokens=input_tokens,
+                output_tokens=response,
+                units=units,
+            )
+        except Exception as error:
+            writer = getattr(getattr(self, "ui", None), "write_log", None)
+            if writer:
+                writer(
+                    "SYS: Gemini usage could not be persisted "
+                    f"({type(error).__name__})."
+                )
+
     def _resolve_engine_caps(self):
         """What the chosen engine can do — or None for Gemini Live.
 
@@ -2809,9 +2879,8 @@ class JarvisLive:
                 save_pipeline, save_provider_config,
             )
             from providers import registry
-            from core.paths import state_dir
             from core.routing import (
-                Fallback, Provider, Purpose, QuotaLedger, Route, RoutingTable,
+                Fallback, Provider, Purpose, Route, RoutingTable,
             )
             from core.routing_runtime import (
                 RoutedLLM, configured_slot_id, provider_for_id,
@@ -2838,15 +2907,7 @@ class JarvisLive:
             # Register every fully configured LLM service as an explicit route.
             # No price or privacy property is guessed: hosted services are
             # treated as paid fallbacks, and no fallback is installed silently.
-            try:
-                quota_path = state_dir() / "quota_ledger.json"
-            except OSError as quota_error:
-                self.ui.write_log(
-                    "SYS: Quota persistence unavailable; continuing in memory "
-                    f"({type(quota_error).__name__})."
-                )
-                quota_path = None
-            route_table = RoutingTable(ledger=QuotaLedger(path=quota_path))
+            route_table = RoutingTable(ledger=self._get_quota_ledger())
             route_clients = {}
             route_ids = {}
             for pid, saved in configured_creds.items():
