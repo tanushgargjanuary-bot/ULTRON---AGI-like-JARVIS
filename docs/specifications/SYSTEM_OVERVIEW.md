@@ -1,17 +1,14 @@
-# ULTRON — canonical project handoff
-
-> **Baseline reset — 2026-12-01 (after PR #56 and #58).** Verified live after PR #56 merged. This section supersedes the stale 2026-12-01 snapshot above; recheck GitHub before acting.
+> **Live baseline — 2026-12-01, after PR #41.** Re-read live GitHub state before every new task.
 >
-> - `main`: `bbc20a558f0ac720c7dc4c4988bd0673688b8209` (PR #56, reminder scheduler wording). The merge is verified on GitHub; post-merge Actions results were not returned by the workflow query, so do not claim post-merge CI is green.
-> - Protected branch checks read live: `fast offline gate`, `linux — suite and instruments`, and `windows — the machine the claims are about`. Do not bypass them.
-> - Open work reviewed: PR #58 routing (#3), PR #59 unified undo (#5), PR #21 situation-awareness/skills, PR #41 dependency ceilings.
-> - PR #58 merged as `45302d1` (typed route switching, vision-capability sync, spoken refusal handling). Its post-merge fast, Linux and Windows checks are running; results were not yet final at this update. PR #59 remains unmerged and blocked by the undo path-redirection issue below.
-> - PR #59 is **not approved for merge**: `core/undo.py` snapshots a path and later reopens it for undo without rejecting symlinks or pinning the resolved inode/path. A path replaced with a symlink can redirect the restore/unlink outside the original target. Require symlink-safe path identity, atomic restore, and adversarial tests before integration.
-> - PR #21 has useful read-only situation awareness and bounded skill-document loading. GitHub rejected the merge after PR #58 with a merge-conflict response; its branch was left untouched. Rebase against current main, preserve the retired OwnerFiles deletion, regenerate `docs/MAP.md`, and rerun all required checks. A prior PR comment documents this.
-> - PR #41 broadens major dependency upper bounds (`google-genai <4`, `Pillow <14`, `opencv-python <6`, `cryptography <51`). Fresh-install CI passed on its branch, but compatibility review is still required; keep owner approval for dependency-policy changes.
-> - Hosted CI is not owner-machine evidence. Real microphone/camera, UI, desktop-control, provider credentials, model routing/failover, Windows/Linux install, and recovery workflows still need an owner-machine smoke pass.
+> - `main`: `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.
+> - Merged: PR #21 (`b1929db`, situation awareness and written skills), #58 (`45302d1`, typed route switching, vision synchronization and spoken refusals), #59 (`12587dc`, unified undo), #60 (`4439f05`, handoff refresh), #62 (`de18074`, Actions dependencies), and #41 (`08f748d`, Python dependency updates).
+> - PR #21, #58, #59 and #60 have successful post-merge fast, Linux and Windows required checks. PR #62 and #41 were merged after their PR-head matrices passed; their post-merge Linux/Windows/fresh-install runs were still in progress at this snapshot. Check the merge-commit runs before claiming post-merge CI is green.
+> - Dependency update #41 changes the allowed ceilings for google-genai, Pillow, OpenCV and cryptography and updates Ruff. The measured PyQt6 ceiling remains `<6.12`. Its PR-head Linux/Windows and fresh-install Python 3.11–3.13 checks passed.
+> - **Undo security follow-up:** PR #59 is merged, but its original file undo path still had symlink/path-replacement weaknesses. Draft PR #63 adds symlink-component rejection, target/parent identity checks, atomic file replacement and adversarial tests. It is not ready to merge: the initial fast gate failed because `docs/MAP.md` was stale; the map was refreshed, but the latest fast-gate run was skipped and Linux/Windows checks were still running. A remaining concurrent TOCTOU review is required. Do not describe undo as fully race-safe.
+> - Only open PR at this snapshot: [#63](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/63), draft security follow-up. PR #41 and #62 are merged.
+> - Required `main` checks remain `fast offline gate`, `linux — suite and instruments`, and `windows — the machine the claims are about`. Never bypass them.
+> - Hosted CI does not prove owner-machine operation. Real microphone/camera, UI/desktop-control, provider credentials, model routing/failover, installation and recovery still need owner-machine smoke tests.
 >
-
 
 > **Previous operating snapshot — 2026-11-29.** The live state was checked against GitHub before this handoff change. This snapshot is evidence from the listed base commit, not a promise that branch refs are unchanged; every new agent must re-read live GitHub state before acting.
 >
