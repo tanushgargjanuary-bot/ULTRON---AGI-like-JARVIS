@@ -203,7 +203,7 @@ class QuotaLedger:
                 self._groups[name] = group
             if rolled:
                 self._save()
-        except (OSError, TypeError, ValueError, OverflowError, json.JSONDecodeError) as error:
+        except (OSError, TypeError, ValueError, OverflowError) as error:
             logger.warning("Quota ledger could not be loaded (%s)", type(error).__name__)
             try:
                 backup = self._path.with_name(
@@ -297,7 +297,7 @@ class QuotaLedger:
                         amount = min(1_000_000_000_000, max(0, int(value)))
                     except (TypeError, ValueError, OverflowError):
                         continue
-                    entry.usage_units[key] = entry.usage_units.get(key, 0) + amount
+                    entry.usage_units[key] = min(1_000_000_000_000, entry.usage_units.get(key, 0) + amount)
             self._save()
 
     def block_for(self, group: str, seconds: float) -> None:
