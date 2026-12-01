@@ -216,7 +216,7 @@ def push_file_write_undo(
     verify_unchanged: bool = True,
     push_fn: Callable[[str, Callable[[], str]], bool] = push_undo,
 ) -> bool:
-    """Register undo with symlink rejection, path identity and content checks."""
+    """Register file undo with no-follow fingerprints and replacement checks."""
     target = Path(os.path.abspath(os.fspath(path)))
     try:
         _assert_no_symlink_components(target)
