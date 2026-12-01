@@ -97,13 +97,19 @@ def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = No
 
     @register(
         "calibration_report",
-        "How reliable this assistant has actually been: accuracy, an honest lower "
-        "bound, Brier score, and the confidence buckets where it is overconfident.",
-        {"domain": {"type": "string", "description": "Empty means every domain"}},
+        "How reliable this assistant has been: accuracy, an honest lower bound, "
+        "Brier score and confidence buckets. Set days to measure recent calibration.",
+        {
+            "domain": {"type": "string", "description": "Empty means every domain"},
+            "days": {"type": "integer", "description": "Optional resolution window, 1 to 3650 days"},
+        },
         [],
     )
-    def calibration_report(domain: str = "") -> ToolResult:
-        report = ledger.calibration(domain)
+    def calibration_report(domain: str = "", days: int | None = None) -> ToolResult:
+        try:
+            report = ledger.calibration(domain, days)
+        except ValueError as exc:
+            return ToolResult(False, error=str(exc))
         return ToolResult(True, output=_json(report), data=report)
 
     @register(
