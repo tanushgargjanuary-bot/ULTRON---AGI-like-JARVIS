@@ -214,16 +214,44 @@ class Ledger:
         self._data["predictions"] = [row for row in rows if id(row) not in drop]
 
     # ------------------------------------------------------------- calibration
-    def calibration(self, domain: str = "") -> dict:
-        """Brier score, reliability buckets, and an honest lower bound."""
+    def calibration(self, domain: str = "", days: int | None = None) -> dict:
+        """Brier score, reliability buckets, and an honest lower bound.
+
+        When `days` is supplied, include only predictions resolved within that
+        many days. Resolution time is used rather than creation time: an old
+        prediction resolved today is evidence about today's calibration.
+        """
         wanted = str(domain or "").strip().lower()
-        rows = [row for row in self._data["predictions"]
-                if row.get("outcome") and (not wanted or row.get("domain") == wanted)]
+        window = None
+        if days is not None:
+            try:
+                window = int(days)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("days must be an integer from 1 to 3650") from exc
+            if window < 1 or window > 3650:
+                raise ValueError("days must be an integer from 1 to 3650")
+            cutoff = time.time() - window * 86400
+        else:
+            cutoff = None
+        def is_in_window(row: dict) -> bool:
+            if cutoff is None:
+                return True
+            try:
+                return float(row.get("resolved", 0.0) or 0.0) >= cutoff
+            except (TypeError, ValueError, OverflowError):
+                return False
+
+        rows = [
+            row for row in self._data["predictions"]
+            if row.get("outcome")
+            and (not wanted or row.get("domain") == wanted)
+            and is_in_window(row)
+        ]
         if not rows:
             return {
-                "domain": wanted or "all", "n": 0,
+                "domain": wanted or "all", "window_days": window, "n": 0,
                 "reliability": None, "lower_bound": None, "brier": None,
-                "verdict": "no resolved predictions yet — nothing to be confident about",
+                "verdict": "no resolved predictions in this period — nothing to be confident about",
                 "buckets": [],
             }
         hits = sum(OUTCOMES[row["outcome"]] == 1.0 for row in rows)
@@ -231,7 +259,7 @@ class Ledger:
                     for row in rows) / len(rows)
         bound = wilson_lower(hits, len(rows))
         return {
-            "domain": wanted or "all", "n": len(rows), "hits": hits,
+            "domain": wanted or "all", "window_days": window, "n": len(rows), "hits": hits,
             "accuracy": round(hits / len(rows), 3),
             "lower_bound": round(bound, 3), "brier": round(brier, 4),
             "verdict": _calibration_verdict(bound),
@@ -247,6 +275,41 @@ class Ledger:
             "domains": sorted({row.get("domain", "general")
                                for row in self._data["predictions"]})[:12],
         }
+
+    def coverage(self, domains: list[str]) -> dict:
+        """Show which caller-supplied domains have evidence and which remain unknown."""
+        if not isinstance(domains, list) or len(domains) > 50:
+            raise ValueError("domains must be a list of at most 50 domain names")
+        names = []
+        for value in domains:
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError("each domain must be a non-empty string")
+            name = value.strip().lower()[:40]
+            if name not in names:
+                names.append(name)
+        if not names:
+            raise ValueError("provide at least one domain to measure")
+        results = []
+        for name in names:
+            rows = [
+                row for row in self._data["predictions"]
+                if row.get("domain", "general") == name
+            ]
+            resolved = sum(bool(row.get("outcome")) for row in rows)
+            total = len(rows)
+            results.append({
+                "domain": name,
+                "predictions": total,
+                "resolved": resolved,
+                "open": total - resolved,
+                "status": (
+                    "no_evidence" if total == 0
+                    else "pending_only" if resolved == 0
+                    else "has_evidence"
+                ),
+                "calibration": self.calibration(name),
+            })
+        return {"requested": len(names), "domains": results}
 
     # ------------------------------------------------------------------ lessons
     def record_lesson(self, trigger: str, mistake: str, rule: str,
@@ -303,6 +366,43 @@ class Ledger:
                     row["hits"] = int(row.get("hits", 0)) + 1
                 self._save()
         return chosen
+
+    def record_post_mortem(self, tool_name: str, attempts: int = 1) -> dict:
+        """Record a terminal planner failure without retaining user task data.
+
+        Only the tool identifier and attempt count are stored. Goals, arguments,
+        file paths and raw error text can contain private content and are omitted.
+        Repeated failures at the same tool update one bounded lesson instead of
+        filling the ledger with duplicates.
+        """
+        name = re.sub(r"[^a-z0-9_.-]+", "", str(tool_name or "").strip().lower())[:60]
+        name = name or "unknown_tool"
+        try:
+            count = max(1, min(int(attempts), 999))
+        except (TypeError, ValueError, OverflowError):
+            count = 1
+        trigger = f"planner terminal failure at {name}"
+        rule = (
+            "Do not repeat the same tool call unchanged; inspect the failure "
+            "evidence and validate preconditions before retrying or choosing "
+            "an alternative."
+        )
+        mistake = f"The {name} step ended in failure after {count} attempt(s)."
+        with self._lock:
+            for row in reversed(self._data["lessons"]):
+                if (row.get("domain") == "planner"
+                        and row.get("trigger") == trigger
+                        and row.get("rule") == rule):
+                    row["mistake"] = mistake
+                    row["occurrences"] = int(row.get("occurrences", 1)) + 1
+                    row["last_seen"] = time.time()
+                    self._save()
+                    return row
+            row = self.record_lesson(trigger, mistake, rule, domain="planner")
+            row["occurrences"] = 1
+            row["last_seen"] = row["created"]
+            self._save()
+            return row
 
     # --------------------------------------------------------------- strategies
     def record_attempt(self, task_type: str, strategy: str, success: bool) -> dict:

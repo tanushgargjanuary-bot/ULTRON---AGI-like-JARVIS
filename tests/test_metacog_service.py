@@ -76,11 +76,11 @@ class CheckpointControls(Base):
 
 
 class ToolsRegistered(Base):
-    def test_the_nine_metacognitive_tools_are_there(self):
+    def test_the_eleven_metacognitive_tools_are_there(self):
         names = {row["name"] for row in self.service.perform("list_tools", {})}
         for expected in ("record_prediction", "resolve_prediction", "open_predictions",
-                         "calibration_report", "record_lesson", "recall_lessons",
-                         "record_attempt", "choose_strategy", "self_review"):
+                         "calibration_report", "coverage_report", "record_lesson", "recall_lessons",
+                         "record_attempt", "choose_strategy", "self_review", "decide"):
             self.assertIn(expected, names)
 
     def test_the_two_workspace_tools_are_there(self):
@@ -102,6 +102,25 @@ class RoundTrip(Base):
         self.assertEqual(report["n"], 1)
         self.assertEqual(report["hits"], 1)
         self.assertLess(report["lower_bound"], 0.9)
+
+    def test_coverage_tool_reports_domains_without_evidence(self):
+        result = self.tool("coverage_report", domains=["windows", "browser"])
+        self.assertTrue(result["success"], result.get("error"))
+        rows = json.loads(result["output"])["domains"]
+        self.assertEqual([row["status"] for row in rows],
+                         ["no_evidence", "no_evidence"])
+
+    def test_calibration_tool_accepts_a_recent_window(self):
+        recorded = self.tool("record_prediction", claim="the latest build passes",
+                             confidence=0.8, domain="ci")
+        identifier = json.loads(recorded["output"])["id"]
+        self.assertTrue(self.tool("resolve_prediction", id=identifier,
+                                  outcome="correct")["success"])
+        result = self.tool("calibration_report", domain="ci", days=30)
+        self.assertTrue(result["success"], result.get("error"))
+        report = json.loads(result["output"])
+        self.assertEqual(report["window_days"], 30)
+        self.assertEqual(report["n"], 1)
 
     def test_the_ledger_lives_beside_the_service_state(self):
         self.tool("record_prediction", claim="x", confidence=0.5)

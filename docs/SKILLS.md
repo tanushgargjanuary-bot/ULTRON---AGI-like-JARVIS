@@ -65,10 +65,22 @@ nothing recorded why the last attempt failed.
   worked. `choose_strategy` picks by the same lower bound, and **prefers an untried
   strategy once** before trusting the rest — the exploration that stops a lucky
   first guess becoming policy.
+- **Windowed calibration**: `calibration_report(days=30)` scores predictions
+  resolved in the last 30 days. It uses resolution time, not creation time, and
+  rejects invalid windows rather than silently treating them as "all time".
+- **Coverage map**: `coverage_report(domains=[...])` checks a caller-supplied
+  set of domains and labels each as no evidence, pending-only or evidence-backed.
+  It does not invent a universe of domains that has never been declared.
+
+- **Automatic post-mortems**: when a planner task ends in a terminal failed step,
+  the planner records one bounded lesson for that tool. It stores only the tool
+  identifier and attempt count — never the user's goal, tool arguments, paths or
+  raw error text. Repeated failures at the same tool update the existing lesson
+  instead of creating duplicates. Successful tasks and previews create no lesson.
 
 ## What ships in this build
 
-**Eleven new tools** (in the `custom_jarvis` registry the model already calls):
+**Thirteen new tools** (in the `custom_jarvis` registry the model already calls):
 
 | Tool | Reads/writes | What it is for |
 | --- | --- | --- |
@@ -76,6 +88,8 @@ nothing recorded why the last attempt failed.
 | `resolve_prediction` | writes | correct / partly / wrong — the only way a record becomes evidence |
 | `open_predictions` | reads | what it still owes an answer to |
 | `calibration_report` | reads | accuracy, lower bound, Brier, overconfident buckets |
+| `coverage_report` | reads | supplied domains with no evidence, pending-only data, or resolved evidence |
+| `decide` | reads | candidate actions ranked by expected value and risk |
 | `self_review` | reads | calibration + applicable lessons + the buckets to watch |
 | `record_lesson` | writes | one mistake, one rule |
 | `recall_lessons` | reads | rules ranked against a task about to start |
@@ -107,29 +121,19 @@ cannot leave the selected folder and never prompt.
 
 ## The next tier, and why each is worth it
 
-Ordered by value per hour of work. None is built yet; none is promised.
+The automatic post-mortem is implemented. Remaining candidates, ordered by value
+per hour; none is promised until scoped and tested.
 
-1. **`post_mortem`** — draft a lesson automatically when a plan fails. The planner
-   already sees the failing step; today that knowledge dies with the turn. This is
-   the single highest-value meta-learning addition, and it needs one hook.
-2. **Windowed calibration** — "has my accuracy fallen in the last 30 days?" The
-   ledger keeps timestamps; the report needs a window argument. Cheap, and it is
-   how a drift becomes visible before it becomes a habit.
-3. **Coverage map** — which domains have no record at all. "I have never been
-   checked on Windows automation" is useful, and it is one query.
-4. **`estimate_then_check`** — record an estimate (lines changed, minutes, number
-   of files) as a prediction, compare later. Same ledger, different claim type.
-   This is what turns "it will take a minute" into a calibrated sentence.
-5. **`ambiguity_check`** — before acting, list the readings of a request and ask if
-   more than one is plausible. Needs a planner hook and a rule for when to ask;
-   the risk of over-asking is real, which is why it comes after the ledger.
-6. **`contrastive_review`** — two candidate answers, one recorded choice, later one
-   resolved outcome. This is how a preference becomes evidence.
-7. **Strategy transfer** — the same task type across projects. The store is keyed
-   by task type already; it needs a rule for when two projects are similar enough.
-8. **`quiz_me`** — Ultron quizzes the owner on a topic he is learning, and records
-   *his* answers. Meta-learning for the human, which is arguably the point of a
-   personal assistant.
+1. **Coverage map** — which domains have no record at all.
+3. **`estimate_then_check`** — record an estimate (files, lines or duration) and
+   compare it with the measured result later.
+4. **`ambiguity_check`** — identify multiple plausible readings before acting,
+   with a rule that avoids asking unnecessary questions.
+5. **`contrastive_review`** — compare candidate answers and resolve the selected
+   preference against a later outcome.
+6. **Strategy transfer** — share evidence between task types only when their
+   similarity is justified.
+7. **`quiz_me`** — quiz the owner on a topic and record the owner's answers.
 
 ## Domain skills worth adding after that
 

@@ -4,14 +4,14 @@ The ledger in `custom_jarvis/metacog.py` is the arithmetic. These are the handle
 the assistant actually reaches for, so that "how sure are you, and why" has an
 answer that comes from a record instead of from tone of voice.
 
-Ten tools, three jobs:
+Eleven tools, three jobs:
 
     before a claim      record_prediction, open_predictions
     after the fact      resolve_prediction
     before a task       recall_lessons, choose_strategy, self_review
     after a task        record_lesson, record_attempt
     deciding            decide (rank candidate actions by expected value)
-    anytime             calibration_report
+    anytime             calibration_report, coverage_report
 
 All read-only except the three that record, all local, all bounded by the ledger's
 own limits. Nothing here executes project code or touches the workspace.
@@ -97,13 +97,39 @@ def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = No
 
     @register(
         "calibration_report",
-        "How reliable this assistant has actually been: accuracy, an honest lower "
-        "bound, Brier score, and the confidence buckets where it is overconfident.",
-        {"domain": {"type": "string", "description": "Empty means every domain"}},
+        "How reliable this assistant has been: accuracy, an honest lower bound, "
+        "Brier score and confidence buckets. Set days to measure recent calibration.",
+        {
+            "domain": {"type": "string", "description": "Empty means every domain"},
+            "days": {"type": "integer", "description": "Optional resolution window, 1 to 3650 days"},
+        },
         [],
     )
-    def calibration_report(domain: str = "") -> ToolResult:
-        report = ledger.calibration(domain)
+    def calibration_report(domain: str = "", days: int | None = None) -> ToolResult:
+        try:
+            report = ledger.calibration(domain, days)
+        except ValueError as exc:
+            return ToolResult(False, error=str(exc))
+        return ToolResult(True, output=_json(report), data=report)
+
+    @register(
+        "coverage_report",
+        "Show which supplied domains have no evidence, only unresolved predictions, "
+        "or resolved evidence. Supply the domains you want checked.",
+        {
+            "domains": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "One to 50 domain names, e.g. windows, planning, browser",
+            },
+        },
+        ["domains"],
+    )
+    def coverage_report(domains: List[str]) -> ToolResult:
+        try:
+            report = ledger.coverage(domains)
+        except ValueError as exc:
+            return ToolResult(False, error=str(exc))
         return ToolResult(True, output=_json(report), data=report)
 
     @register(
