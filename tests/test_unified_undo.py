@@ -78,6 +78,56 @@ class UnifiedUndoCoreTests(_UndoBase):
         self.assertFalse(undoable)
         self.assertIsNone(before)
 
+    def test_snapshot_rejects_symlink_target(self):
+        outside = self.root / "outside.txt"
+        outside.write_text("outside", encoding="utf-8")
+        link = self.root / "link.txt"
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable")
+        undoable, before = undo.snapshot_file(link)
+        self.assertFalse(undoable)
+        self.assertIsNone(before)
+
+    def test_undo_refuses_target_replaced_by_symlink(self):
+        target = self.root / "target.txt"
+        outside = self.root / "outside.txt"
+        target.write_text("tool output", encoding="utf-8")
+        outside.write_text("keep me", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        self.assertTrue(undo.push_file_write_undo("write target", target, before))
+        target.unlink()
+        try:
+            target.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable")
+        result = undo.undo_command()
+        self.assertIn("Could not safely undo", result)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "keep me")
+
+    def test_undo_refuses_parent_directory_replaced_by_symlink(self):
+        parent = self.root / "parent"
+        moved = self.root / "parent-moved"
+        outside = self.root / "outside"
+        parent.mkdir()
+        outside.mkdir()
+        target = parent / "target.txt"
+        target.write_text("tool output", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        self.assertTrue(undo.push_file_write_undo("write target", target, before))
+        parent.rename(moved)
+        try:
+            parent.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable")
+        result = undo.undo_command()
+        self.assertIn("Could not safely undo", result)
+        self.assertTrue((moved / "target.txt").exists())
+        self.assertFalse((outside / "target.txt").exists())
+
 
 class CodeHelperUndoTests(_UndoBase):
     def test_write_edit_optimize_and_build_are_all_undoable(self):
