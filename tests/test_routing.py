@@ -86,7 +86,7 @@ class QuotaTests(unittest.TestCase):
                 path=path,
             )
             first.configure("groq", requests_per_day=3, tokens_per_day=900)
-            first.record("groq", requests=2, tokens=250, input_tokens=150, output_tokens=100)
+            first.record("groq", requests=2, tokens=250, input_tokens=150, output_tokens=100,\n                         units={"prompt_tokens": 150, "completion_tokens": 100})
 
             restored = QuotaLedger(
                 clock=lambda: 2000.0,
@@ -98,6 +98,7 @@ class QuotaTests(unittest.TestCase):
             self.assertEqual(usage["used_tokens"], 250)
             self.assertEqual(usage["used_input_tokens"], 150)
             self.assertEqual(usage["used_output_tokens"], 100)
+            self.assertEqual(usage["usage_units"], {"prompt_tokens": 150, "completion_tokens": 100})
             self.assertEqual(usage["requests_per_day"], 3)
             self.assertEqual(usage["tokens_per_day"], 900)
 
