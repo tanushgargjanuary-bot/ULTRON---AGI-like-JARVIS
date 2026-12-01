@@ -155,7 +155,8 @@ class TheAssistantGoingToSleep(unittest.TestCase):
 
     def test_the_request_is_made_only_when_it_really_goes_to_sleep(self):
         method = sleep_method()
-        guard = method.body[0]                           # `if not self._awake: return`
+        body = method.body[1:] if (method.body and isinstance(method.body[0], ast.Expr) and isinstance(method.body[0].value, ast.Constant) and isinstance(method.body[0].value.value, str)) else method.body
+        guard = body[0]                                  # `if not self._awake: return`
         self.assertIsInstance(guard, ast.If)
         self.assertTrue(any(isinstance(node, ast.Return) for node in guard.body), "the already-asleep guard is gone")
         asleep = next(node for node in method.body if isinstance(node, ast.Assign)
