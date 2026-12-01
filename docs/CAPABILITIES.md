@@ -19,10 +19,13 @@ network, and nothing that needs a GPU.
   directory. Credentials and prompts are not stored. Daily counters roll at the
   local date boundary; 429 cooldowns remain process-local because their clock is
   monotonic.
-- **Provider token reporting — partial:** OpenAI-compatible providers can opt in
-  to `stream_options.include_usage`. Enable it only for endpoints that support
-  that extension. Other providers may expose request counts only; missing token
-  usage is never guessed.
+- **Provider token reporting — partial:** Gemini Live records final usage
+  metadata at turn completion, including prompt/response/thought/tool-use and
+  available modality breakdowns. Missing modality detail remains explicitly
+  unavailable, not zero. OpenAI-compatible providers can opt in to
+  `stream_options.include_usage`; enable it only for endpoints that support the
+  extension. Providers that return no usage metadata contribute request counts
+  only. Interrupted turns without final metadata are not estimated.
 - **Money accounting — not yet built:** no dollar cost is fabricated. Accurate
   cost requires verified per-model pricing and currency/rate-date handling.
 
