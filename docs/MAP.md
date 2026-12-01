@@ -259,7 +259,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 136 modules, 37,444 lines
+## `tests/` — 136 modules, 37,446 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
