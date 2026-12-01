@@ -68,6 +68,9 @@ nothing recorded why the last attempt failed.
 - **Windowed calibration**: `calibration_report(days=30)` scores predictions
   resolved in the last 30 days. It uses resolution time, not creation time, and
   rejects invalid windows rather than silently treating them as "all time".
+- **Coverage map**: `coverage_report(domains=[...])` checks a caller-supplied
+  set of domains and labels each as no evidence, pending-only or evidence-backed.
+  It does not invent a universe of domains that has never been declared.
 
 - **Automatic post-mortems**: when a planner task ends in a terminal failed step,
   the planner records one bounded lesson for that tool. It stores only the tool
@@ -77,7 +80,7 @@ nothing recorded why the last attempt failed.
 
 ## What ships in this build
 
-**Eleven new tools** (in the `custom_jarvis` registry the model already calls):
+**Twelve new tools** (in the `custom_jarvis` registry the model already calls):
 
 | Tool | Reads/writes | What it is for |
 | --- | --- | --- |
@@ -85,6 +88,7 @@ nothing recorded why the last attempt failed.
 | `resolve_prediction` | writes | correct / partly / wrong — the only way a record becomes evidence |
 | `open_predictions` | reads | what it still owes an answer to |
 | `calibration_report` | reads | accuracy, lower bound, Brier, overconfident buckets |
+| `coverage_report` | reads | supplied domains with no evidence, pending-only data, or resolved evidence |
 | `self_review` | reads | calibration + applicable lessons + the buckets to watch |
 | `record_lesson` | writes | one mistake, one rule |
 | `recall_lessons` | reads | rules ranked against a task about to start |
