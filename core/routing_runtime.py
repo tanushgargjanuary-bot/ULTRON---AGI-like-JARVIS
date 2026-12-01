@@ -40,6 +40,23 @@ def _scrub(text: str) -> str:
     return _KEY_TEXT.sub("<redacted>", _URL_TEXT.sub("<url>", text))
 
 
+def _usage_counts(usage: dict) -> tuple[int, int, int]:
+    """Read OpenAI-compatible usage without trusting provider-supplied types."""
+    try:
+        input_tokens = max(0, int(usage.get("prompt_tokens", usage.get("input_tokens", 0)) or 0))
+    except (TypeError, ValueError, OverflowError):
+        input_tokens = 0
+    try:
+        output_tokens = max(0, int(usage.get("completion_tokens", usage.get("output_tokens", 0)) or 0))
+    except (TypeError, ValueError, OverflowError):
+        output_tokens = 0
+    try:
+        total_tokens = max(0, int(usage.get("total_tokens", 0) or 0))
+    except (TypeError, ValueError, OverflowError):
+        total_tokens = 0
+    return input_tokens, output_tokens, total_tokens or input_tokens + output_tokens
+
+
 def _fail_kind(message: str) -> str:
     """Classify a client failure, reusing the one-shot ladder's classifiers."""
     from core.gemini import is_gone_error, is_quota_error, is_unavailable_error
@@ -167,11 +184,32 @@ class RoutedLLM:
                            "client — skipped")
                 continue
             produced = 0
+            request_recorded = False
+            announced = False
             try:
                 async for event in client.chat(messages, tools, **kwargs):
+                    usage = event.get("usage") if isinstance(event, dict) else None
+                    if isinstance(usage, dict):
+                        input_tokens, output_tokens, total_tokens = _usage_counts(usage)
+                        self.table.record_use(
+                            route,
+                            requests=0 if request_recorded else 1,
+                            tokens=total_tokens,
+                            input_tokens=input_tokens,
+                            output_tokens=output_tokens,
+                        )
+                        request_recorded = True
+                        if not announced:
+                            self._announce(route)
+                            announced = True
+                        continue
                     if produced == 0:
-                        self.table.record_use(route)
-                        self._announce(route)
+                        if not request_recorded:
+                            self.table.record_use(route)
+                            request_recorded = True
+                        if not announced:
+                            self._announce(route)
+                            announced = True
                     produced += 1
                     yield event
             except asyncio.CancelledError:
