@@ -79,7 +79,7 @@ class CostMeter:
                 effective = str(item.get("effective_date", "")).strip()
                 if not source or not effective:
                     raise ValueError(f"{key}: source and effective_date are required")
-                if not re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", effective):
+                if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", effective):
                     raise ValueError(f"{key}: effective_date must use YYYY-MM-DD")
                 date.fromisoformat(effective)
                 rates[key.casefold()] = {
