@@ -2829,13 +2829,15 @@ class JarvisLive:
         response = count("response_token_count")
         thoughts = count("thoughts_token_count")
         reported_total = count("total_token_count")
-        prompt_details = getattr(usage, "prompt_tokens_details", None) or []
+        prompt_details = getattr(usage, "prompt_tokens_details", None)
         detailed_prompt = 0
-        for detail in prompt_details:
-            try:
-                detailed_prompt += max(0, int(getattr(detail, "token_count", 0) or 0))
-            except (TypeError, ValueError, OverflowError):
-                continue
+        details_available = bool(prompt_details)
+        if details_available:
+            for detail in prompt_details:
+                try:
+                    detailed_prompt += max(0, int(getattr(detail, "token_count", 0) or 0))
+                except (TypeError, ValueError, OverflowError):
+                    continue
         input_tokens = prompt + tool_prompt
         units = {
             "prompt_tokens": prompt,
@@ -2843,8 +2845,10 @@ class JarvisLive:
             "response_tokens": response,
             "thoughts_tokens": thoughts,
             "reported_total_tokens": reported_total,
-            "unclassified_prompt_tokens": max(0, prompt - detailed_prompt),
+            "prompt_breakdown_available": int(details_available),
         }
+        if details_available:
+            units["unclassified_prompt_tokens"] = max(0, prompt - detailed_prompt)
         total = reported_total or input_tokens + response + thoughts
         if total <= 0:
             return
