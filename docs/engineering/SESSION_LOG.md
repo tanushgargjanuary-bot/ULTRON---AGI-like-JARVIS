@@ -1627,3 +1627,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Runtime fast-gate correction.** The first run of the full routing-runtime test file failed because its warning fake used the old singular response shape, `httpx` was absent from the fast runner, and a Gemini Live host test imports `main.py` (which correctly refuses to start without PyQt6). Fixed the fake to return `warnings`, added httpx to the fast workflow, and narrowed fast runtime execution to the isolated warning-callback and OpenAI usage-opt-in tests. The UI-dependent Gemini Live integration test remains in full-suite coverage. Run 46936123401 failed on this initial attempt; the final corrected head still needs a fresh fast run.
+
+
+**Latest CI review.** The isolated routed warning callback and OpenAI usage-opt-in tests passed, as did quota/routing and cost accounting tests, on the 55f827 head. The full fast job failed only at generated-map validation; docs/MAP.md has been regenerated from the exact `scripts/map.py --write` output in the runner and committed as `0aea244d`. Full Linux/Windows jobs were started but cancelled during dependency installation (`Operation cancelled by user`); no platform suite result is claimed. A queued rerun and a fresh fast gate are still needed. CodeFactor reports one minor issue; Kilo Code Review is action_required.
