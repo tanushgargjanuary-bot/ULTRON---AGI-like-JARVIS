@@ -315,3 +315,6 @@ The fast offline preflight was strengthened to execute the quota/routing account
 
 
 **Fast verification — PASS.** GitHub Actions run 46935600580 passed on `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, 0 provider/model requests. It included quota/routing and cost-accounting regressions and generated module-map validation. This is not the full Linux/Windows gate or owner-machine proof.
+
+
+The fast offline gate now includes three accounting suites: `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. This exercises quota state, routed warning delivery, and cost thresholds on branch updates. Run 46935600580 passed the previous fast-gate scope; a fresh run is required after adding the runtime suite.
