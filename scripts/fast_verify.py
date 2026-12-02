@@ -211,6 +211,36 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
             120,
         ),
         (
+            "quota and routing accounting regressions",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_routing.py",
+                "-q",
+            ],
+            90,
+        ),
+        (
+            "owner-priced cost accounting regressions",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_cost_accounting.py",
+                "-q",
+            ],
+            60,
+        ),
+        (
             "README contract regressions",
             [
                 sys.executable,
