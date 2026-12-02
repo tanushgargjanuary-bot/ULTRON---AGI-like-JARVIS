@@ -3942,3 +3942,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-02 fast-gate coverage extension: added tests/test_routing_runtime.py alongside test_routing.py and test_cost_accounting.py so routed warning delivery is checked on every branch update. docs/TEST_AUTOMATION.md updated. Previous fast run 46935600580 passed on 78238ef before this last extension; rerun on final head required.
+
+
+2026-12-02 runtime fast-gate fix: full test_routing_runtime.py could not run in the lightweight lane because one test imports main.py (PyQt6 required) and another requires httpx. A third test fixture still returned legacy singular `warning`; fixed to return `warnings`. Fast gate now runs isolated warning-callback and OpenAI usage-opt-in tests; httpx added to the runner. Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 is a failed initial fast-gate attempt, not a passing result; rerun the corrected head.
