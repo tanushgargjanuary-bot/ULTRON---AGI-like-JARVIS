@@ -321,3 +321,6 @@ The fast offline gate now includes three accounting suites: `test_routing.py`, `
 
 
 The fast runtime gate now tests only the isolated routed cost-warning callback and OpenAI-compatible usage opt-in paths. The full Gemini Live host integration test imports main.py and remains in the full Linux/Windows suite, where PyQt6 and the app dependencies are installed. A first broad runtime test attempt failed due a stale warning fixture and missing fast-runner httpx; both are corrected in the latest branch. Verify the final head before promotion.
+
+
+The isolated runtime accounting regressions now pass, including the cost-warning callback and OpenAI usage opt-in tests. The fast job's only failure on head 55f827 was stale docs/MAP.md; it was regenerated from the runner's actual `scripts/map.py --write` output and committed as 0aea244d. The full Linux/Windows jobs were cancelled during dependency installation, so platform verification is still unproven. CodeFactor and Kilo Code Review findings need inspection before promotion.
