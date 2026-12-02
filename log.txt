@@ -3936,3 +3936,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-02 fast-gate coverage improvement: scripts/fast_verify.py now runs tests/test_routing.py and tests/test_cost_accounting.py. This fixes the gap where accounting regression tests were not part of the fast preflight. docs/TEST_AUTOMATION.md updated. Awaiting a completed fast run on the final branch head; no test result claimed yet.
+
+
+2026-12-02 fast branch gate PASS: run 46935600580 on 78238ef1dfe31ad2fe288d9f916dfc2544ef3493; 8/8 groups, 378 Python files parsed, 25.26 seconds, 0 provider/model requests. Quota/routing tests, cost-accounting tests, dispatch, stress, syntax/lint and generated module map all passed. Full Linux/Windows verification still pending.
