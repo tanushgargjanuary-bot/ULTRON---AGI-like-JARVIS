@@ -209,8 +209,8 @@ class RoutedLLM:
                             units,
                         )
                         request_recorded = True
-                        warning = cost_result.get("warning") if cost_result else None
-                        if warning:
+                        warnings = cost_result.get("warnings", []) if cost_result else []
+                        for warning in warnings:
                             try:
                                 self._on_cost_warning(warning)
                             except Exception:
