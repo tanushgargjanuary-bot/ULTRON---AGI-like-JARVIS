@@ -29,6 +29,7 @@ from custom_jarvis.goal_verifier import (
 )
 from custom_jarvis.hot_repair import ContractCase, HotRepairManager
 from custom_jarvis.knowledge import KnowledgeStore
+from custom_jarvis.metacog import Ledger
 from custom_jarvis.planner import AutonomousPlanner, PlanStep, StepStatus
 from custom_jarvis.preflight import (
     CausalGraphTracker,
@@ -864,3 +865,74 @@ class AutonomyUpgradeTests(unittest.TestCase):
                 "idx_incident_task",
             }.issubset(names)
         )
+
+
+class PlannerPostMortemTests(unittest.TestCase):
+    def setUp(self):
+        from custom_jarvis.metacog import Ledger
+
+        self.temp = tempfile.TemporaryDirectory()
+        self.base = Path(self.temp.name)
+        self.ledger = Ledger(self.base / "metacog.json")
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def test_terminal_failure_records_a_redacted_deduplicated_lesson(self):
+        brain = MagicMock()
+        brain.reflect_and_correct.return_value = MagicMock(
+            action="ABORT", explanation="Stop after the failed operation"
+        )
+        registry = ToolRegistry()
+
+        @registry.register(name="private_tool")
+        def private_tool():
+            return ToolResult(
+                False,
+                error="API_KEY=secret-value; private document path C:/Users/Owner/private.txt",
+            )
+
+        planner = AutonomousPlanner(brain=brain, tool_registry=registry, verbose=False)
+        planner.metacog = self.ledger
+        steps = [{"tool_name": "private_tool", "tool_args": {}}]
+
+        with patch.object(plan_state, "FOLDER", self.base / "plans"):
+            first = planner.execute(
+                "PRIVATE_USER_GOAL should never enter the lesson",
+                prepared_steps=steps,
+            )
+            second = planner.execute(
+                "PRIVATE_USER_GOAL should never enter the lesson",
+                prepared_steps=steps,
+            )
+
+        self.assertFalse(first.success)
+        self.assertFalse(second.success)
+        rows = self.ledger._data["lessons"]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["domain"], "planner")
+        self.assertIn("private_tool", rows[0]["trigger"])
+        self.assertEqual(rows[0]["occurrences"], 2)
+        stored = json.dumps(rows)
+        self.assertNotIn("PRIVATE_USER_GOAL", stored)
+        self.assertNotIn("secret-value", stored)
+        self.assertNotIn("private.txt", stored)
+
+    def test_successful_plan_does_not_create_a_post_mortem(self):
+        registry = ToolRegistry()
+
+        @registry.register(name="safe_tool")
+        def safe_tool():
+            return ToolResult(True, output="done")
+
+        planner = AutonomousPlanner(
+            brain=MagicMock(), tool_registry=registry, verbose=False
+        )
+        planner.metacog = self.ledger
+        with patch.object(plan_state, "FOLDER", self.base / "plans"):
+            result = planner.execute(
+                "complete a harmless task",
+                prepared_steps=[{"tool_name": "safe_tool", "tool_args": {}}],
+            )
+        self.assertTrue(result.success)
+        self.assertEqual(self.ledger._data["lessons"], [])
