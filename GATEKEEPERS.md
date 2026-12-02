@@ -1,3 +1,9 @@
+## Fast-gate scope extension — 2026-12-02
+
+The fast preflight now runs `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. Run 46935600580 passed before the routed-runtime suite was added; it is not evidence for the final scope. A fresh run on the final PR head is required.
+
+---
+
 ## Fast verification — PASS, 2026-12-02
 
 [Run 46935600580](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46935600580) passed on `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, zero provider/model requests. The accounting-specific regression suites and generated module map check passed. This does not replace the full Linux/Windows verification or owner-machine sensor/provider checks.
