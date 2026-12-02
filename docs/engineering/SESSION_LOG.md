@@ -1621,3 +1621,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Fast gate evidence.** Run 46935600580 passed on commit `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, zero provider/model requests. The quota/routing and cost-accounting regression suites passed. The generated module map check passed after committing the exact output produced by `scripts/map.py --write` in the runner. Full Linux/Windows verification remains outstanding.
+
+
+**Runtime regression coverage.** Added `tests/test_routing_runtime.py` to the fast offline gate. The quota/routing, routed-runtime warning delivery, and cost-accounting regression suites now run in the fast preflight. Updated `docs/TEST_AUTOMATION.md`. The prior fast run 46935600580 passed on 78238ef before this final coverage extension; a fresh run is required for the current head.
