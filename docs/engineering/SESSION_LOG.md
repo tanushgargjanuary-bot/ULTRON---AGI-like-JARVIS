@@ -1624,3 +1624,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Runtime regression coverage.** Added `tests/test_routing_runtime.py` to the fast offline gate. The quota/routing, routed-runtime warning delivery, and cost-accounting regression suites now run in the fast preflight. Updated `docs/TEST_AUTOMATION.md`. The prior fast run 46935600580 passed on 78238ef before this final coverage extension; a fresh run is required for the current head.
+
+
+**Runtime fast-gate correction.** The first run of the full routing-runtime test file failed because its warning fake used the old singular response shape, `httpx` was absent from the fast runner, and a Gemini Live host test imports `main.py` (which correctly refuses to start without PyQt6). Fixed the fake to return `warnings`, added httpx to the fast workflow, and narrowed fast runtime execution to the isolated warning-callback and OpenAI usage-opt-in tests. The UI-dependent Gemini Live integration test remains in full-suite coverage. Run 46936123401 failed on this initial attempt; the final corrected head still needs a fresh fast run.
