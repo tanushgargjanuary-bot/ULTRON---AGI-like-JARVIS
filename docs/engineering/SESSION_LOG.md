@@ -1615,3 +1615,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Verification.** Changes are committed on feat/model-cost-meter. No local test run was possible in this remote-only session. A fast-gate run was triggered for the earlier head 6ab4c9f; subsequent documentation commits require a fresh run on the final head. No Linux/Windows result is claimed. docs/MAP.md still needs the repository generator.
 
 **Security hold.** PR #63 remains draft. Path-based identity checks followed by path-based unlink/replace do not close the concurrent directory-entry swap race. Keep blocked until a platform-safe directory-handle-relative implementation or fail-closed fallback is backed by deterministic race tests.
+
+
+**Fast-gate improvement.** The original fast branch gate did not execute the new quota or cost-accounting tests. Added `test_routing.py` and `test_cost_accounting.py` to `scripts/fast_verify.py`, and updated `docs/TEST_AUTOMATION.md`. The zero-cap test now verifies the warning is emitted only once across subsequent requests. These tests are still awaiting execution on the final head.
