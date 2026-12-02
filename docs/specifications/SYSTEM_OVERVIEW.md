@@ -309,3 +309,6 @@ Undo restore security remains separate and blocked: path-based checks followed b
 PR #67 is the combined quota-ledger and owner-priced cost-meter integration targeting main. The accounting stack preserves the reconciled quota implementation and adds explicit-price cost estimates, multiple threshold events per request, and persistent custom warning thresholds. A follow-up audit fixed zero-cap semantics: zero is now a valid zero-spend cap; null disables cap warnings. Positive caps below six-decimal storage precision fail closed. Regression tests were added for both conditions.
 
 The usage/cost guide is indexed, and ARCHITECTURE.md now lists quota_ledger.json and cost_ledger.json with their bounds. The generated module map remains pending regeneration. Local tests were not run. Hosted fast verification must be checked against the final PR head; full Linux/Windows verification remains required. PR #63 remains a separate security blocker because path-based undo mutations retain a TOCTOU race.
+
+
+The fast offline preflight was strengthened to execute the quota/routing accounting and cost-accounting regression suites. This prevents future branch pushes from receiving a fast-gate pass without exercising the accounting features. The full Linux/Windows suite remains a separate required gate.
