@@ -3933,3 +3933,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-02 accounting audit: found that CostMeter accepted daily_cap=0 but skipped warning logic because it tested cap truthiness. Fixed zero to mean zero-spend cap (first positive priced request emits configured warning and 100% cap); null remains disabled. Positive caps below six-decimal storage precision now fail closed instead of rounding to zero. Added regression tests for both cases. Indexed docs/USAGE_AND_COST.md and documented quota_ledger.json/cost_ledger.json bounds in ARCHITECTURE.md. Local tests not run; hosted fast gate must be checked on the final head. Full Linux/Windows verification and generated module-map refresh remain pending. PR #63 undo TOCTOU remains blocked.
+
+
+2026-12-02 fast-gate coverage improvement: scripts/fast_verify.py now runs tests/test_routing.py and tests/test_cost_accounting.py. This fixes the gap where accounting regression tests were not part of the fast preflight. docs/TEST_AUTOMATION.md updated. Awaiting a completed fast run on the final branch head; no test result claimed yet.
