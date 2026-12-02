@@ -129,7 +129,8 @@ class CostMeter:
                     "total_micros": total,
                     "unpriced_requests": max(0, min(10**9, int(day.get("unpriced_requests", 0)))),
                     "by_model": models,
-                    "warned": [int(x) for x in day.get("warned", []) if int(x) in (80, 100)],
+                    "warned": [int(x) for x in day.get("warned", [])
+                               if 1 <= int(x) <= 100],
                 }
             return {"version": 1, "days": clean}
         except (OSError, TypeError, ValueError, OverflowError, json.JSONDecodeError) as error:
