@@ -1,3 +1,9 @@
+## Runtime gate correction — 2026-12-02
+
+The first attempt to run all routing-runtime tests in the lightweight fast lane failed: one host integration test imports `main.py` and requires PyQt6, the OpenAI-compatible provider test needed httpx, and one warning fake used the old response field. The fixture and dependency are fixed; the fast gate now runs the two isolated runtime tests. The Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 failed on the initial setup; a fresh run on the corrected head is required.
+
+---
+
 ## Fast-gate scope extension — 2026-12-02
 
 The fast preflight now runs `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. Run 46935600580 passed before the routed-runtime suite was added; it is not evidence for the final scope. A fresh run on the final PR head is required.
