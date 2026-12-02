@@ -174,3 +174,8 @@ Run the final fast gate after these corrections. Previous fast run 46935600580 p
 - Do not treat the previous fast run 46935600580 as final because it predates the runtime suite change. Trigger a fresh fast gate on the map-corrected final head.
 - CodeFactor reported one minor issue with no line annotation exposed. Kilo Code Review returned `action_required`; inspect those review results in GitHub before promotion.
 - PR #63 remains blocked by the undo TOCTOU issue. No merge.
+
+
+## Current continuation point — 2026-12-02
+
+Latest code/documentation head: `a66ee950d68a34061d01b20b06458a473b2aaa9d`. The generated map is committed from the runner output. The corrected fast gate's targeted runtime tests and accounting suites passed on the immediately preceding source tree; a final fast run on this head is still required. Full Linux/Windows workflows have been started but were cancelled during dependency installation, and the available rerun remains queued. CodeFactor reports one minor issue; Kilo Code Review could not start due insufficient credits. Reviewdog reports two broad-exception findings in warning/accounting failure-isolation paths. No merge is authorized by this checkpoint.
