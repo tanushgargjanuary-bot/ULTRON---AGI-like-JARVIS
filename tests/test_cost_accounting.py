@@ -69,11 +69,23 @@ class CostMeterTests(unittest.TestCase):
         self.write_pricing()
         meter = self.meter()
         first = meter.record("Groq", "llama-70b", 20_000, 20_000)
-        self.assertEqual(first["warning"]["threshold_percent"], 80)
+        self.assertEqual([item["threshold_percent"] for item in first["warnings"]], [80])
         second = meter.record("Groq", "llama-70b", 10_000, 10_000)
-        self.assertEqual(second["warning"]["threshold_percent"], 100)
+        self.assertEqual([item["threshold_percent"] for item in second["warnings"]], [100])
         third = meter.record("Groq", "llama-70b", 1, 1)
-        self.assertIsNone(third["warning"])
+        self.assertEqual(third["warnings"], [])
+
+    def test_single_request_crossing_warning_and_cap_emits_both_events(self):
+        self.write_pricing()
+        meter = self.meter()
+        result = meter.record("Groq", "llama-70b", 40_000, 40_000)
+
+        self.assertEqual([item["threshold_percent"] for item in result["warnings"]], [80, 100])
+        self.assertEqual(meter.summary()["total_micros"], 16_000)
+        self.assertEqual(meter._day()["warned"], [80, 100])
+
+        later = meter.record("Groq", "llama-70b", 1, 1)
+        self.assertEqual(later["warnings"], [])
 
     def test_currency_and_daily_cap_are_not_mixed_after_configuration_change(self):
         self.write_pricing()
