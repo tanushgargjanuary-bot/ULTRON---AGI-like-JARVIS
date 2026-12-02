@@ -1,6 +1,6 @@
 # What Ultron could natively do that it does not yet
 
-Updated 2026-12-01. Feature work has resumed at the owner's request; this page is a candidate menu, not an automatic commitment. This is an answer to "what native capabilities can we give
+Updated 2026-12-01. Feature work has resumed at the owner's request; this page remains a candidate menu, not an automatic commitment. This is an answer to "what native capabilities can we give
 Ultron", not a promise. Every row says what the capability is, what it would buy,
 what it costs, and what it risks. Rows marked **built** exist in this tree today.
 
@@ -31,18 +31,20 @@ network, and nothing that needs a GPU.
 
 ---
 
+---
+
 ## 1. Seeing and reading (the biggest untapped bundle)
 
 | Capability | What it is | What it buys | Cost | Risk |
 |---|---|---|---|---|
 | **UI Automation** | The accessibility tree: roles, names, values, patterns | Acting on named controls instead of coordinates; no focus theft | **Built** (`core/ui_tree.py`, `core/ui_action.py`, `core/ui_windows.py`, `actions/ui_control.py`) — bridge unverified on Windows | Reads whatever is on screen |
-| **Windows.Media.Ocr** | The OCR engine built into Windows 10/11 | Text from windows with no accessibility tree, without uploading an image | **Deferred:** Microsoft documents this API as supported for desktop apps only when they have package identity (MSIX). ULTRON's current direct Python launch path does not establish that identity; verify packaging first. Also needs an installed OCR language pack. | A screenshot is still sensitive input; local OCR does not remove screenshot consent |
+| **Windows.Media.Ocr** | The OCR engine built into Windows 10/11 | Text from windows with no accessibility tree, without uploading an image | **Deferred:** Microsoft documents this API as supported only for desktop apps with package identity (MSIX). ULTRON's current direct Python launch path does not establish that identity; verify packaging before implementation. Also needs an installed OCR language pack. | A screenshot is still sensitive input; local OCR does not remove screenshot consent |
 | **UI Automation events** | Change notifications pushed by the OS when a window changes | Stop polling. "Tell me when the download finishes" becomes free instead of a loop of screenshots | Event subscription plumbing; must unsubscribe or the OS leaks | Low |
 | **Windows Search index** | The property system behind Start-menu and Explorer search | Instant file/email/document lookup by name, author, date, content — including inside Outlook | Query via OLE DB or the `Search.Query` helper | Reads an index of the user's documents |
 | **Windows.Media.SpeechRecognition** | On-device speech recogniser with grammar files | Offline wake words and command grammars without the cloud | Lower accuracy than Whisper; grammar work per command | Low |
 | **SAPI voices** | Already used for TTS | Phoneme-level timing, bookmark events, SSML control | Already present | Low |
 
-**OCR remains a candidate, not a completed feature.** Its package-identity prerequisite must be solved before a wrapper can work in ULTRON's current launch model. Do not mark the OCR rung built until MSIX packaging and installed-language-pack behavior are verified.
+**OCR remains the first candidate, but its packaging prerequisite is real.** Microsoft states that `Windows.Media.Ocr` is supported for desktop apps only when they have package identity. Do not build a wrapper that appears implemented but fails under ULTRON's current unpackaged launch path. First verify an MSIX identity strategy, then integrate OCR as the local rung above cloud vision. See [Windows.Media.Ocr requirements](https://learn.microsoft.com/en-us/uwp/api/windows.media.ocr?view=winrt-26100).
 
 ---
 
