@@ -3948,3 +3948,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-02 latest CI: fast regression groups passed, including quota/routing, routed warning callback, OpenAI usage opt-in and cost accounting; syntax, policy, README, dispatch and stress also passed. The run failed only because docs/MAP.md was stale; regenerated it from actual runner output and committed 0aea244d. Full Linux/Windows jobs were cancelled during dependency installation with `Operation cancelled by user`; no platform test result. CodeFactor: one minor issue; Kilo Code Review: action_required. Final fast run still required after map update.
+
+
+2026-12-02 continuation: latest integration head a66ee950d68a34061d01b20b06458a473b2aaa9d. Generated docs/MAP.md is committed from runner output. Accounting and targeted runtime tests passed in the prior fast run; rerun on this exact head pending. Linux/Windows jobs cancelled during dependency install, no platform result. CodeFactor minor issue; Kilo review insufficient credits; Reviewdog two broad-exception findings. No merge.
