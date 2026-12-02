@@ -87,6 +87,17 @@ class CostMeterTests(unittest.TestCase):
         later = meter.record("Groq", "llama-70b", 1, 1)
         self.assertEqual(later["warnings"], [])
 
+    def test_custom_warning_threshold_is_not_repeated_after_restart(self):
+        self.write_pricing(warning_percent=50)
+        meter = self.meter()
+        first = meter.record("Groq", "llama-70b", 20_000, 20_000)
+        self.assertEqual([item["threshold_percent"] for item in first["warnings"]], [50])
+
+        restored = self.meter()
+        self.assertEqual(restored._day()["warned"], [50])
+        later = restored.record("Groq", "llama-70b", 1, 1)
+        self.assertEqual(later["warnings"], [])
+
     def test_currency_and_daily_cap_are_not_mixed_after_configuration_change(self):
         self.write_pricing()
         meter = self.meter()
