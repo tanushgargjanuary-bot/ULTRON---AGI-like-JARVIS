@@ -144,3 +144,11 @@ Re-read the branch list, PRs, ruleset and protection before using this snapshot.
 ## 2026-12-02 — fast-gate coverage update
 
 The fast offline gate now runs `tests/test_routing.py` and `tests/test_cost_accounting.py` in addition to its existing syntax, policy, README, dispatch and stress checks. This closes a coverage gap found during the accounting audit: the previous fast gate did not execute the new quota/cost regression suites. The zero-cap regression now also asserts warnings remain one-time across a second request. The current head must receive a fresh fast run after the final documentation update. Full Linux/Windows verification remains mandatory.
+
+
+## Verified fast gate — 2026-12-02
+
+- Fast workflow: [run 46935600580](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46935600580), PASS on head `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`.
+- Result: 8/8 groups passed; 378 Python files parsed; 25.26 seconds; 0 provider/model requests. The groups include quota/routing and cost-accounting tests.
+- Generated module/test map validation passed after committing generator-produced `docs/MAP.md` (commit `78238ef`).
+- This is fast offline evidence only. Full Linux/Windows verification has not yet been confirmed for the combined PR. No local tests were run.
