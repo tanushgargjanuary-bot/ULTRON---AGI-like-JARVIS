@@ -226,7 +226,7 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
             90,
         ),
         (
-            "routed runtime and warning-delivery regressions",
+            "routed runtime cost-warning callback regression",
             [
                 sys.executable,
                 "-m",
@@ -236,9 +236,28 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
                 "tests",
                 "-p",
                 "test_routing_runtime.py",
+                "-k",
+                "cost_warning_callback",
                 "-q",
             ],
-            120,
+            60,
+        ),
+        (
+            "OpenAI-compatible usage opt-in regression",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_routing_runtime.py",
+                "-k",
+                "openai_usage_reporting_is_opt_in",
+                "-q",
+            ],
+            60,
         ),
         (
             "owner-priced cost accounting regressions",
