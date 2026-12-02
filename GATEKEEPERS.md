@@ -1,3 +1,11 @@
+## Latest platform verification status — 2026-12-02
+
+The full Linux and Windows workflows were triggered for PR #67, but both jobs were cancelled during dependency installation (`Operation cancelled by user`). Neither platform test suite ran. A queued rerun was requested; check live Actions for completion. Do not claim Linux or Windows pass from this run.
+
+The corrected runtime regression tests passed in the fast gate, including cost-warning callback and OpenAI usage opt-in. The fast job failed only because docs/MAP.md was stale; the map was regenerated from the actual runner output and committed as `0aea244d`. A fresh fast run is required on the map-corrected head. CodeFactor reports one minor issue and Kilo Code Review requires action; inspect both before merge.
+
+---
+
 ## Runtime gate correction — 2026-12-02
 
 The first attempt to run all routing-runtime tests in the lightweight fast lane failed: one host integration test imports `main.py` and requires PyQt6, the OpenAI-compatible provider test needed httpx, and one warning fake used the old response field. The fixture and dependency are fixed; the fast gate now runs the two isolated runtime tests. The Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 failed on the initial setup; a fresh run on the corrected head is required.
