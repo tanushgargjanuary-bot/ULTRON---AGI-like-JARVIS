@@ -1,3 +1,11 @@
+## Latest integration verification — 2026-12-02
+
+The combined quota/cost integration is tracked by [PR #67](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/67), targeting main. The accounting branch includes persistent quota usage, owner-supplied model rates, warning event delivery, and a zero-cap correction. A fast gate was observed in progress on an earlier PR head; verify the final head and current run before treating it as evidence. No full Linux or Windows run has been confirmed for the combined tree. No local tests were executed in the remote-only session. The generated module map still requires generator verification.
+
+PR #63 remains draft and blocked by a filesystem TOCTOU race in file undo. Hosted CI cannot replace owner-machine microphone, speaker, camera, display, provider-credential, or real billing checks.
+
+---
+
 # GATEKEEPERS — what is actually between us and a working Ultron
 
 ## Latest hosted verification snapshot — 2026-11-10
