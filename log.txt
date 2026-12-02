@@ -3927,3 +3927,6 @@ Evidence: pytest tests/test_routing_runtime.py tests/test_routing.py -q = 52 pas
 Next: unchanged - merge PR #20 only when the three required checks are green.
 CI run 43084080659 failed on both OS jobs for one test only: the save_memory call-site test grepped a fixed 1,200-char window that the rename's comments had grown past. The test now reads the whole branch up to the next dispatch entry (tests/test_suite_safety.py). Local evidence: pytest tests/test_suite_safety.py -q = 69 passed, 6 subtests passed.
 The same gate run also flagged 31 pre-existing duplicate-import findings in tests/test_suite_safety.py (each merged section re-imported its stdlib/core names; ruff E4,E7,E9,F on that file is now clean, 69 tests still pass).
+
+
+2026-12-02 integration checkpoint: PR #66 quota ledger was reconciled with current main (merge commit b8c3401; 53 ahead, 0 behind). PR #67 cost meter now includes PR #66 as an ancestor and PR #68's fixes for multiple threshold events in one request plus custom threshold persistence (head 9e7a313; 48 ahead, 0 behind base). GitHub reports PR #67 mergeable, but no Actions runs are attached for pull_request, push or workflow_dispatch; no local tests were run. Required fast/Linux/Windows checks and generated docs/MAP.md regeneration remain outstanding. PR #63 undo security remains draft due path-based TOCTOU risk.
