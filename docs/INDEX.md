@@ -70,6 +70,7 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 | Guide | Subject |
 |---|---|
 | [`MAP.md`](MAP.md) | Generated module/test map; regenerate with `python scripts/map.py --write` |
+| [`USAGE_AND_COST.md`](USAGE_AND_COST.md) | Provider quota ledger, owner-supplied model prices, daily estimates, and warning boundaries |
 | [`PERFORMANCE.md`](PERFORMANCE.md) | Measured launch, turn, audio, and connection performance |
 | [`LANGUAGE_DECISION.md`](LANGUAGE_DECISION.md) | Why the current implementation language is retained |
 | [`LANGUAGE_MATRIX.md`](LANGUAGE_MATRIX.md) | Language comparison and measured selection rationale |
