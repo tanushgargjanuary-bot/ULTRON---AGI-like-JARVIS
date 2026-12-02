@@ -318,3 +318,6 @@ The fast offline preflight was strengthened to execute the quota/routing account
 
 
 The fast offline gate now includes three accounting suites: `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. This exercises quota state, routed warning delivery, and cost thresholds on branch updates. Run 46935600580 passed the previous fast-gate scope; a fresh run is required after adding the runtime suite.
+
+
+The fast runtime gate now tests only the isolated routed cost-warning callback and OpenAI-compatible usage opt-in paths. The full Gemini Live host integration test imports main.py and remains in the full Linux/Windows suite, where PyQt6 and the app dependencies are installed. A first broad runtime test attempt failed due a stale warning fixture and missing fast-runner httpx; both are corrected in the latest branch. Verify the final head before promotion.
