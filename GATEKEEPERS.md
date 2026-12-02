@@ -1,3 +1,9 @@
+## Continuation point — 2026-12-02
+
+Combined accounting PR #67 remains unmerged. Generated module map is up to date. Prior fast run passed the accounting and targeted runtime tests; a final-head fast run is pending. Full Linux/Windows jobs were cancelled during dependency installation, so no platform pass is claimed. CodeFactor reports one minor issue, Kilo review is unavailable due insufficient credits, and Reviewdog reports two broad-exception findings. Do not promote until the remaining review and required verification are resolved.
+
+---
+
 ## Latest platform verification status — 2026-12-02
 
 The full Linux and Windows workflows were triggered for PR #67, but both jobs were cancelled during dependency installation (`Operation cancelled by user`). Neither platform test suite ran. A queued rerun was requested; check live Actions for completion. Do not claim Linux or Windows pass from this run.
