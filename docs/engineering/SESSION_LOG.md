@@ -1593,3 +1593,13 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Current main.** `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.
 
 **Not verified.** No owner-machine microphone, camera, UI, desktop-control, provider-credential, real routing/failover, install, or recovery smoke test was performed. Hosted CI is not hardware proof. No claim of end-to-end completion is made.
+
+
+---
+## 2026-12-02 — quota ledger + cost meter integration
+
+**Work completed.** Reconciled PR #66 with current main using merge commit b8c3401 (53 ahead, 0 behind). Integrated the cost meter on feat/model-cost-meter with merge commit 9e7a313, using the reconciled PR #66 commit as its second parent. Ported PR #68's fix so a single request crossing both configured warning and 100% cap thresholds emits both events; custom warning thresholds from 1–100 survive restart. Added/retained regression coverage in cost accounting, routed runtime, and Gemini Live tests. Updated PR #67 description and this handoff.
+
+**Verification.** GitHub compare reports PR #67 is 48 commits ahead and 0 behind its PR #66 base; GitHub reports it mergeable. No Actions runs are attached to the head for pull_request, push, or workflow_dispatch. No local tests were run. The generated module map was not regenerated. Required fast, Linux and Windows checks remain outstanding; PR #67 is not approved for merge.
+
+**Security hold.** PR #63 still has a filesystem TOCTOU gap: checking path components and inode identities does not make subsequent path-based unlink() / os.replace() atomic with respect to an attacker swapping a directory entry. Keep draft until dirfd-relative operations or a fail-closed platform strategy and adversarial race tests close the gap.
