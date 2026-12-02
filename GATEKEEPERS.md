@@ -1,3 +1,9 @@
+## Accounting regression gate — 2026-12-02
+
+The fast branch preflight now includes quota/routing accounting and owner-priced cost-accounting regression suites. The first run after this change was cancelled by a newer branch update before completion; a fresh run on the final head is required. No full Linux/Windows result is confirmed for PR #67.
+
+---
+
 ## Latest integration verification — 2026-12-02
 
 The combined quota/cost integration is tracked by [PR #67](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/67), targeting main. The accounting branch includes persistent quota usage, owner-supplied model rates, warning event delivery, and a zero-cap correction. A fast gate was observed in progress on an earlier PR head; verify the final head and current run before treating it as evidence. No full Linux or Windows run has been confirmed for the combined tree. No local tests were executed in the remote-only session. The generated module map still requires generator verification.
