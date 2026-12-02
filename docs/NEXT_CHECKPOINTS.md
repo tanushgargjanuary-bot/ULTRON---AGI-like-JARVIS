@@ -164,3 +164,13 @@ Added `tests/test_routing_runtime.py` to the fast offline gate, alongside `test_
 The first attempt to run all of `test_routing_runtime.py` in the fast gate failed for three understood reasons: (1) a stale test double still returned the singular `warning` field; it now returns the production `warnings` list, (2) the fast workflow lacked the `httpx` dependency needed by the OpenAI-compatible usage test; `httpx>=0.27,<1` is now installed, and (3) the Gemini Live host integration test imports main.py and therefore needs the full PyQt6/UI dependency set. The fast gate now runs only the two isolated runtime tests (cost-warning callback and OpenAI usage opt-in); the Gemini Live host integration remains in the full Linux/Windows suite and is not skipped there.
 
 Run the final fast gate after these corrections. Previous fast run 46935600580 passed its then-current scope; run 46936123401 exposed the test-environment/fixture issues and failed. Do not report the failed run as a production-code failure; retain it as evidence of the missing test setup and stale fixture.
+
+
+## 2026-12-02 — corrected runtime gate and platform CI status
+
+- The corrected runtime fast-gate selection passes: quota/routing tests, cost-warning callback test, OpenAI usage opt-in test, and cost accounting tests all passed on the 55f827 head. The full fast run also passed syntax, policy, README, dispatch and seeded stress checks; its only failure was the stale generated map.
+- docs/MAP.md has now been regenerated from the actual `scripts/map.py --write` output captured from that runner and committed as `0aea244d`.
+- The full Linux/Windows verify workflow was triggered on PR #67 but both jobs were cancelled during dependency installation with runner logs saying `Operation cancelled by user`; no platform test suite ran. A queued rerun is pending; inspect live Actions before acting.
+- Do not treat the previous fast run 46935600580 as final because it predates the runtime suite change. Trigger a fresh fast gate on the map-corrected final head.
+- CodeFactor reported one minor issue with no line annotation exposed. Kilo Code Review returned `action_required`; inspect those review results in GitHub before promotion.
+- PR #63 remains blocked by the undo TOCTOU issue. No merge.
