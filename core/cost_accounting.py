@@ -174,7 +174,7 @@ class CostMeter:
             return False
 
     def record(self, provider: str, model: str, input_tokens: int, output_tokens: int) -> dict:
-        """Record one completed request; return estimate and any threshold warning."""
+        """Record one completed request; return its estimate and new threshold warnings."""
         provider = str(provider or "").strip()[:80]
         model = str(model or "unknown-model").strip()[:120]
         if not provider or not model:
@@ -211,19 +211,19 @@ class CostMeter:
             row["cost_micros"] = min(10**15, row["cost_micros"] + micros)
             day["total_micros"] = min(10**15, day["total_micros"] + micros)
             cap = self._pricing["daily_cap_micros"]
-            warning = None
+            warnings = []
             if cap and cap > 0:
                 percent = int(day["total_micros"] * 100 / cap)
                 for threshold in (self._pricing["warning_percent"], 100):
                     if percent >= threshold and threshold not in day["warned"]:
                         day["warned"].append(threshold)
-                        warning = {"threshold_percent": threshold,
-                                   "spent_micros": day["total_micros"],
-                                   "cap_micros": cap, "currency": day["currency"]}
+                        warnings.append({"threshold_percent": threshold,
+                                         "spent_micros": day["total_micros"],
+                                         "cap_micros": cap, "currency": day["currency"]})
             saved = self._save()
             return {"priced": True, "currency": day["currency"], "cost_micros": micros,
                     "daily_total_micros": day["total_micros"], "daily_cap_micros": cap,
-                    "warning": warning, "persisted": saved}
+                    "warnings": warnings, "persisted": saved}
 
     def summary(self) -> dict:
         with self._lock:
