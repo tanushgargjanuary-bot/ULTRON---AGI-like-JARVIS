@@ -2884,8 +2884,8 @@ class JarvisLive:
                     meter.record, "Gemini", model,
                     vector["input_tokens"], vector["output_tokens"],
                 )
-                if estimate.get("warning"):
-                    self._announce_cost_warning(estimate["warning"])
+                for warning in estimate.get("warnings", []):
+                    self._announce_cost_warning(warning)
         except Exception as error:
             writer = getattr(getattr(self, "ui", None), "write_log", None)
             if writer:
