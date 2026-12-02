@@ -139,3 +139,8 @@ Re-read the branch list, PRs, ruleset and protection before using this snapshot.
 3. Run full Linux and Windows verify workflows on the combined PR tree.
 4. Re-review all changed files and required status checks. Merge only when all required checks pass.
 5. Continue undo security work separately; no owner-machine hardware proof can be substituted by hosted CI.
+
+
+## 2026-12-02 — fast-gate coverage update
+
+The fast offline gate now runs `tests/test_routing.py` and `tests/test_cost_accounting.py` in addition to its existing syntax, policy, README, dispatch and stress checks. This closes a coverage gap found during the accounting audit: the previous fast gate did not execute the new quota/cost regression suites. The zero-cap regression now also asserts warnings remain one-time across a second request. The current head must receive a fresh fast run after the final documentation update. Full Linux/Windows verification remains mandatory.
