@@ -60,9 +60,12 @@ class CostMeter:
             if not re.fullmatch(r"[A-Z]{3}", currency):
                 raise ValueError("currency must be a three-letter ISO code")
             cap = raw.get("daily_cap")
-            cap_micros = None if cap in (None, "") else int(
-                (self._money(cap, "daily_cap") * _MICRO).to_integral_value(rounding=ROUND_HALF_UP)
+            cap_amount = None if cap in (None, "") else self._money(cap, "daily_cap")
+            cap_micros = None if cap_amount is None else int(
+                (cap_amount * _MICRO).to_integral_value(rounding=ROUND_HALF_UP)
             )
+            if cap_amount is not None and cap_amount > 0 and cap_micros == 0:
+                raise ValueError("daily_cap is below the one-micro-unit storage precision")
             warning = int(raw.get("warning_percent", 80))
             if not 1 <= warning <= 100:
                 raise ValueError("warning_percent must be from 1 to 100")
@@ -213,8 +216,11 @@ class CostMeter:
             day["total_micros"] = min(10**15, day["total_micros"] + micros)
             cap = self._pricing["daily_cap_micros"]
             warnings = []
-            if cap and cap > 0:
-                percent = int(day["total_micros"] * 100 / cap)
+            if cap is not None:
+                if cap == 0:
+                    percent = 100 if day["total_micros"] > 0 else 0
+                else:
+                    percent = int(day["total_micros"] * 100 / cap)
                 for threshold in (self._pricing["warning_percent"], 100):
                     if percent >= threshold and threshold not in day["warned"]:
                         day["warned"].append(threshold)
