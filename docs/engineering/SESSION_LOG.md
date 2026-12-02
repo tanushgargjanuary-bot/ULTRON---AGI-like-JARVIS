@@ -1603,3 +1603,15 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Verification.** GitHub compare reports PR #67 is 48 commits ahead and 0 behind its PR #66 base; GitHub reports it mergeable. No Actions runs are attached to the head for pull_request, push, or workflow_dispatch. No local tests were run. The generated module map was not regenerated. Required fast, Linux and Windows checks remain outstanding; PR #67 is not approved for merge.
 
 **Security hold.** PR #63 still has a filesystem TOCTOU gap: checking path components and inode identities does not make subsequent path-based unlink() / os.replace() atomic with respect to an attacker swapping a directory entry. Keep draft until dirfd-relative operations or a fail-closed platform strategy and adversarial race tests close the gap.
+
+
+---
+## 2026-12-02 — zero-cap accounting correction and integration audit
+
+**Audit finding.** Cost pricing accepted a daily cap of zero, but warning evaluation used a truthiness check, silently treating zero as disabled even though only null is documented as disabling warnings. Positive caps smaller than one stored micro-unit could also round down to zero.
+
+**Changed.** Zero now means a zero-spend cap: the first positive priced request emits the configured warning and 100% cap event. A positive cap below the six-decimal currency precision fails closed by disabling the invalid pricing configuration. Added regression tests for both cases. Updated docs/USAGE_AND_COST.md, docs/INDEX.md and ARCHITECTURE.md with the configuration and storage contract.
+
+**Verification.** Changes are committed on feat/model-cost-meter. No local test run was possible in this remote-only session. A fast-gate run was triggered for the earlier head 6ab4c9f; subsequent documentation commits require a fresh run on the final head. No Linux/Windows result is claimed. docs/MAP.md still needs the repository generator.
+
+**Security hold.** PR #63 remains draft. Path-based identity checks followed by path-based unlink/replace do not close the concurrent directory-entry swap race. Keep blocked until a platform-safe directory-handle-relative implementation or fail-closed fallback is backed by deterministic race tests.
