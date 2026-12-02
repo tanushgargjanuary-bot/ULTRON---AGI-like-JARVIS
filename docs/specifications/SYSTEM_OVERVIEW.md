@@ -324,3 +324,6 @@ The fast runtime gate now tests only the isolated routed cost-warning callback a
 
 
 The isolated runtime accounting regressions now pass, including the cost-warning callback and OpenAI usage opt-in tests. The fast job's only failure on head 55f827 was stale docs/MAP.md; it was regenerated from the runner's actual `scripts/map.py --write` output and committed as 0aea244d. The full Linux/Windows jobs were cancelled during dependency installation, so platform verification is still unproven. CodeFactor and Kilo Code Review findings need inspection before promotion.
+
+
+Current verification boundary: accounting and targeted runtime tests passed in a prior fast run; final-head fast validation is pending. Linux/Windows workflows were cancelled during dependency installation, so platform compatibility is unproven. CodeFactor reports one minor issue, Kilo review did not run due insufficient credits, and Reviewdog surfaced two broad-exception findings. The combined PR remains unmerged.
