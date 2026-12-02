@@ -1598,7 +1598,7 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 **Asked for.** Continue ULTRON engineering and make substantial progress without waiting for the owner's PC. Treat GitHub as the source of truth and use hosted CI where it can be triggered.
 
-**Built.** Created branch `fix/cost-meter-all-threshold-warnings` from PR #67. Changed `CostMeter.record` to return every newly crossed threshold in `warnings`; updated both routed-runtime and Gemini Live callers to announce every event. Added regression tests for one request crossing both the configured warning and 100% cap, and for a custom warning threshold surviving a ledger reload. Opened PR #68, then retargeted it to `main` as a combined validation head for PRs #66 and #67 plus the fixes.
+**Built.** Created branch `fix/cost-meter-all-threshold-warnings` from PR #67. Changed `CostMeter.record` to return every newly crossed threshold in `warnings`; updated both routed-runtime and Gemini Live callers to announce every event. Added regression tests for one request crossing both the configured warning and 100% cap, and for a custom warning threshold surviving a ledger reload. Reconciled `docs/CAPABILITIES.md` with current main while preserving the quota/cost section. Opened PR #68, then retargeted it to `main` as a combined validation head for PRs #66 and #67 plus the fixes.
 
 **Found.** The ledger loader only retained warning markers 80 and 100 even though configuration accepts 1–100. A custom threshold could therefore be announced again after restart. The loader now retains valid configured percentages.
 
