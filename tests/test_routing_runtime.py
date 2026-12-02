@@ -376,12 +376,12 @@ class RoutingRuntimeTests(unittest.TestCase):
 
         class Meter:
             def record(self, provider, model, input_tokens, output_tokens):
-                return {"warning": {
+                return {"warnings": [{
                     "threshold_percent": 80,
                     "currency": "USD",
                     "spent_micros": 8000,
                     "cap_micros": 10000,
-                }}
+                }]}
 
         runtime.table.cost_meter = Meter()
         runtime._on_cost_warning = warnings.append
