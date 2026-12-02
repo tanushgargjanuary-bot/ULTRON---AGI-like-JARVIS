@@ -62,6 +62,8 @@ class CostMeterTests(unittest.TestCase):
             [80, 100],
         )
         self.assertEqual(result["daily_cap_micros"], 0)
+        second = meter.record("Groq", "llama-70b", 1000, 1000)
+        self.assertEqual(second["warnings"], [])
 
     def test_positive_daily_cap_below_micro_precision_fails_closed(self):
         self.write_pricing(daily_cap="0.0000001")
