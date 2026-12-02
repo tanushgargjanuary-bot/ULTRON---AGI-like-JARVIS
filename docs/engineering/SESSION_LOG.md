@@ -1630,3 +1630,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Latest CI review.** The isolated routed warning callback and OpenAI usage-opt-in tests passed, as did quota/routing and cost accounting tests, on the 55f827 head. The full fast job failed only at generated-map validation; docs/MAP.md has been regenerated from the exact `scripts/map.py --write` output in the runner and committed as `0aea244d`. Full Linux/Windows jobs were started but cancelled during dependency installation (`Operation cancelled by user`); no platform suite result is claimed. A queued rerun and a fresh fast gate are still needed. CodeFactor reports one minor issue; Kilo Code Review is action_required.
+
+
+**Continuation point.** Latest branch head before this handoff refresh is a66ee950d68a34061d01b20b06458a473b2aaa9d. Generated map is up to date from runner output. Accounting and targeted runtime tests passed in the prior fast run; a final fast run on this exact head is required. Linux/Windows jobs were cancelled during dependency installation; no platform result. CodeFactor has one minor issue, Kilo review is blocked by insufficient credits, and Reviewdog reports two broad-exception findings. No merge.
