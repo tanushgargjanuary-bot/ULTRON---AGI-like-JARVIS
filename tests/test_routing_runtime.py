@@ -128,12 +128,20 @@ class RoutingRuntimeTests(unittest.TestCase):
         class Meter:
             def record(self, *args):
                 cost_calls.append(args)
-                return {"warning": {
-                    "threshold_percent": 100,
-                    "currency": "USD",
-                    "spent_micros": 10000,
-                    "cap_micros": 10000,
-                }}
+                return {"warnings": [
+                    {
+                        "threshold_percent": 80,
+                        "currency": "USD",
+                        "spent_micros": 8000,
+                        "cap_micros": 10000,
+                    },
+                    {
+                        "threshold_percent": 100,
+                        "currency": "USD",
+                        "spent_micros": 12000,
+                        "cap_micros": 10000,
+                    },
+                ]}
 
         host = SimpleNamespace(
             _get_quota_ledger=lambda: Ledger(),
@@ -154,8 +162,29 @@ class RoutingRuntimeTests(unittest.TestCase):
         asyncio.run(JarvisLive._record_gemini_usage(host, usage))
         self.assertEqual(len(ledger_calls), 1)
         self.assertEqual(cost_calls, [("Gemini", "gemini-live-test", 20, 5)])
-        self.assertEqual(len(spoken), 1)
-        self.assertIn("100%", logs[0])
+        self.assertEqual(len(spoken), 2)
+        self.assertIn("80%", logs[0])
+        self.assertIn("100%", logs[1])
+
+    def test_routed_runtime_announces_every_cost_threshold_event(self):
+        runtime, _logs, _ = self.build()
+        warnings = []
+
+        class Meter:
+            def record(self, *args):
+                return {"warnings": [
+                    {"threshold_percent": 80},
+                    {"threshold_percent": 100},
+                ]}
+
+        runtime.table.cost_meter = Meter()
+        runtime._on_cost_warning = warnings.append
+        runtime._clients["groq"] = _UsageLLM("llama-70b")
+
+        events = asyncio.run(_collect(runtime))
+
+        self.assertEqual(events, [{"text": "from llama-70b"}])
+        self.assertEqual([item["threshold_percent"] for item in warnings], [80, 100])
 
     def test_openai_usage_reporting_is_opt_in_for_compatible_endpoints(self):
         from providers.llm_openai import OpenAICompatLLM
