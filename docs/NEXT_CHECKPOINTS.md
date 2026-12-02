@@ -152,3 +152,8 @@ The fast offline gate now runs `tests/test_routing.py` and `tests/test_cost_acco
 - Result: 8/8 groups passed; 378 Python files parsed; 25.26 seconds; 0 provider/model requests. The groups include quota/routing and cost-accounting tests.
 - Generated module/test map validation passed after committing generator-produced `docs/MAP.md` (commit `78238ef`).
 - This is fast offline evidence only. Full Linux/Windows verification has not yet been confirmed for the combined PR. No local tests were run.
+
+
+## Fast-gate scope extension — 2026-12-02
+
+Added `tests/test_routing_runtime.py` to the fast offline gate, alongside `test_routing.py` and `test_cost_accounting.py`, so the cost-warning callback and routed-runtime integration are exercised on branch updates. `docs/TEST_AUTOMATION.md` now reflects all three suites. Run the fast gate on the final head after this change; run 46935600580 passed the previous fast-gate scope on 78238ef, but does not validate the newly added runtime suite.
