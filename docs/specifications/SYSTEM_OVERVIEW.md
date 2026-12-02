@@ -293,3 +293,12 @@ The strategy is selective reuse. Review the exact source SHA and licence, compar
 9. [Engineering journey](history/journey.md), [session record](history/session-log.md)
 
 A new chat must be able to delete its predecessor without losing project knowledge. This file and the linked repository records are the handoff.
+
+
+## 2026-12-02 — quota and cost accounting integration status
+
+Persistent provider quota accounting and owner-priced daily cost estimation are now stacked in PR #67 on top of the reconciled PR #66 branch. Cost prices remain owner-supplied; unknown models are unpriced rather than treated as free. Cost warning events include every newly crossed threshold, including a single request crossing both the warning percentage and the 100% cap. Configured warning percentages from 1 through 100 are retained across ledger reload.
+
+The code is not yet verified by a fresh hosted run. No local tests were executed in the remote GitHub-only environment. The generated module map still needs regeneration in a checkout. Do not treat these PRs as complete until fast, Linux and Windows checks pass.
+
+Undo restore security remains separate and blocked: path-based checks followed by path-based mutation leave a TOCTOU race. PR #63 remains draft and must not be merged until the implementation closes that race or fails closed.
