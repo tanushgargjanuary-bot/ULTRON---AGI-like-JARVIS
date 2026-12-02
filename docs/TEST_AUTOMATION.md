@@ -39,7 +39,7 @@ The Python fast verification script:
 - verifies that the generated `docs/MAP.md` matches the current source/test tree;
 - tests its own path, syntax, timeout, missing-executable, and nonzero-exit handling;
 - runs the policy/confirmation regression tests;
-- runs the provider quota/routing, routed-runtime warning-delivery, and owner-priced cost-accounting tests;
+- runs provider quota/routing tests, focused routed-runtime warning-callback and OpenAI usage-opt-in tests, and owner-priced cost-accounting tests; the UI-dependent Gemini Live host integration remains in the full suite;
 - checks README path and claim contracts;
 - runs the tool dispatch smoke test (`tests/test_dispatch_smoke.py`): every plugin in `plugins/` called
   through the real dispatcher with the arguments a model would send, so a fault on the path every tool
