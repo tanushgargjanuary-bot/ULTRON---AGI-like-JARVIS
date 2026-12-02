@@ -1593,3 +1593,15 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Current main.** `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.
 
 **Not verified.** No owner-machine microphone, camera, UI, desktop-control, provider-credential, real routing/failover, install, or recovery smoke test was performed. Hosted CI is not hardware proof. No claim of end-to-end completion is made.
+
+## 2026-12-02 — cost-meter defect review and integration branch
+
+**Asked for.** Continue ULTRON engineering and make substantial progress without waiting for the owner's PC. Treat GitHub as the source of truth and use hosted CI where it can be triggered.
+
+**Built.** Created branch `fix/cost-meter-all-threshold-warnings` from PR #67. Changed `CostMeter.record` to return every newly crossed threshold in `warnings`; updated both routed-runtime and Gemini Live callers to announce every event. Added regression tests for one request crossing both the configured warning and 100% cap, and for a custom warning threshold surviving a ledger reload. Opened PR #68, then retargeted it to `main` as a combined validation head for PRs #66 and #67 plus the fixes.
+
+**Found.** The ledger loader only retained warning markers 80 and 100 even though configuration accepts 1–100. A custom threshold could therefore be announced again after restart. The loader now retains valid configured percentages.
+
+**Evidence.** GitHub read-back confirms the branch files and PR #68 patch. Existing PR-head CI evidence: PR #66 fast/Linux/Windows passed; PR #67 fast gate and Reviewdog passed; PR #63 Linux/Windows passed and fast push gate passed. No Actions run was returned for the current PR #68 head. No local test command was run. The current main comparison shows PR #68 is 85 commits ahead and 1 behind; mergeability is false. `docs/MAP.md` needs regeneration because Python line counts changed.
+
+**Left.** Run focused and full tests from a complete checkout; regenerate `docs/MAP.md`; reconcile PR #66's overlapping docs with main; recheck combined PR CI; fix the remaining PR #63 TOCTOU race with handle-relative operations and Windows proof. Do not merge PR #68 as a whole stack without resolving the PR #66 base conflict and reviewing every inherited change.
