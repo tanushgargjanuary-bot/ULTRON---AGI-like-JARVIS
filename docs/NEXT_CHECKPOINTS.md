@@ -157,3 +157,10 @@ The fast offline gate now runs `tests/test_routing.py` and `tests/test_cost_acco
 ## Fast-gate scope extension — 2026-12-02
 
 Added `tests/test_routing_runtime.py` to the fast offline gate, alongside `test_routing.py` and `test_cost_accounting.py`, so the cost-warning callback and routed-runtime integration are exercised on branch updates. `docs/TEST_AUTOMATION.md` now reflects all three suites. Run the fast gate on the final head after this change; run 46935600580 passed the previous fast-gate scope on 78238ef, but does not validate the newly added runtime suite.
+
+
+## 2026-12-02 — runtime fast-gate correction
+
+The first attempt to run all of `test_routing_runtime.py` in the fast gate failed for three understood reasons: (1) a stale test double still returned the singular `warning` field; it now returns the production `warnings` list, (2) the fast workflow lacked the `httpx` dependency needed by the OpenAI-compatible usage test; `httpx>=0.27,<1` is now installed, and (3) the Gemini Live host integration test imports main.py and therefore needs the full PyQt6/UI dependency set. The fast gate now runs only the two isolated runtime tests (cost-warning callback and OpenAI usage opt-in); the Gemini Live host integration remains in the full Linux/Windows suite and is not skipped there.
+
+Run the final fast gate after these corrections. Previous fast run 46935600580 passed its then-current scope; run 46936123401 exposed the test-environment/fixture issues and failed. Do not report the failed run as a production-code failure; retain it as evidence of the missing test setup and stale fixture.
