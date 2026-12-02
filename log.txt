@@ -3945,3 +3945,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-02 runtime fast-gate fix: full test_routing_runtime.py could not run in the lightweight lane because one test imports main.py (PyQt6 required) and another requires httpx. A third test fixture still returned legacy singular `warning`; fixed to return `warnings`. Fast gate now runs isolated warning-callback and OpenAI usage-opt-in tests; httpx added to the runner. Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 is a failed initial fast-gate attempt, not a passing result; rerun the corrected head.
+
+
+2026-12-02 latest CI: fast regression groups passed, including quota/routing, routed warning callback, OpenAI usage opt-in and cost accounting; syntax, policy, README, dispatch and stress also passed. The run failed only because docs/MAP.md was stale; regenerated it from actual runner output and committed 0aea244d. Full Linux/Windows jobs were cancelled during dependency installation with `Operation cancelled by user`; no platform test result. CodeFactor: one minor issue; Kilo Code Review: action_required. Final fast run still required after map update.
