@@ -1,3 +1,21 @@
+=== 2026-12-02 — cost meter warning fixes; integration validation opened ===
+
+DONE
+  - Fixed loss of the configured warning when one request crosses both the warning threshold and 100% cap. CostMeter.record now returns all newly crossed events; routed-runtime and Gemini Live callers announce each.
+  - Fixed ledger reload filtering: custom warning_percent values from 1 through 100 now remain marked as emitted across restart.
+  - Added regression tests for the direct threshold jump and custom-threshold persistence.
+  - Opened PR #68 and retargeted it to main as a combined validation head for PRs #66/#67 plus the warning fixes.
+
+NOT VERIFIED
+  - No local test command was run.
+  - No GitHub Actions run was returned for PR #68's inspected head.
+  - PR #68 is 85 commits ahead / 1 behind main and GitHub reports it not mergeable. PR #66's docs/CAPABILITIES.md and generated docs/MAP.md overlap with the one newer main commit.
+  - docs/MAP.md is stale after Python line-count changes; regenerate with python scripts/map.py --write in a full checkout.
+  - PR #63 remains blocked by a path-based TOCTOU race between identity checks and final unlink/replace.
+
+NEXT
+  - Reconcile PR #66 against current main, regenerate docs/MAP.md, obtain full CI for the combined stack, then implement and prove the PR #63 race fix on Linux and Windows.
+
 === 2026-12-01 — PR #59 merged up to main a second time (b1929db) ===
 
 DONE
