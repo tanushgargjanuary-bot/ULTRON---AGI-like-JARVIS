@@ -302,3 +302,10 @@ Persistent provider quota accounting and owner-priced daily cost estimation are 
 The code is not yet verified by a fresh hosted run. No local tests were executed in the remote GitHub-only environment. The generated module map still needs regeneration in a checkout. Do not treat these PRs as complete until fast, Linux and Windows checks pass.
 
 Undo restore security remains separate and blocked: path-based checks followed by path-based mutation leave a TOCTOU race. PR #63 remains draft and must not be merged until the implementation closes that race or fails closed.
+
+
+## 2026-12-02 — accounting integration follow-up
+
+PR #67 is the combined quota-ledger and owner-priced cost-meter integration targeting main. The accounting stack preserves the reconciled quota implementation and adds explicit-price cost estimates, multiple threshold events per request, and persistent custom warning thresholds. A follow-up audit fixed zero-cap semantics: zero is now a valid zero-spend cap; null disables cap warnings. Positive caps below six-decimal storage precision fail closed. Regression tests were added for both conditions.
+
+The usage/cost guide is indexed, and ARCHITECTURE.md now lists quota_ledger.json and cost_ledger.json with their bounds. The generated module map remains pending regeneration. Local tests were not run. Hosted fast verification must be checked against the final PR head; full Linux/Windows verification remains required. PR #63 remains a separate security blocker because path-based undo mutations retain a TOCTOU race.
