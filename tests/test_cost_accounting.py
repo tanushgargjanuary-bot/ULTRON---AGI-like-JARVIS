@@ -53,6 +53,23 @@ class CostMeterTests(unittest.TestCase):
         self.assertEqual(summary["total_micros"], 700)
         self.assertEqual(summary["currency"], "USD")
 
+    def test_zero_daily_cap_warns_on_first_positive_cost(self):
+        self.write_pricing(daily_cap="0")
+        meter = self.meter()
+        result = meter.record("Groq", "llama-70b", 1000, 1000)
+        self.assertEqual(
+            [item["threshold_percent"] for item in result["warnings"]],
+            [80, 100],
+        )
+        self.assertEqual(result["daily_cap_micros"], 0)
+
+    def test_positive_daily_cap_below_micro_precision_fails_closed(self):
+        self.write_pricing(daily_cap="0.0000001")
+        meter = self.meter()
+        result = meter.record("Groq", "llama-70b", 1000, 1000)
+        self.assertFalse(result["priced"])
+        self.assertEqual(meter.summary()["configured_rates"], 0)
+
     def test_missing_price_is_reported_as_unpriced_not_zero_cost(self):
         self.write_pricing()
         meter = self.meter()
