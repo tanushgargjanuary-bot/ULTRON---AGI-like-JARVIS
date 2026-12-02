@@ -105,3 +105,20 @@ Re-read the branch list, PRs, ruleset and protection before using this snapshot.
 - PR #60's Linux suite and fast gate passed; Windows suite was still running at the latest check. Merge only after Windows succeeds.
 - PR #41 is 48 commits behind current main. Its old CI passed, but it needs a fresh rebase and current Linux/Windows/fast plus fresh-install matrix before integration. Its dependency changes broaden major ceilings; preserve the measured PyQt6 <6.12 limit.
 - PR #59 remains blocked by undo path/symlink identity risk and CodeFactor/static-analysis findings. Do not merge as-is.
+
+
+## 2026-12-02 — quota/cost integration checkpoint
+
+- PR #66 (feat/persistent-quota-ledger) is based on current main and contains merge commit b8c3401c145409d16beaaca035ebffe7818a3a8f; compare reports 53 ahead / 0 behind main. It remains open pending required CI.
+- PR #67 (feat/model-cost-meter) now contains PR #66 as an ancestor and the complete cost-meter implementation plus threshold-event fixes. Head: 9e7a313d164c36d354dd538b189ddde81d3647b8. Compare against PR #66 base: 48 ahead / 0 behind. GitHub reports mergeable; this is not a merge approval.
+- PR #68's direct threshold-jump, 1–100% custom threshold persistence, and routed/Gemini Live warning-delivery fixes are integrated into PR #67. PR #68 is a redundant integration candidate; keep it open until its disposition is explicitly recorded.
+- No Actions runs are attached to PR #67 head for pull_request, push, or workflow_dispatch. No local tests were run in the remote-only environment. Fast, Linux and Windows checks remain mandatory.
+- docs/MAP.md has not been regenerated on the combined tree. Do not edit its generated rows by hand; run python scripts/map.py --write in a real checkout and verify the fast gate.
+- PR #63 remains draft. Its path-based identity checks still have a TOCTOU window before unlink() / os.replace(); do not merge until operations are directory-handle-relative or the implementation fails closed on unsupported platforms, with adversarial race tests.
+
+### Next agent actions
+1. Check out feat/model-cost-meter; run focused cost/routing/quota tests, then the fast gate and full Linux/Windows matrix.
+2. Regenerate docs/MAP.md using the repository script; verify generated output and no unrelated drift.
+3. Review PR #67 diff against current main and required status checks. Merge only after required checks pass.
+4. Resolve PR #68 as superseded after confirming PR #67 contains all its intended code and tests.
+5. Continue PR #63 security remediation separately; do not weaken race tests.
