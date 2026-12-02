@@ -191,6 +191,7 @@ class AutonomousPlanner:
         self.governor = None
         self.preflight_doctor = None
         self._resume_verified = None
+        self.metacog = None  # optional local ledger; assigned by CustomService
 
         # Observability Callbacks
         self.on_intent_classified: Optional[Callable[[IntentResult], None]] = None
@@ -201,6 +202,21 @@ class AutonomousPlanner:
             None
         )
         self.on_checkpoint: Optional[Callable[[Dict[str, Any]], None]] = None
+
+    def _record_post_mortem(self, plan: Plan) -> None:
+        """Store a privacy-minimal lesson only after a terminal execution failure."""
+        if plan.success or self.metacog is None:
+            return
+        failed = next(
+            (step for step in plan.steps if step.status == StepStatus.FAILED), None
+        )
+        if failed is None:
+            return
+        try:
+            self.metacog.record_post_mortem(failed.tool_name, failed.attempts)
+        except Exception:
+            # Learning must never turn a reported task failure into a planner crash.
+            logger.exception("Could not record planner post-mortem")
 
     def _checkpoint(self, plan: Plan, *, persist: bool = True) -> bool:
         # The active-plan file is a minimal, non-output checkpoint. `on_checkpoint`
@@ -778,6 +794,7 @@ class AutonomousPlanner:
         # Use the evidence-grounded status for speech as well; a generated summary
         # must not accidentally turn "tool executed" into "goal verified".
         companion_spoken = final_message
+        self._record_post_mortem(plan)
         goal_verification = verify_goal(
             infer_goal_assertions(goal, plan.steps, workspace), workspace, plan.steps
         )

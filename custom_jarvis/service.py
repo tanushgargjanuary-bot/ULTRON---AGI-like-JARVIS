@@ -172,6 +172,7 @@ class CustomService:
         self.planner = AutonomousPlanner(
             brain=brain, tool_registry=self.control, verbose=False
         )
+        self.planner.metacog = self.metacog
         self.planner.governor = self.governor
         self.planner.preflight_doctor = PreflightDoctor
         self.planner.on_step_completed = None

@@ -1,18 +1,3 @@
-> **Live snapshot — 2026-12-02, cost-meter and undo follow-up review.** Recheck GitHub before acting; this is a dated record, not live branch state.
->
-> - Current `main` inspected: `6c643f503ea16ae7e41f92e5c8c4b02d583bf9b1`.
-> - PR #66 (`feat/persistent-quota-ledger`, head `29619ca5faad2fa0b44d4f86c009be8c0e24941f)) has green fast, Linux and Windows checks on its inspected head. It is 1 commit behind current main; the overlapping `docs/CAPABILITIES.md` and generated `docs/MAP.md` changes need reconciliation. Do not merge as-is.
-> - PR #67 (`feat/model-cost-meter`, head `8f8fc03c1530dab6a3b70c15aa8614b66f98c434)) is stacked on #66. Its fast check and Reviewdog passed; it has no full main-based matrix yet.
-> - PR #68 ([integration validation](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/68)) contains #66 + #67 + cost-meter fixes. Its code revision before handoff documentation is `c922778cebdcb04e01a7a943879c23911d0815ac`. It targets main for combined validation, but GitHub reports it not mergeable; the initial comparison was 85 commits ahead / 1 behind. `docs/CAPABILITIES.md` has since been reconciled with current main. No Actions runs were returned for its inspected head. No local tests were run in this environment.
-> - Cost-meter defects fixed on the PR #68 branch: a single request crossing both configured warning and 100% cap now emits both events; Gemini Live and routed-runtime callers iterate all events; custom warning thresholds (1–100) survive ledger reload. Regression tests cover both cases.
-> - PR #63 remains draft. Linux and Windows checks passed on its inspected head, but file undo still has a TOCTOU race: final unlink/replace operations resolve pathnames after identity checks. Keep it blocked. A secure fix needs directory-handle-relative operations and a verified Windows equivalent, or a deliberate fail-closed policy.
-> - `docs/MAP.md` is generated and is now stale after the Python line changes in the cost fix. Do not hand-edit it. Run `python scripts/map.py --write` in a full checkout before treating the handoff as complete.
-> - Hosted CI is not owner-machine proof. Microphone, camera, display, provider billing, spoken warnings and desktop-control checks remain for the owner's PC.
->
-> **Next actions:** reconcile PR #66 with main and regenerate the map; obtain full CI on the combined stack; review and resolve all remaining PR #67/#68 findings; then fix PR #63 with race-safe operations and deterministic Linux/Windows tests.
->
----
-
 > **Live baseline — 2026-12-01, after PR #41.** Re-read live GitHub state before every new task.
 >
 > - `main`: `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.

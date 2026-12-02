@@ -11,6 +11,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,6 +105,54 @@ class Calibration(Temp):
         self.assertAlmostEqual(report["buckets"][0]["was_right"], 0.0)
         review = self.ledger.self_review("anything")
         self.assertTrue(any("overconfident" in line for line in review["watch"]))
+
+    def test_windowed_calibration_uses_resolution_time(self):
+        old = 1_700_000_000.0
+        now = old + 60 * 86400
+        with patch("custom_jarvis.metacog.time.time", return_value=old):
+            historic = self.ledger.record_prediction("old claim", 0.9, "ci")
+            self.ledger.resolve_prediction(historic["id"], "wrong")
+        with patch("custom_jarvis.metacog.time.time", return_value=now):
+            recent = self.ledger.record_prediction("recent claim", 0.9, "ci")
+            self.ledger.resolve_prediction(recent["id"], "correct")
+            report = self.ledger.calibration("ci", days=30)
+        self.assertEqual(report["window_days"], 30)
+        self.assertEqual(report["n"], 1)
+        self.assertEqual(report["hits"], 1)
+        self.assertEqual(report["accuracy"], 1.0)
+
+    def test_windowed_calibration_refuses_invalid_ranges(self):
+        for days in (0, -1, 3651, "many", float("inf")):
+            with self.subTest(days=days):
+                with self.assertRaises(ValueError):
+                    self.ledger.calibration(days=days)
+
+    def test_empty_window_is_not_misreported_as_zero_percent(self):
+        report = self.ledger.calibration(days=30)
+        self.assertEqual(report["n"], 0)
+        self.assertEqual(report["window_days"], 30)
+        self.assertIsNone(report["lower_bound"])
+        self.assertIn("no resolved predictions", report["verdict"])
+
+    def test_coverage_reports_no_evidence_pending_and_resolved_domains(self):
+        pending = self.ledger.record_prediction("open", 0.5, "browser")
+        resolved = self.ledger.record_prediction("done", 0.8, "python")
+        self.ledger.resolve_prediction(resolved["id"], "correct")
+        report = self.ledger.coverage(["Windows", "browser", "python", "BROWSER"])
+        self.assertEqual(report["requested"], 3)
+        by_domain = {row["domain"]: row for row in report["domains"]}
+        self.assertEqual(by_domain["windows"]["status"], "no_evidence")
+        self.assertEqual(by_domain["browser"]["status"], "pending_only")
+        self.assertEqual(by_domain["browser"]["open"], 1)
+        self.assertEqual(by_domain["python"]["status"], "has_evidence")
+        self.assertEqual(by_domain["python"]["resolved"], 1)
+        self.assertEqual(pending["domain"], "browser")
+
+    def test_coverage_requires_a_bounded_non_empty_domain_list(self):
+        for domains in ([], [" "], ["python"] * 51, "python", [None]):
+            with self.subTest(domains=domains):
+                with self.assertRaises(ValueError):
+                    self.ledger.coverage(domains)
 
     def test_domains_are_kept_apart(self):
         row = self.ledger.record_prediction("x", 0.9, "windows")
