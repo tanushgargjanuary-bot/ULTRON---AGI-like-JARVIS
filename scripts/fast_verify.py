@@ -226,6 +226,21 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
             90,
         ),
         (
+            "routed runtime and warning-delivery regressions",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_routing_runtime.py",
+                "-q",
+            ],
+            120,
+        ),
+        (
             "owner-priced cost accounting regressions",
             [
                 sys.executable,
