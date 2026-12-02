@@ -3,7 +3,7 @@
 DONE
   - Fixed loss of the configured warning when one request crosses both the warning threshold and 100% cap. CostMeter.record now returns all newly crossed events; routed-runtime and Gemini Live callers announce each.
   - Fixed ledger reload filtering: custom warning_percent values from 1 through 100 now remain marked as emitted across restart.
-  - Added regression tests for the direct threshold jump and custom-threshold persistence.
+  - Added regression tests for the direct threshold jump, custom-threshold persistence, and both runtime paths announcing every warning.
   - Reconciled docs/CAPABILITIES.md with current main and the cost-meter capability; opened PR #68 and retargeted it to main as a combined validation head for PRs #66/#67 plus the warning fixes.
 
 NOT VERIFIED
