@@ -1618,3 +1618,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Fast-gate improvement.** The original fast branch gate did not execute the new quota or cost-accounting tests. Added `test_routing.py` and `test_cost_accounting.py` to `scripts/fast_verify.py`, and updated `docs/TEST_AUTOMATION.md`. The zero-cap test now verifies the warning is emitted only once across subsequent requests. These tests are still awaiting execution on the final head.
+
+
+**Fast gate evidence.** Run 46935600580 passed on commit `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, zero provider/model requests. The quota/routing and cost-accounting regression suites passed. The generated module map check passed after committing the exact output produced by `scripts/map.py --write` in the runner. Full Linux/Windows verification remains outstanding.
