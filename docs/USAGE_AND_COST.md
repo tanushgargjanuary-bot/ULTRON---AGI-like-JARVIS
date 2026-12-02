@@ -23,7 +23,11 @@ configured provider label and model identifier. Each rate requires:
 
 Set `currency` to the billing currency's three-letter ISO code. Set
 `daily_cap` to the daily spend threshold in that currency, or `null` to
-disable cap warnings. `warning_percent` defaults to 80.
+disable cap warnings. A value of `0` is a zero-spend cap: the first positive
+priced request emits the configured warning and the 100% cap event. Positive
+caps are stored to six decimal places of the currency; a positive value below
+that precision disables pricing rather than silently becoming a zero cap.
+`warning_percent` defaults to 80.
 
 No prices ship by default. A model without an exact configured rate is recorded
 as **unpriced**, not as free. The meter estimates from input/output token counts;
