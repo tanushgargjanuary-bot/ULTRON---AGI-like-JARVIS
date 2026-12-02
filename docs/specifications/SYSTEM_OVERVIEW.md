@@ -312,3 +312,6 @@ The usage/cost guide is indexed, and ARCHITECTURE.md now lists quota_ledger.json
 
 
 The fast offline preflight was strengthened to execute the quota/routing accounting and cost-accounting regression suites. This prevents future branch pushes from receiving a fast-gate pass without exercising the accounting features. The full Linux/Windows suite remains a separate required gate.
+
+
+**Fast verification — PASS.** GitHub Actions run 46935600580 passed on `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, 0 provider/model requests. It included quota/routing and cost-accounting regressions and generated module-map validation. This is not the full Linux/Windows gate or owner-machine proof.
