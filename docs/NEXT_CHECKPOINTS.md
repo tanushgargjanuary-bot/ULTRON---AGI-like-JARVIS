@@ -122,3 +122,20 @@ Re-read the branch list, PRs, ruleset and protection before using this snapshot.
 3. Review PR #67 diff against current main and required status checks. Merge only after required checks pass.
 4. Resolve PR #68 as superseded after confirming PR #67 contains all its intended code and tests.
 5. Continue PR #63 security remediation separately; do not weaken race tests.
+## 2026-12-02 — follow-up integration audit
+
+- PR #67 now targets main and contains the quota-ledger and cost-meter implementation. Current head after zero-cap correction and documentation updates is being refreshed; read the live PR before acting.
+- Cost-meter audit found and fixed a zero-cap defect: daily_cap=0 now means a zero-spend cap, and the first positive priced request emits threshold and 100% events. A positive cap below the six-decimal currency precision now disables pricing rather than silently rounding to zero.
+- Added regression cases for zero-cap warnings and sub-micro precision rejection. These tests are committed but have not been executed locally. The fast CI workflow is the first verification source.
+- Usage/cost guide now documents zero-cap and precision behavior. docs/INDEX.md now links the guide. ARCHITECTURE.md documents quota_ledger.json and cost_ledger.json bounds.
+- The fast workflow was triggered for the previous head 6ab4c9f; check whether that run is still relevant or has been superseded by subsequent documentation commits. Trigger/obtain a fast run on the final head.
+- Regenerate docs/MAP.md with scripts/map.py --write in a real checkout. Do not hand-edit generated rows.
+- PR #63 remains draft: path-based lstat/identity checks followed by path-based unlink/replace still have a TOCTOU window. Keep blocked pending directory-handle-relative operations or fail-closed platform handling plus race-injection tests.
+- Branch protection read via API returned 403 to the connected integration. Required checks are documented in docs/TEST_AUTOMATION.md; re-read them from an authorized GitHub UI/session before promotion.
+
+### Immediate next actions
+1. Run focused cost/quota/routing tests and scripts/fast_verify.py on the final PR #67 head.
+2. Inspect the fast workflow result and retrieve the generated map from its output if stale; commit only generator-produced output.
+3. Run full Linux and Windows verify workflows on the combined PR tree.
+4. Re-review all changed files and required status checks. Merge only when all required checks pass.
+5. Continue undo security work separately; no owner-machine hardware proof can be substituted by hosted CI.
