@@ -602,6 +602,40 @@ class WindowsUndoBackendImportTests(_UndoBase):
             ),
         )
 
+    def test_rename_invalid_parameter_uses_handle_relative_legacy_fallback(self):
+        from core import undo_windows
+
+        calls = []
+        outcomes = iter((False, True))
+
+        def set_file_information(*args):
+            calls.append(args)
+            return next(outcomes)
+
+        error = OSError(22, "invalid parameter")
+        error.winerror = 87
+        fake_kernel32 = SimpleNamespace(
+            SetFileInformationByHandle=set_file_information
+        )
+        with mock.patch.object(undo_windows, "_KERNEL32", fake_kernel32), mock.patch.object(
+            undo_windows, "_win_error", return_value=error
+        ):
+            undo_windows._rename_relative(
+                undo_windows._HANDLE(1234),
+                undo_windows._HANDLE(5678),
+                "restored.txt",
+            )
+
+        self.assertEqual([call[1] for call in calls], [
+            undo_windows._FILE_RENAME_INFO_EX,
+            undo_windows._FILE_RENAME_INFO,
+        ])
+        info = ctypes.cast(
+            calls[1][2], ctypes.POINTER(undo_windows._RenameInfo)
+        ).contents
+        self.assertEqual(info.Flags, undo_windows._FILE_RENAME_REPLACE)
+        self.assertEqual(info.RootDirectory, undo_windows._HANDLE(5678))
+
 
 if __name__ == "__main__":
     unittest.main()
