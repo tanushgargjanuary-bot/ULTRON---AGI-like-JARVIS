@@ -11,6 +11,7 @@ requested.
 """
 from __future__ import annotations
 
+import importlib
 import importlib.util
 import platform
 from typing import Any
@@ -34,6 +35,14 @@ def available() -> tuple[bool, str]:
             "the pyatspi binding is not installed; install the distribution's "
             "AT-SPI2 Python binding and session service"
         )
+    try:
+        module = importlib.import_module("pyatspi")
+        registry = getattr(module, "Registry", None)
+        desktop = registry.getDesktop(0) if registry is not None else None
+        if desktop is None:
+            return False, "the AT-SPI desktop is unavailable; check the session bus and accessibility service"
+    except Exception as exc:
+        return False, f"the AT-SPI session is unavailable ({type(exc).__name__}: {exc})"
     return True, "pyatspi"
 
 
