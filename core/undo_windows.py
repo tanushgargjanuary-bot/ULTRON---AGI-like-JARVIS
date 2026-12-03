@@ -216,8 +216,10 @@ def _require_directory(handle: _HANDLE) -> None:
         raise OSError("refusing reparse-point directory component")
 
 
-def _open_target(parent: _HANDLE, name: str, *, share: int) -> tuple[_HANDLE, tuple[int, int, int], int]:
-    access = _FILE_READ_DATA | _FILE_READ_ATTRIBUTES | _DELETE | _SYNCHRONIZE
+def _open_target(parent: _HANDLE, name: str, *, share: int,
+                 access: int | None = None) -> tuple[_HANDLE, tuple[int, int, int], int]:
+    if access is None:
+        access = _FILE_READ_DATA | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
     options = _FILE_NON_DIRECTORY | _FILE_OPEN_REPARSE | _FILE_SYNCHRONOUS
     handle = _open_relative(parent, name, access, share, _FILE_OPEN, options)
     info = _info(handle)
@@ -350,7 +352,10 @@ def undo_file_write(path: Path, parent_before: tuple[int, int],
     try:
         if _file_id(_info(parent)) != parent_before:
             return f"Parent directory for '{path.name}' changed; left untouched."
-        target, identity, size = _open_target(parent, path.name, share=0x1)
+        target, identity, size = _open_target(
+            parent, path.name, share=0x1,
+            access=_FILE_READ_DATA | _FILE_READ_ATTRIBUTES | _DELETE | _SYNCHRONIZE,
+        )
         if identity != target_identity:
             return f"'{path.name}' was replaced; left untouched."
         if verify_unchanged and expected_after is not None:
