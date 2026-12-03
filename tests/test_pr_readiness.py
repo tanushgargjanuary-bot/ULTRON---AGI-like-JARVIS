@@ -152,10 +152,18 @@ class PullRequestReadinessTests(unittest.TestCase):
 
     def test_rerun_targets_only_failed_actions_runs_once_per_run_id(self):
         report = {"checks": [
-            {"bucket": "pass", "link": "https://github.com/o/r/actions/runs/1"},
-            {"bucket": "fail", "link": "https://github.com/o/r/actions/runs/2"},
-            {"bucket": "cancel", "link": "https://github.com/o/r/actions/runs/2/job/3"},
-            {"bucket": "cancel", "link": "https://example.invalid/no-run-id"},
+            {"name": "build", "state": "SUCCESS", "bucket": "pass",
+             "completedAt": "2026-12-03T09:00:00Z",
+             "link": "https://github.com/o/r/actions/runs/1"},
+            {"name": "tests", "state": "FAILURE", "bucket": "fail",
+             "completedAt": "2026-12-03T09:01:00Z",
+             "link": "https://github.com/o/r/actions/runs/2"},
+            {"name": "lint", "state": "CANCELLED", "bucket": "cancel",
+             "completedAt": "2026-12-03T09:02:00Z",
+             "link": "https://github.com/o/r/actions/runs/2/job/3"},
+            {"name": "external", "state": "CANCELLED", "bucket": "cancel",
+             "completedAt": "2026-12-03T09:03:00Z",
+             "link": "https://example.invalid/no-run-id"},
         ]}
         with mock.patch.object(pr_readiness, "command",
                                return_value=mock.Mock(returncode=0, stdout="", stderr="")) as run:
