@@ -299,7 +299,7 @@ class MetaToolOpportunityRadar(Base):
     def test_repeated_successful_plans_produce_an_approval_ready_pack(self):
         self._observe_repeated_read_sequence()
         candidate = self._candidate()
-        self.assertEqual(candidate["occurrences"], 3)
+        self.assertEqual(candidate["successful_repeats"], 3)
         self.assertTrue(candidate["buildable"])
         self.assertEqual(len(candidate["proposed_pack"]["steps"]), 2)
 
