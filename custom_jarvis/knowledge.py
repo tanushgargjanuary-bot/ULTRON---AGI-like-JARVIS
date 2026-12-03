@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import sqlite3
 import time
@@ -13,12 +14,14 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
 
 def _workflow_observations(tool_names, durations, successes):
     raw_names = list(tool_names or ())[:24]
     supplied_durations = durations if isinstance(durations, (list, tuple)) else ()
     supplied_successes = successes if isinstance(successes, (list, tuple)) else ()
-    default_success = successes is None
+    default_success = False
     pairs = []
     for index, raw in enumerate(raw_names):
         name = str(raw or "").strip()[:60]
@@ -192,7 +195,8 @@ class KnowledgeStore:
             row = dict(raw)
             try:
                 tools = json.loads(row.pop("tools_json"))
-            except (TypeError, ValueError):
+            except (TypeError, ValueError) as error:
+                logger.warning("Skipping malformed workflow-pattern row: %s", error)
                 continue
             if not isinstance(tools, list) or not all(isinstance(item, str) for item in tools):
                 continue
