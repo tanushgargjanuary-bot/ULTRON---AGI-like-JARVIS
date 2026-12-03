@@ -258,7 +258,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 136 modules, 37,370 lines
+## `tests/` — 136 modules, 37,378 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -346,7 +346,7 @@ edit the module docstring instead and run it again.
 | `test_plan_state.py` | 260 | A plan must survive a restart. These tests kill the process and start it again. | — |
 | `test_plugins_bundle.py` | 262 | Tests for the twelve shipped plugins, run through the real plugin loader. | — |
 | `test_policy.py` | 301 | Offline tests for risk-tiered consent (core/policy.py + core/custom_gate.py). | — |
-| `test_pr_readiness.py` | 168 | Regression tests for the PR readiness coordinator. | — |
+| `test_pr_readiness.py` | 176 | Regression tests for the PR readiness coordinator. | — |
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
