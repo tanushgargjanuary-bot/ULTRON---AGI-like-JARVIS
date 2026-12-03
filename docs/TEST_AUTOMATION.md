@@ -6,12 +6,12 @@ Every branch update needs quick feedback. A complete ULTRON verification run is 
 
 The repository uses three lanes. The fast lane runs on every branch push. The full lane runs on pushes to **main** and pull requests that target **main**. The third, the fresh-install lane, is not a required check: it runs when a requirements or launcher file changes, once a month, and by hand.
 
-Latest verified main commit: `e1237d2e82ad7b981362f009baf568f7873415ea` (2026-11-10; documentation-only commits after the application/test baseline).
+Latest inspected integration baseline: `main` at `bad35be81870e934020fe8c5ebeee17835957ee0` (2026-12-03). PR #76 remains under review; do not describe its change as merged until final required checks and merge-commit checks pass.
 
-- Fast gate: [run 42876494264](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494264), success; 5/5 groups. It parsed 309 Python files, passed 19 runner edge tests, 30 policy/confirmation tests, 8 README contract tests, and 1,000 seeded stress scenarios. Ruff, diff checks, and generated-map validation passed.
-- Full Linux/Windows gate: [run 42876494213](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494213), both jobs succeeded on `e1237d2e82ad7b981362f009baf568f7873415ea`. The application/test baseline `b80919314f391e15ddd86e2860c2e4d66057b15b` recorded 2,073 tests per platform, 1,000 seeded stress scenarios, and 15 targeted mutations per platform; the current workflow re-ran the same verification scripts successfully.
-- Archive workflow: [run 42876494242](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494242), success; 12 exact-SHA recovery tags re-verified in archive-only mode. Branch refs were preserved.
-
+- Full Linux/Windows run [47126894640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47126894640) passed on earlier PR #76 head `231f7eeb5c9505733fda11bf04fbcf6581777641`: 3,162 tests per platform, 1,000 stress scenarios and 15 targeted mutations. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL.
+- Windows `scripts/verify.py` took about 370 seconds versus the approximately 607-second serial baseline (about 39% less wall time). The test shards took 287.261s and 321.922s; the 1,000-scenario stress suite took 295.344s while overlapping the shards.
+- The full run exposed literal backslash-n output in the new status printer. The fix and output regression assertion are on the later PR head. Fast run [47134156786](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134156786) passed on that head: 10/10 checks, 383 Python files parsed, 1,000 stress scenarios, generated map current and changed-line Ruff passed.
+- Full Linux/Windows and Reviewdog checks must be rerun on the final PR head after the output fix and documentation update. The earlier full run is performance evidence, not final-head acceptance.
 
 These workflows produce automatic status checks, and `main` requires them: `GET /repos/<owner>/<repo>/branches/main`, read on 2026-11-20, reports `main` as protected with the three required status checks `fast offline gate`, `linux — suite and instruments` and `windows — the machine the claims are about`, at `enforcement_level: non_admins`. A pull request whose checks fail is therefore blocked for everyone who is not an administrator. Administrators are not bound (`enforce_admins` was read back as false on 2026-11-12, see `docs/specifications/SYSTEM_OVERVIEW.md`), so an administrator can push straight to `main` and the checks then only report. That has happened: every `verify` run on `main` from 2026-11-15 to 2026-11-20 (14 failed, 8 cancelled by the next push) is a push event, and GitHub lets a commit reach a branch that requires checks by direct push only when the pusher is exempt from the rule. The audit of 2026-11-11 could not read branch protection (HTTP 403) and recorded the enforcement as unverified; the full protection record (`/branches/main/protection`) still returns 403 to the integration used on 2026-11-20, so `enforce_admins` was not re-read then.
 
@@ -66,6 +66,8 @@ It retains the existing deeper checks:
 - machine-dependent skips and limitations recorded in the Actions output and artifacts.
 
 The full suite has not been removed or weakened. It now runs on the integration path, not on every exploratory feature-branch push.
+
+On Windows, the module-isolated regression shards and deterministic 1,000-scenario stress suite run concurrently in separate processes. Assertions, inputs and later verification stages are unchanged. Retain this optimization only with measured wall-time improvement and passing exact-head Linux/Windows checks.
 
 ## Lane 3 — fresh install (not a required check)
 
