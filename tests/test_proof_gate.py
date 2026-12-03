@@ -196,6 +196,13 @@ class AccessibilityTreeEvidenceTests(unittest.TestCase):
         self.assertFalse(available)
         self.assertEqual(detail, "no session bus")
 
+    def test_windows_keeps_ui_automation_accessibility_probe(self):
+        with patch.object(self.gate.platform, "system", return_value="Windows"):
+            with patch("core.ui_windows.available", return_value=(True, "uiautomation")):
+                available, detail = self.gate._accessibility_tree_evidence()
+        self.assertTrue(available)
+        self.assertIn("uiautomation", detail)
+
 
 class BlockedByTests(unittest.TestCase):
     """A count of PARTIAL claims should say what was missing, not just how many.
