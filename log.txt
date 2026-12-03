@@ -6,7 +6,8 @@ DONE
   - Adapter availability requires Linux, the pyatspi binding and a live AT-SPI desktop/session.
   - Integrated Linux adapter selection. An injected browser page now takes precedence and changing pages invalidates the cached adapter/session.
   - Corrected keyboard fallback detection: AT-SPI does not claim keyboard injection.
-  - Added role aliases and mocked tests for session availability, tree traversal, redaction, actions, text entry, toggle state, stale refs and adapter selection.
+  - Added role aliases and mocked tests for session availability, tree traversal, redaction, actions, text entry, state-aware toggles, ambiguous windows, stale refs and adapter selection.
+  - Added scripts/verify_atspi.py, a read-only diagnostic that checks the live session/tree and prints aggregate counts only; it never performs actions or prints names/values.
   - Opened issue #80 and draft PR #81.
 
 CHECKS
