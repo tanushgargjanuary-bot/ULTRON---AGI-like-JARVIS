@@ -128,17 +128,17 @@ class AtspiAdapter:
         self._snapshot_id = ""
 
     def capabilities(self) -> set[str]:
-        usable, _reason = available()
-        return {"atspi"} if usable else set()
+        # The selector constructs this adapter only after available() succeeds.
+        return {"atspi"}
 
     def set_snapshot_id(self, snapshot_id: str) -> None:
         self._snapshot_id = str(snapshot_id or "")
 
     def _module(self):
-        usable, reason = available()
-        if not usable:
-            raise RuntimeError(reason)
-        import pyatspi
+        try:
+            import pyatspi
+        except ImportError as exc:
+            raise RuntimeError("the pyatspi binding is no longer importable") from exc
         return pyatspi
 
     def _desktop(self, module):
