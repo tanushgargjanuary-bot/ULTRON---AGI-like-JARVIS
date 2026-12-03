@@ -1,0 +1,180 @@
+"""Find repeated tool workflows that can become safe, reusable meta-tool skills.
+
+The radar mines only completed successful planner runs. It stores ordered tool names
+and elapsed seconds, never task goals, arguments, paths, outputs or file contents.
+It can build only a JSON skill pack from reviewed static argument templates. Packs
+remain read-only and the install action stays behind the existing approval gate.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from typing import Any, Iterable
+
+from core.numerics import wilson_lower
+from custom_jarvis.addon_runtime import INSPECTION_TOOLS
+from custom_jarvis.skills import SKILL_BY_ID
+
+MIN_OCCURRENCES = 3
+MAX_STEPS = 8
+
+# Only arguments that are safe and meaningful without learning user-specific values.
+# Tools with variable arguments are reported as blocked, never guessed.
+SAFE_ARGUMENTS = {
+    "project_snapshot": {"path": "@workspace"},
+    "measure_code": {"path": "@workspace"},
+    "background_status": {},
+    "vision_capability_status": {},
+    "ship_status": {},
+}
+
+SELF_REFERENTIAL = frozenset({"meta_tool_opportunities", "build_meta_tool"})
+
+
+def _identity(names: tuple[str, ...]) -> tuple[str, str]:
+    encoded = json.dumps(list(names), ensure_ascii=True, separators=(",", ":"))
+    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+    return digest[:16], "meta_" + digest[:12]
+
+
+def _contains(candidate: tuple[str, ...], existing: tuple[str, ...]) -> bool:
+    if len(candidate) > len(existing):
+        return False
+    return any(
+        existing[start:start + len(candidate)] == candidate
+        for start in range(len(existing) - len(candidate) + 1)
+    )
+
+
+def find_opportunities(
+    patterns: Iterable[dict[str, Any]],
+    available_tools: Iterable[str],
+    *,
+    skills=None,
+    limit: int = 10,
+) -> list[dict[str, Any]]:
+    """Return repeated sequences not already covered by a skill.
+
+    Three completed occurrences are the discovery floor, not a claim of high
+    reliability. The Wilson lower bound is included to show how uncertain a
+    small sample remains. The priority score is a ranking heuristic, not ROI.
+    """
+    known = {str(name) for name in (available_tools or ())}
+    current_skills = list(SKILL_BY_ID.values() if skills is None else skills)
+    existing_sequences = []
+    for skill in current_skills:
+        calls = getattr(skill, "calls", ())
+        sequence = tuple(
+            str(call[0]) for call in calls
+            if isinstance(call, (tuple, list)) and len(call) >= 1
+        )
+        if sequence:
+            existing_sequences.append(sequence)
+
+    candidates = []
+    seen = set()
+    for row in patterns or ():
+        if not isinstance(row, dict):
+            continue
+        raw_tools = row.get("tools")
+        if not isinstance(raw_tools, list) or not 2 <= len(raw_tools) <= MAX_STEPS:
+            continue
+        names = tuple(str(name) for name in raw_tools)
+        if any(
+            not name or name not in INSPECTION_TOOLS or name in SELF_REFERENTIAL
+            for name in names
+        ):
+            continue
+        if any(_contains(names, sequence) for sequence in existing_sequences):
+            continue
+        candidate_id, skill_id = _identity(names)
+        if candidate_id in seen or skill_id in SKILL_BY_ID:
+            continue
+        try:
+            occurrences = int(row.get("occurrences", 0))
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if occurrences < MIN_OCCURRENCES:
+            continue
+        seen.add(candidate_id)
+
+        blockers = []
+        if len(set(names)) != len(names):
+            blockers.append(
+                "A tool repeats; its different arguments were not stored, so a safe recipe cannot be inferred."
+            )
+        for name in names:
+            if name not in known:
+                blockers.append(f"Tool '{name}' is not available in this build.")
+            if name not in SAFE_ARGUMENTS:
+                blockers.append(f"Tool '{name}' has no reviewed default argument template.")
+        try:
+            average_seconds = float(row.get("average_seconds", 0.0))
+        except (TypeError, ValueError, OverflowError):
+            average_seconds = 0.0
+        if not math.isfinite(average_seconds) or average_seconds < 0:
+            average_seconds = 0.0
+        lower = wilson_lower(occurrences, occurrences)
+        priority = round(occurrences * (len(names) - 1) * lower, 3)
+        candidates.append({
+            "candidate_id": candidate_id,
+            "skill_id": skill_id,
+            "tools": list(names),
+            "occurrences": occurrences,
+            "confidence_lower_bound": round(lower, 4),
+            "mean_execution_seconds": round(average_seconds, 3),
+            "priority_score": priority,
+            "risk_tier": "read_only",
+            "buildable": not blockers,
+            "blockers": blockers,
+        })
+
+    candidates.sort(
+        key=lambda row: (
+            -row["priority_score"],
+            -row["occurrences"],
+            row["tools"],
+        )
+    )
+    return candidates[:max(1, min(int(limit or 10), 20))]
+
+
+def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict:
+    """Create a validated read-only skill pack from one unchanged candidate."""
+    if not isinstance(candidate, dict) or not candidate.get("buildable"):
+        raise ValueError("Only a buildable opportunity can become a meta-tool.")
+    if int(candidate.get("occurrences", 0)) < MIN_OCCURRENCES:
+        raise ValueError("A meta-tool needs at least three successful observations.")
+    names = tuple(candidate.get("tools") or ())
+    if not 2 <= len(names) <= MAX_STEPS:
+        raise ValueError("A meta-tool must contain 2-8 reviewed steps.")
+    candidate_id, skill_id = _identity(names)
+    if candidate.get("candidate_id") != candidate_id or candidate.get("skill_id") != skill_id:
+        raise ValueError("Candidate identity does not match its tool sequence.")
+    if skill_id in SKILL_BY_ID:
+        raise ValueError("A skill with this identity already exists.")
+    if len(set(names)) != len(names):
+        raise ValueError("Repeated tools need reviewed argument templates before building.")
+
+    steps = []
+    for name in names:
+        if name not in INSPECTION_TOOLS or name not in SAFE_ARGUMENTS:
+            raise ValueError(f"Tool '{name}' is not covered by a safe argument template.")
+        steps.append({"tool": name, "args": dict(SAFE_ARGUMENTS[name])})
+
+    pack = {
+        "id": skill_id,
+        "title": ("Auto: " + " + ".join(name.replace("_", " ") for name in names))[:80],
+        "purpose": (
+            "A read-only recipe for a tool sequence observed in at least three "
+            "completed successful tasks."
+        ),
+        "steps": steps,
+    }
+    from custom_jarvis import skillpacks
+
+    problems = skillpacks.validate(pack, available_tools)
+    if problems:
+        raise ValueError("Generated recipe failed validation: " + "; ".join(problems))
+    return pack
