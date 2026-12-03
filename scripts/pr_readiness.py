@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from dataclasses import asdict, dataclass
@@ -79,8 +80,8 @@ def audit(pr_number: int) -> dict[str, Any]:
         findings.append(Finding("BLOCK", "Draft status", "PR is still a draft"))
     if pr.get("baseRefName") != "main":
         findings.append(Finding("BLOCK", "Base branch", f"Expected main, got {pr.get('baseRefName')}"))
-    if pr.get("mergeable") is False:
-        findings.append(Finding("BLOCK", "Mergeability", "GitHub reports this PR is not mergeable"))
+    if pr.get("mergeable") not in (True, "MERGEABLE"):
+        findings.append(Finding("BLOCK", "Mergeability", f"GitHub reports mergeability as {pr.get('mergeable')}"))
     if pr.get("reviewDecision") in ("CHANGES_REQUESTED", "REVIEW_REQUIRED"):
         findings.append(Finding("BLOCK", "Review decision", str(pr["reviewDecision"])))
 
@@ -139,12 +140,15 @@ def rerun_failed(pr_number: int, report: dict[str, Any]) -> list[str]:
         marker = "/actions/runs/"
         if marker not in link:
             continue
-        run_url = link.split("/job/", 1)[0].split("/checks", 1)[0]
-        result = command(["gh", "run", "rerun", run_url, "--failed"])
+        match = re.search(r"/actions/runs/(\\d+)", link)
+        if not match:
+            continue
+        run_id = match.group(1)
+        result = command(["gh", "run", "rerun", run_id, "--failed"])
         if result.returncode:
-            urls.append(f"FAILED {run_url}: {result.stderr.strip()}")
+            urls.append(f"FAILED {run_id}: {result.stderr.strip()}")
         else:
-            urls.append(f"REQUESTED {run_url}")
+            urls.append(f"REQUESTED {run_id}")
     return urls
 
 
