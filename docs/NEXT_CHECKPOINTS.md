@@ -4,7 +4,7 @@
 **Main baseline:** `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b` (PR #77 documentation closeout merged)
 **Phase:** 2 — Recursive Leverage Engineering (RLE)
 **Active branch:** `phase2/meta-tool-opportunity-radar`
-**Status:** implementation and regression tests committed on the branch; exact-head verification and independent review are pending.
+**Status:** implementation and regression tests are committed. Fast gate, Reviewdog and full Linux/Windows verification passed on tested head `1aa624e2ade16bcb54ec95ad479981718f292ff0` (runs [47166696446](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166696446), [47166709716](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709716), [47166709794](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709794), [47166709810](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709810)). CodeRabbit's initial review found four issues; all were fixed and the threads resolved. A fresh final-head review request was rate-limited, so latest-head independent review remains the merge blocker.
 
 ### Phase 1 closeout
 
@@ -19,23 +19,22 @@
 Implemented on `phase2/meta-tool-opportunity-radar`:
 
 - `KnowledgeStore` stores bounded contiguous tool-name patterns with attempt/success counts and execution time. Only registered tool names are stored; unknown model-generated names are discarded. No goals, arguments, paths, outputs, file contents or user messages are stored.
-- The planner reports only actually attempted step prefixes; each pattern records success only when every tool in that sequence completed.
+- The planner records actual tool invocations (including failures and retries) in transient telemetry. Preview plans and checkpoint-restored steps are excluded; a sequence succeeds only when every invocation in it succeeded.
 - `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and a heuristic priority score, not claimed ROI.
 - `build_meta_tool` validates the exact candidate and JSON recipe, then installs only reviewed read-only skill packs after the existing approval gate. No Python source generation or execution.
 - Variable-argument tools, write-capable tools and sequences without reviewed static templates are not auto-built; they return blockers.
 - Unit and service integration tests cover storage, privacy, candidate thresholds, duplicate suppression, recipe validation, approval denial and preview exclusion.
 
-**Guide:** [docs/META_TOOL_RADAR.md](META_TOOL_RADAR.md)
+**Guide:** [docs/META_TOOL_RADAR.md](../META_TOOL_RADAR.md)
 
 **Verification state:** CI has not yet been accepted for this branch. Do not merge until fast gate, Reviewdog, full Linux/Windows verification, generated module map and an independent review all pass. The local `scripts/agent_workspace.py` report cannot be run in this session because no checkout is mounted and the container cannot resolve GitHub; remote GitHub diffs are the available evidence.
 
 **Next actions**
-1. Run and inspect fast gate and Reviewdog on the current branch head.
-2. Run full Linux and Windows verification; address every regression without weakening tests.
-3. Regenerate `docs/MAP.md` from the repository's map workflow.
-4. Obtain an independent review and resolve all findings.
-5. Merge Phase 2 only after exact-head required checks and review pass.
-6. Continue owner-machine proof under issue #6 separately.
+1. Obtain an independent review of the latest PR #78 head; the last CodeRabbit re-review request was rate-limited.
+2. Resolve any new findings and rerun fast, Reviewdog and full Linux/Windows checks on the final head.
+3. Merge PR #78 only after the latest-head review and all required checks pass.
+4. Verify the post-merge `main` run.
+5. Continue owner-machine proof under issue #6 separately.
 
 ---
 
