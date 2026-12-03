@@ -118,6 +118,13 @@ class PullRequestReadinessTests(unittest.TestCase):
             pr_readiness.sys.executable, "scripts/map.py", "--write"
         ])
 
+    def test_fast_gate_runs_on_same_repository_pr_synchronize(self):
+        workflow = (pr_readiness.ROOT / ".github" / "workflows" / "fast-checks.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("pull_request.head.ref", workflow)
+        self.assertNotIn("github.event.action != 'synchronize'", workflow)
+
     def test_rerun_targets_only_failed_actions_runs_once_per_run_id(self):
         report = {"checks": [
             {"bucket": "pass", "link": "https://github.com/o/r/actions/runs/1"},
