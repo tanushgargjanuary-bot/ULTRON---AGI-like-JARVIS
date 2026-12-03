@@ -1703,3 +1703,10 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Documentation.** Corrected the guide link in the docs-root handoff. Updated the current checkpoint and architecture handoff with exact CI evidence, review status and next actions.
 
 **Next.** Obtain final-head independent review, resolve findings, obtain owner merge approval, then verify post-merge main. Phase 3 candidate: evidence-led wiring of existing knapsack selection into memory prompt assembly; preserve current policy until replay tests demonstrate improvement.
+
+
+### Phase 2 review closeout — 2026-12-03
+
+CodeRabbit completed the independent review of code/test head `b78c8503bae8bc3f8b44043ec3755de24f10dec1`. It found one additional issue: the docs-root handoff used a guide link that resolved outside `docs/`. Corrected it to `META_TOOL_RADAR.md` on the current PR head `d741d3c7df8fa237af1363257a4792c16d7175af`, replied with the exact resolution and closed the review thread. All five review threads are resolved. The Copilot review request returned no review and was not relied on.
+
+The current docs-head full verification [47174851640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47174851640) was in progress at this entry. The prior code/test head passed full Linux/Windows verification [47172847017](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172847017). Merge remains blocked only on final docs-head CI and explicit owner approval required by `.aes/manifest.yml`.
