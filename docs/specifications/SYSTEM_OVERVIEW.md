@@ -1,14 +1,27 @@
-> **Live baseline — 2026-12-01, after PR #41.** Re-read live GitHub state before every new task.
->
-> - `main`: `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.
-> - Merged: PR #21 (`b1929db`, situation awareness and written skills), #58 (`45302d1`, typed route switching, vision synchronization and spoken refusals), #59 (`12587dc`, unified undo), #60 (`4439f05`, handoff refresh), #62 (`de18074`, Actions dependencies), and #41 (`08f748d`, Python dependency updates).
-> - PR #21, #58, #59 and #60 have successful post-merge fast, Linux and Windows required checks. PR #62 and #41 were merged after their PR-head matrices passed; their post-merge Linux/Windows/fresh-install runs were still in progress at this snapshot. Check the merge-commit runs before claiming post-merge CI is green.
-> - Dependency update #41 changes the allowed ceilings for google-genai, Pillow, OpenCV and cryptography and updates Ruff. The measured PyQt6 ceiling remains `<6.12`. Its PR-head Linux/Windows and fresh-install Python 3.11–3.13 checks passed.
-> - **Undo security follow-up:** PR #59 is merged, but its original file undo path still had symlink/path-replacement weaknesses. Draft PR #63 adds symlink-component rejection, target/parent identity checks, atomic file replacement and adversarial tests. It is not ready to merge: the initial fast gate failed because `docs/MAP.md` was stale; the map was refreshed, but the first fast gate failed on stale generated-map formatting; the map was corrected, and a new fast gate plus Linux/Windows checks were queued on the latest code head. Results must be checked before promotion. A remaining concurrent TOCTOU review is required. Do not describe undo as fully race-safe.
-> - Only open PR at this snapshot: [#63](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/63), draft security follow-up. PR #41 and #62 are merged.
-> - Required `main` checks remain `fast offline gate`, `linux — suite and instruments`, and `windows — the machine the claims are about`. Never bypass them.
-> - Hosted CI does not prove owner-machine operation. Real microphone/camera, UI/desktop-control, provider credentials, model routing/failover, installation and recovery still need owner-machine smoke tests.
->
+## Current continuation point — 2026-12-03
+
+**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`  
+**Main inspected:** `bad35be81870e934020fe8c5ebeee17835957ee0`  
+**Active PR:** [#76 — parallel Windows verification](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/76)  
+**Branch:** `ci/parallelize-windows-stress-verification`  
+**Inspected branch head:** `d38a234c05fb1a9826ecb3240c372ed7ce6ae7d1`
+
+- PRs #73, #74 and #75 are merged. PR #63 is closed as superseded; issue #71 is closed.
+- PR #76 overlaps the full regression suite and unchanged 1,000-scenario stress suite in separate processes. It does not remove tests or weaken assertions.
+- Full Linux/Windows run [47126894640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47126894640) passed on earlier PR head `231f7eeb5c9505733fda11bf04fbcf6581777641`. Both platforms passed 3,162 tests, 1,000 stress scenarios and 15 seeded mutation checks. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL.
+- Windows `scripts/verify.py` completed in about 370 seconds versus the previous approximately 607-second serial baseline: about 39% lower wall time. On that run, test shards took 287.261 and 321.922 seconds; stress took 295.344 seconds and overlapped them.
+- That full run exposed literal `\\n` output. The output fix and regression assertion were added in later commits. Fast gate [47134156786](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134156786) passed on the updated head: 10/10 checks, 383 Python files parsed, 1,000 stress scenarios, generated map current, and changed-line Ruff passed.
+- **Still required before merge:** rerun full Linux/Windows verification and Reviewdog on the final PR head after the output fix and documentation update. Do not merge on the earlier full run alone.
+- Owner-machine checks remain separate: real audio, camera, display/UI, desktop control, provider credentials and live model routing. Issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6) tracks target-PC proof.
+- Notion handoff/authorization remains tracked by issue [#2](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/2).
+
+**Next actions**
+1. Finish exact-head Linux/Windows and Reviewdog checks for PR #76.
+2. Merge PR #76 only if every required check passes and the measured improvement remains valid.
+3. Verify the merge commit on `main`; refresh this handoff from live GitHub state.
+4. Continue the remaining software audit; keep owner-machine proof explicitly open until the owner runs it.
+
+---
 
 > **Previous operating snapshot — 2026-11-29.** The live state was checked against GitHub before this handoff change. This snapshot is evidence from the listed base commit, not a promise that branch refs are unchanged; every new agent must re-read live GitHub state before acting.
 >
