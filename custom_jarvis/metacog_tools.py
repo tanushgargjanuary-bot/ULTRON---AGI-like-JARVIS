@@ -73,7 +73,7 @@ def _register_meta_tool_opportunities(registry, knowledge, current_tool_names):
             "minimum_success_rate": 0.8,
             "candidates": candidates,
             "privacy": (
-                "Local only. Stores registered tool names and durations; no goals, "
+                "Local only. Stores registered tool names, attempt/success counts and durations; no goals, "
                 "arguments, paths, outputs, file contents or user messages."
             ),
         }
