@@ -139,6 +139,7 @@ def find_opportunities(
 
     candidates.sort(
         key=lambda row: (
+            not row["buildable"],
             -row["priority_score"],
             -row["successful_repeats"],
             row["tools"],
@@ -151,10 +152,18 @@ def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict
     """Create a validated read-only skill pack from one unchanged candidate."""
     if not isinstance(candidate, dict) or not candidate.get("buildable"):
         raise ValueError("Only a buildable opportunity can become a meta-tool.")
-    if int(candidate.get("successful_repeats", 0)) < MIN_SUCCESSFUL_REPEATS:
-        raise ValueError("A meta-tool needs at least three successful observations.")
-    if float(candidate.get("success_rate", 0.0)) < MIN_SUCCESS_RATE:
-        raise ValueError("A meta-tool needs at least an 80% observed success rate.")
+    try:
+        attempts = int(candidate.get("attempts", 0))
+        successes = int(candidate.get("successful_repeats", 0))
+        success_rate = float(candidate.get("success_rate", 0.0))
+    except (TypeError, ValueError, OverflowError) as error:
+        raise ValueError("Candidate evidence is malformed.") from error
+    if attempts < MIN_SUCCESSFUL_REPEATS or successes < MIN_SUCCESSFUL_REPEATS:
+        raise ValueError("A meta-tool needs at least three attempts and three successes.")
+    if successes > attempts or not MIN_SUCCESS_RATE <= success_rate <= 1.0:
+        raise ValueError("Candidate success counts or success rate are invalid.")
+    if not math.isclose(success_rate, successes / attempts, abs_tol=0.0001):
+        raise ValueError("Candidate success rate does not match its evidence.")
     names = tuple(candidate.get("tools") or ())
     if not 2 <= len(names) <= MAX_STEPS:
         raise ValueError("A meta-tool must contain 2-8 reviewed steps.")
