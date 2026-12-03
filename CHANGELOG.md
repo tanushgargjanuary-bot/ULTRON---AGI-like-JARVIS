@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Meta-Tool Opportunity Radar — Phase 2
+
+- Added privacy-minimal mining of repeated planner tool sequences in the local knowledge store.
+- Added `meta_tool_opportunities` to detect repeated read-only workflows and score them with occurrence count and a Wilson lower bound.
+- Added approval-gated `build_meta_tool`, which installs validated JSON skill packs from reviewed static argument templates. It does not generate or execute source code.
+- Candidates require at least three successful observations, three attempts and an 80% observed success rate. Dynamic arguments and write-capable tools are not auto-built.
+- Verification is pending on the Phase 2 pull request.
+
+
 ### Routing wiring proof for issue #3, 2026-12-01
 
 **What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.
