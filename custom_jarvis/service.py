@@ -29,7 +29,7 @@ from custom_jarvis.goal_verifier import GoalAssertion, verify_goal
 from custom_jarvis.hot_repair import ContractCase, HotRepairManager
 from custom_jarvis.knowledge import KnowledgeStore
 from custom_jarvis import plan_state
-from custom_jarvis.planner import AutonomousPlanner, StepStatus
+from custom_jarvis.planner import AutonomousPlanner
 from custom_jarvis.preflight import PreflightDoctor
 from custom_jarvis.self_healing import FailureIncident, RepairLoop
 from custom_jarvis.skills import (
@@ -206,35 +206,25 @@ class CustomService:
             policy.set_workspace_roots([])
 
     def _record_workflow_pattern(self, plan) -> None:
-        """Remember attempted tool sequences, without storing task data or arguments."""
-        steps = list(getattr(plan, "steps", ()) or ())
-        if len(steps) < 2:
+        """Record only tool calls made during this planner invocation."""
+        observations = list(getattr(plan, "workflow_observations", ()) or ())
+        if len(observations) < 2:
             return
-        attempted = []
-        for step in steps:
-            attempts = getattr(step, "attempts", 0)
-            if attempts == 0 and step.status == StepStatus.COMPLETED:
-                continue
-            if (
-                attempts > 0
-                and step.status in (
-                    StepStatus.COMPLETED,
-                    StepStatus.FAILED,
-                    StepStatus.SKIPPED,
-                    StepStatus.RETRYING,
-                )
-                and step.tool_name in self._known_tool_names
-            ):
-                attempted.append(step)
-            else:
+        tool_names = []
+        durations = []
+        successes = []
+        for observation in observations:
+            if not isinstance(observation, dict):
                 break
-        if len(attempted) < 2:
+            name = str(observation.get("tool_name", ""))
+            if name not in self._known_tool_names:
+                break
+            tool_names.append(name)
+            durations.append(observation.get("execution_time", 0.0))
+            successes.append(bool(observation.get("success", False)))
+        if len(tool_names) < 2:
             return
-        self.store.observe_workflow(
-            [step.tool_name for step in attempted],
-            [step.execution_time for step in attempted],
-            [step.status == StepStatus.COMPLETED for step in attempted],
-        )
+        self.store.observe_workflow(tool_names, durations, successes)
 
     def _capture_failure(self, name, args, result):
         """Record a failed tool call as the current incident (`FailureIncident.capture`), with the goal
