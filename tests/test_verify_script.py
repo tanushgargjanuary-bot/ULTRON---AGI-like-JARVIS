@@ -162,9 +162,9 @@ class ParallelVerification(unittest.TestCase):
             barrier.wait(timeout=5)
             return stress_result
 
-        with mock.patch.object(verify, "_run_regression_suite", side_effect=regression), \\
-                mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
-            self.assertEqual(verify._run_regression_and_stress(2, {}), (0, 0))
+        with mock.patch.object(verify, "_run_regression_suite", side_effect=regression):
+            with mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
+                self.assertEqual(verify._run_regression_and_stress(2, {}), (0, 0))
 
     def test_both_failure_statuses_are_preserved(self):
         barrier = threading.Barrier(2)
@@ -180,9 +180,9 @@ class ParallelVerification(unittest.TestCase):
             barrier.wait(timeout=5)
             return stress_result
 
-        with mock.patch.object(verify, "_run_regression_suite", side_effect=regression), \\
-                mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
-            self.assertEqual(verify._run_regression_and_stress(2, {}), (4, 5))
+        with mock.patch.object(verify, "_run_regression_suite", side_effect=regression):
+            with mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
+                self.assertEqual(verify._run_regression_and_stress(2, {}), (4, 5))
 
 
 class ANativeCrashLeavesAnAccount(unittest.TestCase):
