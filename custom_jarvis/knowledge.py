@@ -32,10 +32,10 @@ class KnowledgeStore:
                     seconds REAL NOT NULL DEFAULT 0);
                 CREATE TABLE IF NOT EXISTS workflow_patterns (
                     pattern_hash TEXT PRIMARY KEY, tools_json TEXT NOT NULL,
-                    occurrences INTEGER NOT NULL DEFAULT 0,
+                    attempts INTEGER NOT NULL DEFAULT 0, successes INTEGER NOT NULL DEFAULT 0,
                     total_seconds REAL NOT NULL DEFAULT 0, last_seen REAL NOT NULL);
                 CREATE INDEX IF NOT EXISTS idx_workflow_patterns_seen
-                    ON workflow_patterns(occurrences DESC, last_seen DESC);
+                    ON workflow_patterns(attempts DESC, last_seen DESC);
                 CREATE TABLE IF NOT EXISTS procedures (
                     id TEXT PRIMARY KEY, title TEXT NOT NULL, instructions TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status IN ('proposed','approved','rejected')),
@@ -101,51 +101,65 @@ class KnowledgeStore:
                 dict(row) for row in db.execute("SELECT * FROM stats ORDER BY tool")
             ]
 
-    def observe_workflow(self, tool_names, durations=None) -> int:
-        """Record ordered tool-name patterns from one completed successful plan.
+    def observe_workflow(self, tool_names, durations=None, successes=None) -> int:
+        """Record tool-name n-grams and their per-plan outcomes.
 
         Only names and elapsed seconds are stored. Goals, arguments, paths, outputs,
         file contents and user messages are deliberately excluded. Each unique
         contiguous sequence of 2-8 tools counts once per plan. At most 500 patterns
-        are retained, and plans are capped at 24 steps.
+        are retained, and plans are capped at 24 attempted steps.
         """
         raw_names = list(tool_names or ())[:24]
-        supplied = durations if isinstance(durations, (list, tuple)) else ()
+        supplied_durations = durations if isinstance(durations, (list, tuple)) else ()
+        supplied_successes = successes if isinstance(successes, (list, tuple)) else ()
         pairs = []
         for index, raw in enumerate(raw_names):
             name = str(raw or "").strip()[:60]
             if not name.isascii() or not name.isidentifier():
                 continue
             try:
-                value = float(supplied[index]) if index < len(supplied) else 0.0
+                elapsed = float(supplied_durations[index]) if index < len(supplied_durations) else 0.0
             except (TypeError, ValueError, OverflowError):
-                value = 0.0
-            pairs.append((name, value if math.isfinite(value) and value > 0 else 0.0))
+                elapsed = 0.0
+            succeeded = bool(supplied_successes[index]) if index < len(supplied_successes) else True
+            pairs.append((name, elapsed if math.isfinite(elapsed) and elapsed > 0 else 0.0,
+                          succeeded))
         if len(pairs) < 2:
             return 0
 
         names = [item[0] for item in pairs]
         elapsed = [item[1] for item in pairs]
+        step_success = [item[2] for item in pairs]
         patterns = {}
         for size in range(2, min(8, len(names)) + 1):
             for start in range(len(names) - size + 1):
                 sequence = names[start:start + size]
                 encoded = json.dumps(sequence, ensure_ascii=True, separators=(",", ":"))
-                patterns.setdefault(encoded, sum(elapsed[start:start + size]))
+                succeeded = all(step_success[start:start + size])
+                seconds = sum(elapsed[start:start + size]) if succeeded else 0.0
+                if encoded in patterns:
+                    previous_success, previous_seconds = patterns[encoded]
+                    patterns[encoded] = (
+                        previous_success and succeeded,
+                        max(previous_seconds, seconds),
+                    )
+                else:
+                    patterns[encoded] = (succeeded, seconds)
 
         now = time.time()
         with self._connect() as db:
-            for encoded, seconds in patterns.items():
+            for encoded, (succeeded, seconds) in patterns.items():
                 digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
                 db.execute(
                     """INSERT INTO workflow_patterns
-                    (pattern_hash, tools_json, occurrences, total_seconds, last_seen)
-                    VALUES (?, ?, 1, ?, ?)
+                    (pattern_hash, tools_json, attempts, successes, total_seconds, last_seen)
+                    VALUES (?, ?, 1, ?, ?, ?)
                     ON CONFLICT(pattern_hash) DO UPDATE SET
-                    occurrences=occurrences+1,
+                    attempts=attempts+1,
+                    successes=successes+excluded.successes,
                     total_seconds=total_seconds+excluded.total_seconds,
                     last_seen=excluded.last_seen""",
-                    (digest, encoded, seconds, now),
+                    (digest, encoded, int(succeeded), seconds, now),
                 )
             db.execute(
                 "DELETE FROM workflow_patterns WHERE pattern_hash NOT IN "
@@ -159,9 +173,9 @@ class KnowledgeStore:
         bounded = max(1, min(int(limit or 200), 500))
         with self._connect() as db:
             rows = db.execute(
-                """SELECT pattern_hash, tools_json, occurrences, total_seconds, last_seen
-                FROM workflow_patterns
-                ORDER BY occurrences DESC, last_seen DESC LIMIT ?""",
+                """SELECT pattern_hash, tools_json, attempts, successes,
+                total_seconds, last_seen FROM workflow_patterns
+                ORDER BY attempts DESC, last_seen DESC LIMIT ?""",
                 (bounded,),
             ).fetchall()
         result = []
@@ -174,8 +188,11 @@ class KnowledgeStore:
             if not isinstance(tools, list) or not all(isinstance(item, str) for item in tools):
                 continue
             row["tools"] = tools
+            row["success_rate"] = round(
+                row["successes"] / max(1, row["attempts"]), 4
+            )
             row["average_seconds"] = round(
-                row["total_seconds"] / max(1, row["occurrences"]), 3
+                row["total_seconds"] / max(1, row["successes"]), 3
             )
             result.append(row)
         return result
