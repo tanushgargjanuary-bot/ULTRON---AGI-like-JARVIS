@@ -154,6 +154,7 @@ class CustomService:
         # Shipping: the tools that publish this repository and update it from it.
         # Both ask for approval; neither is in the read-only set.
         register_ship_tools(raw, self.repo_dir, self.data_dir / "ship_pending.json")
+        self._known_tool_names = frozenset(row.get("name", "") for row in raw.list_tools())
         self.control = AddonRegistry(raw, self._approve_tool, self.store, self.backups)
         self.breaker = RepairCircuitBreaker()
         self.repairs = TrackedRepairs(self.data_dir / "repairs", self.breaker)
@@ -210,7 +211,8 @@ class CustomService:
             return
         attempted = []
         for step in steps:
-            if step.status in (StepStatus.COMPLETED, StepStatus.FAILED):
+            if (step.status in (StepStatus.COMPLETED, StepStatus.FAILED)
+                    and step.tool_name in self._known_tool_names):
                 attempted.append(step)
             else:
                 break
