@@ -1670,3 +1670,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Checked.** CI is pending on the current branch head. No local checkout or owner-machine Omarchy/Wayland session was available.
 
 **Left.** Pass Linux/Windows hosted checks, then test on the owner's actual desktop session and fix app-specific accessibility gaps. Do not claim native Linux UI control is proven until that test occurs.
+
+
+**Owner diagnostic.** Added `python scripts/verify_atspi.py`. It checks binding/session availability, snapshots the active accessible window, and reports only aggregate role/control counts. It does not perform actions or print names/text values. The owner can run it after the PR is reviewed and the optional Linux binding/session service is installed.
