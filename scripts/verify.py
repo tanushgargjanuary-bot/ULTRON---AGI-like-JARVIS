@@ -95,9 +95,9 @@ def _run_regression_suite(shards: int, environment: dict) -> int:
     for index, result in enumerate(results):
         print(f"--- test shard {index + 1}/{shards} ---", flush=True)
         if result.stdout:
-            print(result.stdout, end="" if result.stdout.endswith("\\n") else "\\n", flush=True)
+            print(result.stdout, end="" if result.stdout.endswith("\n") else "\n", flush=True)
         if result.stderr:
-            print(result.stderr, end="" if result.stderr.endswith("\\n") else "\\n", file=sys.stderr, flush=True)
+            print(result.stderr, end="" if result.stderr.endswith("\n") else "\n", file=sys.stderr, flush=True)
         if result.returncode and not failure:
             failure = result.returncode
     return failure
@@ -134,7 +134,7 @@ def main(argv=None):
     # every run, including each self-change rehearsal that runs this script.
     environment = step_environment()
     stray_before = set(_stray_host_files())
-    print("\\n=== Custom and ported regression suite ===", flush=True)
+    print("\n=== Custom and ported regression suite ===", flush=True)
     suite_status = _run_regression_suite(args.test_shards, environment)
     if suite_status:
         print(
