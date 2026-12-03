@@ -20,7 +20,7 @@ At the audited baseline, the recursive Git tree contains 598 paths: 33 action mo
 
 ## End-to-end product claims
 
-`scripts/proof_gate.py` defines 37 product claims. This is the authoritative end-to-end claim inventory. The latest full hosted proof run for the feature code in PR #79 is head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. A docs-only follow-up head is undergoing a fresh rerun. PR #78 remains open and unmerged; its code is not part of this `main` audit.
+`scripts/proof_gate.py` defines 37 product claims. This is the authoritative end-to-end claim inventory. The latest full hosted proof run for the feature code in PR #79 is head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` also passed full Linux and Windows verification. PR #78 remains open and unmerged; its code is not part of this `main` audit.
 
 | Area | Proof-gate claims | Existing implementation surfaces | Audit status |
 |---|---|---|---|
