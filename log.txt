@@ -3951,3 +3951,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-02 continuation: latest integration head a66ee950d68a34061d01b20b06458a473b2aaa9d. Generated docs/MAP.md is committed from runner output. Accounting and targeted runtime tests passed in the prior fast run; rerun on this exact head pending. Linux/Windows jobs cancelled during dependency install, no platform result. CodeFactor minor issue; Kilo review insufficient credits; Reviewdog two broad-exception findings. No merge.
+
+
+2026-12-03 PR #76 CI optimization: full Linux/Windows run 47126894640 passed on the earlier head (3,162 tests/platform, 1,000 stress scenarios, 15 mutations); Windows verifier fell from ~607s to ~370s (~39% faster) with stress overlapping regression shards. Fixed literal \\n output and added regression coverage. Fast run 47134156786 passed 10/10 checks, 383 Python files, 1,000 stress scenarios, map and Ruff. Final-head Linux/Windows + Reviewdog still required before merge. Linux proof: 24 PROVEN/13 PARTIAL; Windows: 28/9. Owner-machine checks remain open.
