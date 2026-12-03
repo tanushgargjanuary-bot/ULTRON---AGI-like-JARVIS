@@ -158,7 +158,8 @@ class CodeHelperUndoTests(_UndoBase):
                 "description": "set x to 2",
             })
         self.assertEqual(target.read_text(encoding="utf-8"), "x = 2")
-        undo.undo_command()
+        restored = undo.undo_command()
+        self.assertIn("Restored the previous contents", restored)
         self.assertEqual(target.read_text(encoding="utf-8"), "x = 1\n")
 
         fake_opt = SimpleNamespace(
@@ -540,6 +541,7 @@ class HandleRelativeUndoRaceTests(_UndoBase):
             result = undo.undo_command()
 
         self.assertTrue(result.startswith("Undone:"))
+        self.assertIn("Restored the previous contents", result)
         self.assertEqual(outside_target.read_text(encoding="utf-8"), "keep outside")
         if state["swapped"]:
             self.assertEqual((moved / target.name).read_text(encoding="utf-8"), "before")
