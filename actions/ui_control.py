@@ -47,14 +47,14 @@ _SESSION_ADAPTER = None
 
 
 def set_browser_page(page) -> None:
-    """Let the browser owner hand over its page.
-
-    `actions/browser_control.py` already owns a Playwright browser. Two owners of
-    one profile is how the "Who's using Chrome?" picker appears on screen, so the
-    page is passed in rather than launched here.
-    """
-    global _BROWSER_PAGE
+    """Hand over the browser's existing page and invalidate the previous bridge session."""
+    global _BROWSER_PAGE, _ADAPTER, _ADAPTER_REASON
+    if page is _BROWSER_PAGE:
+        return
     _BROWSER_PAGE = page
+    _ADAPTER = None
+    _ADAPTER_REASON = ""
+    reset_session()
 
 
 def _adapter():
