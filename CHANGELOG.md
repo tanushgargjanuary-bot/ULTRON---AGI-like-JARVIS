@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Linux AT-SPI accessibility adapter, 2026-12-04
+
+**What changed.** Added optional `core/ui_atspi.py` implementing the existing UI adapter contract. Native Linux UI control now selects AT-SPI when the Python binding and a live desktop/session are available. The adapter builds bounded semantic trees, retains native objects, redacts password controls, and invokes only exposed Action/EditableText interfaces. Browser DOM takes precedence when an existing page is injected. The keyboard fallback is no longer inferred from the mere presence of any adapter.
+
+**Checked.** Added mocked tests for availability, missing session bus, app/window selection, snapshots, password redaction, semantic actions, text entry, toggle state, stale references, role normalization and adapter selection. Hosted CI is pending on the current PR head; do not claim it verified until the Linux and Windows runs pass.
+
+**Not checked.** Real AT-SPI operation on Omarchy/Wayland, application-specific accessibility quality, and the owner machine's D-Bus/AT-SPI service.
+
+**To get it back.** Revert the feature commits on the branch.
+
 ### Routing wiring proof for issue #3, 2026-12-01
 
 **What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.
