@@ -45,6 +45,11 @@ def register_metacog_tools(
         return
     ledger = ledger or Ledger("metacog.json")
 
+    def current_tool_names():
+        if available_tools is not None:
+            return list(available_tools)
+        return [row.get("name", "") for row in registry.list_tools()]
+
     def register(name: str, description: str,
                  properties: Dict[str, Any], required: List[str]):
         return registry.register(
@@ -262,9 +267,10 @@ def register_metacog_tools(
         from custom_jarvis.skills import SKILL_BY_ID
 
         patterns = knowledge.workflow_patterns(limit=500)
+        tool_names = current_tool_names()
         candidates = find_opportunities(
             patterns,
-            available_tools or (),
+            tool_names,
             skills=tuple(SKILL_BY_ID.values()),
             limit=max(1, min(int(limit or 10), 20)),
         )
@@ -272,7 +278,7 @@ def register_metacog_tools(
             if candidate["buildable"]:
                 try:
                     candidate["proposed_pack"] = make_pack(
-                        candidate, available_tools or ()
+                        candidate, tool_names
                     )
                 except (TypeError, ValueError) as error:
                     candidate["buildable"] = False
@@ -308,8 +314,7 @@ def register_metacog_tools(
                                 "tool": {"type": "string"},
                                 "args": {
                                     "type": "object",
-                                    "additionalProperties": {"type": "string"},
-                                },
+                                                        },
                             },
                             "required": ["tool", "args"],
                         },
