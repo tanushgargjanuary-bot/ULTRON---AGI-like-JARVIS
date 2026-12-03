@@ -349,6 +349,25 @@ class MetaToolOpportunityRadar(Base):
         target = self.base / "state" / "skills" / (candidate["skill_id"] + ".json")
         self.assertFalse(target.exists())
 
+    def test_unknown_model_generated_tool_names_are_not_stored(self):
+        from types import SimpleNamespace
+        from custom_jarvis.planner import StepStatus
+
+        plan = SimpleNamespace(steps=[
+            SimpleNamespace(
+                tool_name="background_status",
+                status=StepStatus.COMPLETED,
+                execution_time=0.1,
+            ),
+            SimpleNamespace(
+                tool_name="private_secret_like_tool",
+                status=StepStatus.FAILED,
+                execution_time=0.1,
+            ),
+        ])
+        self.service._record_workflow_pattern(plan)
+        self.assertEqual(self.service.store.workflow_patterns(), [])
+
     def test_preview_plans_do_not_create_learning_patterns(self):
         steps = [
             {"tool_name": "background_status", "tool_args": {}},
