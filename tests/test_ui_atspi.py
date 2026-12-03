@@ -120,6 +120,7 @@ def fake_module():
         STATE_VISIBLE="visible",
         STATE_SHOWING="showing",
         STATE_ACTIVE="active",
+        STATE_CHECKED="checked",
         STATE_PROTECTED="protected",
         DESKTOP_COORDS=0,
     )
@@ -232,6 +233,17 @@ class SnapshotAndActionTests(unittest.TestCase):
         result = session.act("Enabled", "toggle")
         self.assertTrue(result.ok)
         self.assertEqual(checkbox.action.calls, [1])
+
+    def test_toggle_unchecks_an_already_checked_control(self):
+        checkbox = FakeAccessible("check box", "Enabled",
+                                  states={"enabled", "visible", "showing", "checked"},
+                                  actions=("uncheck", "check"))
+        self.tree[1].children.append(checkbox)
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Enabled", "toggle")
+        self.assertTrue(result.ok)
+        self.assertEqual(checkbox.action.calls, [0])
 
     def test_missing_semantic_action_is_refused(self):
         canvas = FakeAccessible("canvas", "Canvas", states={"enabled", "visible", "showing"})
