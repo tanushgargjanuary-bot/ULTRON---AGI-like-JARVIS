@@ -135,7 +135,7 @@ jobs:
             echo "### Browser proof — headless Chromium"
             echo "<pre>"
             tail -n 20 verification/proof-gate-browser.txt
-            echo '\`\`\`'
+            echo "</pre>"
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
