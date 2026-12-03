@@ -15,4 +15,3 @@ NEXT
   - Verify the dedicated browser job passes on Chromium.
   - Confirm the full Linux/Windows suite remains unchanged.
   - Record browser proof separately from the main proof-gate report.
-
