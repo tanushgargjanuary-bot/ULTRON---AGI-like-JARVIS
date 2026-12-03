@@ -30,6 +30,7 @@ _FILE_ATTRIBUTE_NORMAL = 0x80
 _FILE_ATTRIBUTE_DIRECTORY = 0x10
 _FILE_ATTRIBUTE_REPARSE = 0x400
 _FILE_LIST_DIRECTORY = 0x1
+_FILE_TRAVERSE = 0x20
 _FILE_READ_DATA = 0x1
 _FILE_WRITE_DATA = 0x2
 _FILE_READ_ATTRIBUTES = 0x80
@@ -182,7 +183,7 @@ def _open_parent(path: Path) -> _HANDLE:
     if not re.fullmatch(r"[A-Za-z]:", drive):
         raise OSError("race-safe undo supports local drive paths only; UNC/device paths are refused")
     root_name = "\\??\\" + absolute.anchor
-    access = _FILE_LIST_DIRECTORY | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+    access = _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
     options = _FILE_DIRECTORY | _FILE_OPEN_REPARSE | _FILE_SYNCHRONOUS
     current = _open_relative(None, root_name, access, _SHARE_ALL, _FILE_OPEN, options)
     try:
@@ -240,6 +241,8 @@ def _fingerprint_handle(handle: _HANDLE, size: int) -> tuple[int, str]:
     for chunk in _read_chunks(handle):
         digest.update(chunk)
         read += len(chunk)
+    if read != size:
+        raise OSError("file size changed while fingerprinting")
     return read, digest.hexdigest()
 
 
@@ -273,7 +276,7 @@ def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     ctypes.memmove(ctypes.addressof(buffer) + _RenameInfoEx.FileName.offset,
                    encoded, len(encoded))
     if not _KERNEL32.SetFileInformationByHandle(
-        source, _FILE_RENAME_INFO_EX, buffer, size
+        source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
     ):
         raise _win_error()
 
@@ -317,6 +320,8 @@ def snapshot_file(path: Path, max_bytes: int) -> tuple[bool, bytes | None]:
         if size > max_bytes:
             return False, None
         content = b"".join(_read_chunks(target))
+        if len(content) != size:
+            return False, None
         return True, content
     except FileNotFoundError:
         return True, None
