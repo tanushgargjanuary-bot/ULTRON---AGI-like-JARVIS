@@ -140,7 +140,7 @@ def rerun_failed(pr_number: int, report: dict[str, Any]) -> list[str]:
         marker = "/actions/runs/"
         if marker not in link:
             continue
-        match = re.search(r"/actions/runs/(\\d+)", link)
+        match = re.search(r"/actions/runs/(\d+)", link)
         if not match:
             continue
         run_id = match.group(1)
