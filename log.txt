@@ -9,7 +9,8 @@ DONE
 
 CHECKS
   - The first fast gate failed only because docs/CAPABILITY_MATRIX.md had trailing whitespace. The whitespace was removed and the document spacing restored.
-  - Fresh fast, Linux and Windows checks are pending on the latest branch head.
+  - PR #79 head 03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78 passed fast gates, Reviewdog, CodeFactor, Linux and Windows CI.
+  - Linux and Windows each passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux optional instruments: 17 passed, 2 environment failures, 15 skipped; Windows: 24 passed, 0 failed, 12 skipped.
   - No local checkout or local test execution was available in this session.
 
 NOT VERIFIED
