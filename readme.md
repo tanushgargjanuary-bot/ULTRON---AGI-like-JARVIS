@@ -15,7 +15,7 @@
 
 <p align="center">
   <strong>A voice-first, agentic desktop environment running natively on your personal computer.</strong><br/>
-  Real-time voice streaming • Autonomous computer control • Self-healing runtime • Isolated multi-agent tool execution
+  Real-time voice streaming • Autonomous computer control • Self-healing runtime • Evidence-led meta-tool discovery • Isolated multi-agent tool execution
 </p>
 
 </div>
