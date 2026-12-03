@@ -275,7 +275,7 @@ def _delete_handle(handle: _HANDLE) -> None:
 
 def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     encoded = name.encode("utf-16-le")
-    size = ctypes.sizeof(_RenameInfoEx) + len(encoded)
+    size = _RenameInfoEx.FileName.offset + len(encoded)
     buffer = ctypes.create_string_buffer(size)
     info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfoEx)).contents
     info.Flags = _FILE_RENAME_REPLACE | _FILE_RENAME_POSIX
@@ -357,7 +357,7 @@ def undo_file_write(path: Path, parent_before: tuple[int, int],
         if _file_id(_info(parent)) != parent_before:
             return f"Parent directory for '{path.name}' changed; left untouched."
         target, identity, size = _open_target(
-            parent, path.name, share=0x1,
+            parent, path.name, share=0x1 | 0x4,
             access=_FILE_READ_DATA | _FILE_READ_ATTRIBUTES | _DELETE | _SYNCHRONIZE,
         )
         if identity != target_identity:
