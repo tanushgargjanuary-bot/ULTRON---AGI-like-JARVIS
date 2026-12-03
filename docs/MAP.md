@@ -217,7 +217,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 37 modules, 11,609 lines
+## `scripts/` — 38 modules, 11,739 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -248,10 +248,11 @@ edit the module docstring instead and run it again.
 | `proof_gate.py` | 2,414 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
 | `readme_demo.py` | 72 | Deterministic, offline README tour recorded with asciinema. | — |
 | `render_asciinema_gif.py` | 135 | Render an asciinema v2 cast to a small terminal-window GIF. | — |
+| `run_test_shard.py` | 79 | Run one deterministic, module-isolated shard of the unittest suite. | test_test_sharding |
 | `show_prompt.py` | 124 | Print the instruction Ultron gives the model — from a terminal, no app needed. | — |
 | `stress_custom.py` | 200 | Reproducible local repair stress checks; no real model/provider calls. | — |
 | `upstream_sync.py` | 982 | Compare upstream Mark with Ultron and say, in plain words, what moved and what needs a decision. | test_glossary, test_upstream_sync |
-| `verify.py` | 131 | Offline migration verification; never starts a voice session or contacts a provider. | test_boot_guard, test_dependency_policy, test_health_center, test_local_ocr, test_mental, test_metacog, test_schedule_packs, test_self_change, test_shipping, test_suite_algorithms, test_suite_safety, test_verify_script, test_web_platforms, test_workflow_hygiene |
+| `verify.py` | 182 | Offline migration verification; never starts a voice session or contacts a provider. | test_boot_guard, test_dependency_policy, test_health_center, test_local_ocr, test_mental, test_metacog, test_schedule_packs, test_self_change, test_shipping, test_suite_algorithms, test_suite_safety, test_verify_script, test_web_platforms, test_workflow_hygiene |
 | `verify_all.py` | 135 | Every capability check, one table, one verdict. | test_suite_algorithms, test_suite_safety |
 | `verify_audio.py` | 140 | Microphone and speaker, driven the way the app drives them. | test_suite_algorithms |
 | `verify_browser.py` | 218 | A real browser, on a real page, through the real engine. | test_suite_algorithms |
@@ -259,7 +260,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 136 modules, 37,593 lines
+## `tests/` — 137 modules, 37,638 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -378,6 +379,7 @@ edit the module docstring instead and run it again.
 | `test_suite_providers.py` | 986 | test_suite_providers.py — one suite file for 5 areas. | test_suite_providers |
 | `test_suite_safety.py` | 638 | test_suite_safety.py — one suite file for 6 areas. | test_suite_safety |
 | `test_supervisor_source.py` | 171 | The Job Object supervisor, checked by reading its source. It is not checked by running it. | — |
+| `test_test_sharding.py` | 45 | Tests for deterministic module-level unittest sharding. | — |
 | `test_themes.py` | 25 | Named HUD theme presets remain deterministic and separate from custom colours. | — |
 | `test_tool_contract.py` | 333 | tests/test_tool_contract.py — what the model is told against what the code does. | test_tool_contract |
 | `test_tool_usage_loop.py` | 432 | `tool_usage.note` no longer stops the event loop for the length of a disk write. | test_tool_usage_loop |
