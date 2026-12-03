@@ -577,14 +577,29 @@ class WindowsUndoBackendImportTests(_UndoBase):
         self.assertIs(result, sentinel)
         opener.assert_called_once_with(path, expected)
 
-    def test_rename_buffer_includes_full_structure_and_filename(self):
+    def test_rename_uses_native_file_rename_information_ex(self):
         from core import undo_windows
 
         calls = []
-        fake_kernel32 = SimpleNamespace(
-            SetFileInformationByHandle=lambda *args: calls.append(args) or True
-        )
-        with mock.patch.object(undo_windows, "_KERNEL32", fake_kernel32):
+
+        def set_information(*args):
+            info = undo_windows.ctypes.cast(
+                args[2], undo_windows.ctypes.POINTER(undo_windows._RenameInfoEx)
+            ).contents
+            calls.append({
+                "source": int(args[0] or 0),
+                "status_block": args[1],
+                "class": args[4],
+                "flags": int(info.Flags),
+                "reserved": int(info.Reserved),
+                "parent": int(info.RootDirectory or 0),
+                "name_length": int(info.FileNameLength),
+                "size": int(args[3]),
+            })
+            return 0
+
+        fake_ntdll = SimpleNamespace(NtSetInformationFile=set_information)
+        with mock.patch.object(undo_windows, "_NTDLL", fake_ntdll):
             undo_windows._rename_relative(
                 undo_windows._HANDLE(1234),
                 undo_windows._HANDLE(5678),
@@ -592,51 +607,24 @@ class WindowsUndoBackendImportTests(_UndoBase):
             )
 
         self.assertEqual(len(calls), 1)
-        self.assertEqual(calls[0][1], undo_windows._FILE_RENAME_INFO_EX)
+        call = calls[0]
+        self.assertEqual(call["source"], 1234)
+        self.assertEqual(call["class"], 65)
         self.assertEqual(
-            calls[0][3],
+            call["flags"],
+            undo_windows._FILE_RENAME_REPLACE | undo_windows._FILE_RENAME_POSIX,
+        )
+        self.assertEqual(call["reserved"], 0)
+        self.assertEqual(call["parent"], 5678)
+        self.assertEqual(call["name_length"], len("restored.txt".encode("utf-16-le")))
+        self.assertEqual(
+            call["size"],
             max(
-                undo_windows.ctypes.sizeof(undo_windows._RenameInfo),
-                undo_windows._RenameInfo.FileName.offset
+                undo_windows.ctypes.sizeof(undo_windows._RenameInfoEx),
+                undo_windows._RenameInfoEx.FileName.offset
                 + len("restored.txt".encode("utf-16-le")),
             ),
         )
-
-    def test_rename_invalid_parameter_retries_without_posix_flag(self):
-        from core import undo_windows
-
-        calls = []
-        outcomes = iter((False, True))
-
-        def set_file_information(*args):
-            info = undo_windows.ctypes.cast(
-                args[2], undo_windows.ctypes.POINTER(undo_windows._RenameInfo)
-            ).contents
-            calls.append((args[1], int(info.Flags), int(info.RootDirectory or 0)))
-            return next(outcomes)
-
-        error = OSError(22, "invalid parameter")
-        error.winerror = 87
-        fake_kernel32 = SimpleNamespace(
-            SetFileInformationByHandle=set_file_information
-        )
-        with mock.patch.object(undo_windows, "_KERNEL32", fake_kernel32), mock.patch.object(
-            undo_windows, "_win_error", return_value=error
-        ):
-            undo_windows._rename_relative(
-                undo_windows._HANDLE(1234),
-                undo_windows._HANDLE(5678),
-                "restored.txt",
-            )
-
-        self.assertEqual(calls, [
-            (undo_windows._FILE_RENAME_INFO_EX,
-             undo_windows._FILE_RENAME_REPLACE | undo_windows._FILE_RENAME_POSIX,
-             5678),
-            (undo_windows._FILE_RENAME_INFO_EX,
-             undo_windows._FILE_RENAME_REPLACE,
-             5678),
-        ])
 
 
 
