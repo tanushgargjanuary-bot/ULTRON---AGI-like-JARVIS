@@ -844,6 +844,18 @@ class QuietRamTests(unittest.TestCase):
         self.assertEqual(result["disk_percent"], 81.2)
         self.assertEqual(result["disk_free_gb"], 25.0)
 
+    def test_system_status_does_not_guess_unknown_charging_state(self):
+        a, b, c, d = self.snapshot()
+        battery = SimpleNamespace(percent=48.0, power_plugged=None)
+        with a, b, c, d:
+            with patch.object(system_monitor.psutil, "sensors_battery",
+                              return_value=battery), patch.object(
+                    system_monitor.psutil, "disk_usage",
+                    return_value=SimpleNamespace(percent=10, free=90 * 1024**3)):
+                result = system_monitor.get_system_status()
+        self.assertEqual(result["battery_percent"], 48.0)
+        self.assertIsNone(result["battery_plugged"])
+
     def test_system_status_reports_unavailable_battery_and_disk_truthfully(self):
         a, b, c, d = self.snapshot()
         with a, b, c, d:
