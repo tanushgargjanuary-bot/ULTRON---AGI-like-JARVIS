@@ -4,12 +4,14 @@
 **Main baseline:** `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b` (PR #77 documentation closeout merged)
 **Phase:** 2 — Recursive Leverage Engineering (RLE)
 **Active branch:** `phase2/meta-tool-opportunity-radar`
-**Status:** implementation and regression tests committed on the branch. Fast gate, Reviewdog and full Linux/Windows verification passed on tested head `1aa624e2ade16bcb54ec95ad479981718f292ff0` (runs [47166696446](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166696446), [47166709716](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709716), [47166709794](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709794), [47166709810](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709810)). CodeRabbit's initial review found four issues; all were fixed and the threads resolved. A fresh final-head review request was rate-limited, so latest-head independent review remains the merge blocker.
+**PR:** [#78 — Meta-Tool Opportunity Radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78)
+**Tested head:** `b78c8503bae8bc3f8b44043ec3755de24f10dec1`
+**Status:** implementation, generated module map and regression tests complete. Push fast gate, PR fast gate, Reviewdog and full Linux/Windows verification all pass on this exact head. Independent review of the final refactored head remains pending. The repository manifest also forbids merging without explicit owner approval; do not merge on the basis of CI alone.
 
 ### Phase 1 closeout
 
 - PR #76 merged at `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44`; PR #77 merged at the main baseline above.
-- Post-merge main run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) passed Linux and Windows. Each platform passed 3,162 tests and 1,000 stress scenarios; both migration checks and proof gates passed.
+- Post-merge main run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) passed Linux and Windows. Each platform passed 3,162 tests and 1,000 stress scenarios; migration checks and proof gates passed.
 - Main's Windows verifier took about 487 seconds versus the ~607-second serial baseline (~19.8% faster on that runner execution).
 - Hosted PARTIAL/SKIPPED results do not close owner-machine proof. Real audio, camera, display/UI, desktop control, credentials and live provider checks remain open under issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
 - Notion workspace authorization remains tracked under issue [#2](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/2).
@@ -19,23 +21,35 @@
 Implemented on `phase2/meta-tool-opportunity-radar`:
 
 - `KnowledgeStore` stores bounded contiguous tool-name patterns with attempt/success counts and execution time. Only registered tool names are stored; unknown model-generated names are discarded. No goals, arguments, paths, outputs, file contents or user messages are stored.
-- The planner records actual tool invocations (including failures and retries) in transient telemetry. Preview plans and checkpoint-restored steps are excluded; a sequence succeeds only when every invocation in it succeeded.
-- `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and a heuristic priority score, not claimed ROI.
-- `build_meta_tool` validates the exact candidate and JSON recipe, then installs only reviewed read-only skill packs after the existing approval gate. No Python source generation or execution.
+- Planner telemetry is transient per invocation. Preview plans and checkpoint-restored steps are excluded; actual failed tool calls count as unsuccessful attempts.
+- `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and heuristic priority score, not claimed ROI.
+- `build_meta_tool` recomputes current evidence, validates the exact JSON recipe, and installs only reviewed read-only skill packs after the existing approval gate. Installation is local-only; no source generation or GitHub auto-ship.
 - Variable-argument tools, write-capable tools and sequences without reviewed static templates are not auto-built; they return blockers.
-- Unit and service integration tests cover storage, privacy, candidate thresholds, duplicate suppression, recipe validation, approval denial and preview exclusion.
+- Unit and service integration tests cover storage/privacy, attempts vs successes, thresholds, duplicate suppression, all reviewed static templates, altered-pack rejection, approval denial, preview exclusion, resumed plans and skipped failures.
 
-**Guide:** [docs/META_TOOL_RADAR.md](../META_TOOL_RADAR.md)
+### Verification — exact tested head
 
-**Verification state:** CI has not yet been accepted for this branch. Do not merge until fast gate, Reviewdog, full Linux/Windows verification, generated module map and an independent review all pass. The local `scripts/agent_workspace.py` report cannot be run in this session because no checkout is mounted and the container cannot resolve GitHub; remote GitHub diffs are the available evidence.
+- Push fast gate [47172833650](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172833650): passed.
+- PR fast gate [47172846741](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172846741): passed.
+- Reviewdog [47172846921](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172846921): passed.
+- Full Linux/Windows verification [47172847017](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172847017): both jobs passed. Linux: 3,189 tests, 1,000 stress scenarios, 15 targeted seeded mutations, migration checks; proof 24 PROVEN / 13 PARTIAL. Windows: 3,189 tests (1,595 + 1,594 shards), 1,000 stress scenarios, 15 targeted seeded mutations, migration checks; proof 28 PROVEN / 9 PARTIAL.
+- Linux optional instrument report: 17 passed, 2 failed, 15 skipped. The two failures are hosted-environment limitations (no display and no PulseAudio server); skips include camera, Playwright and live model behaviour.
+- Windows optional instrument report: 24 passed, 0 failed, 12 skipped. Skips include microphone, speaker, camera, Playwright, volume and brightness devices.
+- PARTIAL and SKIPPED are not passes. These reports do not close owner-machine hardware or live-provider checks.
+
+### Review and merge gate
+
+- CodeRabbit's initial independent review found four actionable issues: checkpoint test isolation, restored-step double counting, skipped failed-attempt accounting and a broken guide link. All four were fixed and their review threads resolved.
+- CodeRabbit's final-head re-review requests were rate-limited. A Copilot review was requested but has not returned a review. A fresh independent review of the final refactored head is still required.
+- `.aes/manifest.yml` sets `integration.mode: proposal_only`, requires independent review and forbids merging without owner approval. Keep PR #78 open until a reviewer has checked the final head and the owner explicitly authorizes merge.
+- The local `scripts/agent_workspace.py` report was not run because this session has no mounted Git checkout and the container cannot resolve GitHub; remote GitHub evidence is available, local working-tree state is unknown.
 
 **Next actions**
-1. Run and inspect fast gate and Reviewdog on the current branch head.
-2. Run full Linux and Windows verification; address every regression without weakening tests.
-3. Regenerate `docs/MAP.md` from the repository's map workflow.
-4. Obtain an independent review and resolve all findings.
-5. Merge Phase 2 only after exact-head required checks and review pass.
-6. Continue owner-machine proof under issue #6 separately.
+1. Obtain an independent review of exact head `b78c8503bae8bc3f8b44043ec3755de24f10dec1`; resolve any findings.
+2. Obtain explicit owner approval before merging PR #78.
+3. After merge, verify the main-branch fast, archive and full Linux/Windows workflows.
+4. Start Phase 3 only after Phase 2 is integrated: evaluate wiring the existing 0/1 knapsack context selector into memory prompt assembly, with deterministic relevance scoring and replay tests. Do not replace the current memory policy until evidence shows an improvement.
+5. Continue owner-machine proof under issue #6 separately.
 
 ---
 
