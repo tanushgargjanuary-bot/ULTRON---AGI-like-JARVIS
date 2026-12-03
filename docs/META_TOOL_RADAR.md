@@ -50,7 +50,7 @@ The radar reports a Wilson lower confidence bound so small samples are not prese
 - Rejects stale, altered, duplicated or unbuildable packs
 - Validates every step with the existing skill-pack validator
 - Installs only a JSON recipe under `<state>/skills/`
-- Requires the existing user approval gate; the full pack is included in the approval payload
+- Requires the existing user approval gate; the full pack is included in the approval payload. The install is local-only and does not invoke GitHub auto-ship.
 
 A generated pack contains only read-only tools with reviewed static argument templates. It cannot write files, create new low-level tools, invoke a shell, execute generated code or bypass existing path confinement. A tool with variable arguments is reported with a blocker; the radar never guesses those arguments.
 
