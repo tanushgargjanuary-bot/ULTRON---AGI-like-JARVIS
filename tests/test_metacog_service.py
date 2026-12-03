@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from custom_jarvis import plan_state
-from custom_jarvis.planner import PlanStep, StepStatus
+from custom_jarvis.planner import PlanStep
 from custom_jarvis.service import CustomService
 
 
@@ -29,9 +29,6 @@ class Base(unittest.TestCase):
         checkpoint = patch.object(plan_state, "FOLDER", self.base / "plan-state")
         checkpoint.start()
         self.addCleanup(checkpoint.stop)
-        checkpoint_patch = patch.object(plan_state, "FOLDER", self.base / "plan-state")
-        checkpoint_patch.start()
-        self.addCleanup(checkpoint_patch.stop)
         self.workspace = self.base / "ws"
         self.workspace.mkdir()
         (self.workspace / "app.py").write_text(
