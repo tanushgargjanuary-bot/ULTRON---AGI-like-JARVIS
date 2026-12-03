@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from custom_jarvis import plan_state
-from custom_jarvis.planner import PlanStep
+from custom_jarvis.planner import PlanStep, StepStatus
 from custom_jarvis.service import CustomService
 
 
@@ -26,6 +26,9 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
+        checkpoint_patch = patch.object(plan_state, "FOLDER", self.base / "plan-state")
+        checkpoint_patch.start()
+        self.addCleanup(checkpoint_patch.stop)
         self.workspace = self.base / "ws"
         self.workspace.mkdir()
         (self.workspace / "app.py").write_text(
@@ -359,14 +362,56 @@ class MetaToolOpportunityRadar(Base):
             SimpleNamespace(
                 tool_name="background_status",
                 status=StepStatus.COMPLETED,
+                attempts=1,
                 execution_time=0.1,
             ),
             SimpleNamespace(
                 tool_name="private_secret_like_tool",
                 status=StepStatus.FAILED,
+                attempts=1,
                 execution_time=0.1,
             ),
         ])
+        self.service._record_workflow_pattern(plan)
+        self.assertEqual(self.service.store.workflow_patterns(), [])
+
+    def test_restored_steps_are_not_counted_as_new_observations(self):
+        plan = type("PlanStub", (), {})()
+        plan.steps = [
+            PlanStep(1, "restored", "ship_status", {}, status=StepStatus.COMPLETED),
+            PlanStep(2, "restored", "background_status", {}, status=StepStatus.COMPLETED),
+            PlanStep(3, "new", "background_status", {}, status=StepStatus.COMPLETED, attempts=1),
+            PlanStep(4, "new", "vision_capability_status", {}, status=StepStatus.COMPLETED, attempts=1),
+        ]
+        self.service._record_workflow_pattern(plan)
+        rows = self.service.store.workflow_patterns()
+        self.assertEqual([row["tools"] for row in rows],
+                         [["background_status", "vision_capability_status"]])
+        self.assertEqual(rows[0]["attempts"], 1)
+
+    def test_attempted_skipped_step_is_recorded_as_a_failure(self):
+        plan = type("PlanStub", (), {})()
+        plan.steps = [
+            PlanStep(1, "completed", "background_status", {},
+                     status=StepStatus.COMPLETED, attempts=1),
+            PlanStep(2, "failed then skipped", "vision_capability_status", {},
+                     status=StepStatus.SKIPPED, attempts=1),
+        ]
+        self.service._record_workflow_pattern(plan)
+        row = self.service.store.workflow_patterns()[0]
+        self.assertEqual(row["tools"],
+                         ["background_status", "vision_capability_status"])
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
+
+    def test_unattempted_skipped_step_is_not_recorded(self):
+        plan = type("PlanStub", (), {})()
+        plan.steps = [
+            PlanStep(1, "completed", "background_status", {},
+                     status=StepStatus.COMPLETED, attempts=1),
+            PlanStep(2, "never attempted", "vision_capability_status", {},
+                     status=StepStatus.SKIPPED),
+        ]
         self.service._record_workflow_pattern(plan)
         self.assertEqual(self.service.store.workflow_patterns(), [])
 
