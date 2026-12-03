@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import math
 import sqlite3
 import time
 import uuid
@@ -15,7 +17,7 @@ from typing import Any
 class KnowledgeStore:
     """Each operation opens its own connection: safe across UI/worker threads.
 
-    Automatic observations store tool names and counters, not arguments or output.
+    Automatic observations store tool names, counters and bounded ordered sequences, not arguments or output.
     Reviewed procedures and optional checkpoints can contain sensitive task data.
     """
 
@@ -28,6 +30,12 @@ class KnowledgeStore:
                     tool TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0,
                     succeeded INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0,
                     seconds REAL NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS workflow_patterns (
+                    pattern_hash TEXT PRIMARY KEY, tools_json TEXT NOT NULL,
+                    occurrences INTEGER NOT NULL DEFAULT 0,
+                    total_seconds REAL NOT NULL DEFAULT 0, last_seen REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS idx_workflow_patterns_seen
+                    ON workflow_patterns(occurrences DESC, last_seen DESC);
                 CREATE TABLE IF NOT EXISTS procedures (
                     id TEXT PRIMARY KEY, title TEXT NOT NULL, instructions TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status IN ('proposed','approved','rejected')),
@@ -92,6 +100,85 @@ class KnowledgeStore:
             return [
                 dict(row) for row in db.execute("SELECT * FROM stats ORDER BY tool")
             ]
+
+    def observe_workflow(self, tool_names, durations=None) -> int:
+        """Record ordered tool-name patterns from one completed successful plan.
+
+        Only names and elapsed seconds are stored. Goals, arguments, paths, outputs,
+        file contents and user messages are deliberately excluded. Each unique
+        contiguous sequence of 2-8 tools counts once per plan. At most 500 patterns
+        are retained, and plans are capped at 24 steps.
+        """
+        raw_names = list(tool_names or ())[:24]
+        supplied = durations if isinstance(durations, (list, tuple)) else ()
+        pairs = []
+        for index, raw in enumerate(raw_names):
+            name = str(raw or "").strip()[:60]
+            if not name.isascii() or not name.isidentifier():
+                continue
+            try:
+                value = float(supplied[index]) if index < len(supplied) else 0.0
+            except (TypeError, ValueError, OverflowError):
+                value = 0.0
+            pairs.append((name, value if math.isfinite(value) and value > 0 else 0.0))
+        if len(pairs) < 2:
+            return 0
+
+        names = [item[0] for item in pairs]
+        elapsed = [item[1] for item in pairs]
+        patterns = {}
+        for size in range(2, min(8, len(names)) + 1):
+            for start in range(len(names) - size + 1):
+                sequence = names[start:start + size]
+                encoded = json.dumps(sequence, ensure_ascii=True, separators=(",", ":"))
+                patterns.setdefault(encoded, sum(elapsed[start:start + size]))
+
+        now = time.time()
+        with self._connect() as db:
+            for encoded, seconds in patterns.items():
+                digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+                db.execute(
+                    """INSERT INTO workflow_patterns
+                    (pattern_hash, tools_json, occurrences, total_seconds, last_seen)
+                    VALUES (?, ?, 1, ?, ?)
+                    ON CONFLICT(pattern_hash) DO UPDATE SET
+                    occurrences=occurrences+1,
+                    total_seconds=total_seconds+excluded.total_seconds,
+                    last_seen=excluded.last_seen""",
+                    (digest, encoded, seconds, now),
+                )
+            db.execute(
+                "DELETE FROM workflow_patterns WHERE pattern_hash NOT IN "
+                "(SELECT pattern_hash FROM workflow_patterns "
+                "ORDER BY last_seen DESC LIMIT 500)"
+            )
+        return len(patterns)
+
+    def workflow_patterns(self, limit: int = 200) -> list[dict[str, Any]]:
+        """Return bounded aggregate patterns, newest/highest-frequency first."""
+        bounded = max(1, min(int(limit or 200), 500))
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT pattern_hash, tools_json, occurrences, total_seconds, last_seen
+                FROM workflow_patterns
+                ORDER BY occurrences DESC, last_seen DESC LIMIT ?""",
+                (bounded,),
+            ).fetchall()
+        result = []
+        for raw in rows:
+            row = dict(raw)
+            try:
+                tools = json.loads(row.pop("tools_json"))
+            except (TypeError, ValueError):
+                continue
+            if not isinstance(tools, list) or not all(isinstance(item, str) for item in tools):
+                continue
+            row["tools"] = tools
+            row["average_seconds"] = round(
+                row["total_seconds"] / max(1, row["occurrences"]), 3
+            )
+            result.append(row)
+        return result
 
     def propose(self, title: str, instructions: str) -> str:
         """Store a proposed procedure (a title and instructions) for the user to review, and return its
@@ -175,6 +262,7 @@ class KnowledgeStore:
                 "model_competence",
                 "budget_ledger",
                 "incident_graph",
+                "workflow_patterns",
             ):
                 db.execute(f"DELETE FROM {table}")
             # Ordinary deletion is not a guarantee of forensic secure erasure.
