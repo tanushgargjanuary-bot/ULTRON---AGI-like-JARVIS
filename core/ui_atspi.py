@@ -310,8 +310,8 @@ class AtspiAdapter:
                     wanted = {"uncheck"} if checked else {"check"}
             else:
                 wanted = {
-                    "click": {"click", "press", "activate"},
-                    "invoke": {"click", "press", "activate"},
+                    "click": {"click", "press", "activate", "show menu"},
+                    "invoke": {"click", "press", "activate", "show menu"},
                     "press": {"click", "press", "activate", "show menu"},
                     "select": {"select", "choose"},
                     "expand": {"expand", "open"},
