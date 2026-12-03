@@ -204,6 +204,7 @@ class CustomService:
             policy.set_workspace_roots([workspace] if workspace else [])
         except Exception:
             policy.set_workspace_roots([])
+
     def _record_workflow_pattern(self, plan) -> None:
         """Remember attempted tool sequences, without storing task data or arguments."""
         steps = list(getattr(plan, "steps", ()) or ())
