@@ -116,6 +116,30 @@ def _actions_for(control: Any) -> tuple[str, ...]:
     return tuple(dict.fromkeys(found))
 
 
+def _visible_windows(desktop: Any, module: Any, wanted: str) -> list[tuple[bool, Any]]:
+    candidates = []
+    app_count = int(_safe_call(desktop, "getChildCount", default=0) or 0)
+    for app_index in range(app_count):
+        application = _safe_call(desktop, "getChildAtIndex", app_index)
+        if application is None:
+            continue
+        app_name = _name(application).casefold()
+        window_count = int(_safe_call(application, "getChildCount", default=0) or 0)
+        for index in range(window_count):
+            window = _safe_call(application, "getChildAtIndex", index)
+            if window is None or _role(window) not in WINDOW_ROLES:
+                continue
+            title = _name(window)
+            if wanted and wanted not in title.casefold() and wanted not in app_name:
+                continue
+            active = _state(window, module, "STATE_ACTIVE", False)
+            visible = (_state(window, module, "STATE_SHOWING", True)
+                       and _state(window, module, "STATE_VISIBLE", True))
+            if visible:
+                candidates.append((active, window))
+    return candidates
+
+
 class AtspiAdapter:
     """AT-SPI2 as an `core.ui_action.Adapter`, retaining native objects per snapshot."""
 
@@ -157,25 +181,7 @@ class AtspiAdapter:
     def _window(self, module, app: str = ""):
         desktop = self._desktop(module)
         wanted = str(app or "").strip().casefold()
-        candidates = []
-        for app_index in range(int(_safe_call(desktop, "getChildCount", default=0) or 0)):
-            application = _safe_call(desktop, "getChildAtIndex", app_index)
-            if application is None:
-                continue
-            app_name = _name(application).casefold()
-            count = int(_safe_call(application, "getChildCount", default=0) or 0)
-            for index in range(count):
-                window = _safe_call(application, "getChildAtIndex", index)
-                if window is None or _role(window) not in WINDOW_ROLES:
-                    continue
-                title = _name(window)
-                if wanted and wanted not in title.casefold() and wanted not in app_name:
-                    continue
-                active = _state(window, module, "STATE_ACTIVE", False)
-                visible = (_state(window, module, "STATE_SHOWING", True)
-                           and _state(window, module, "STATE_VISIBLE", True))
-                if visible:
-                    candidates.append((active, window))
+        candidates = _visible_windows(desktop, module, wanted)
         if not candidates:
             if wanted:
                 raise RuntimeError(f"no accessible window matches '{app}'")
