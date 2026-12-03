@@ -1,3 +1,5 @@
+# GATEKEEPERS — what is actually between us and a working Ultron
+
 ## Current hosted verification — 2026-12-03
 
 PR #76 is the active CI optimization. Its earlier full verification run [47126894640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47126894640) passed on head `231f7eeb5c9505733fda11bf04fbcf6581777641`: 3,162 tests on Linux and Windows, 1,000 deterministic stress scenarios and 15 seeded mutation checks on each platform. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL. No hosted proof-gate failures were reported.
@@ -9,8 +11,6 @@ The literal `\\n` output defect was fixed and a regression assertion was added. 
 Hosted PARTIAL verdicts are not passes. They include owner hardware, account credentials, optional packages and platform-specific limitations. Issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6) remains the owner-PC proof handoff.
 
 ---
-
-# GATEKEEPERS — what is actually between us and a working Ultron
 
 ## Latest hosted verification snapshot — 2026-11-10
 
