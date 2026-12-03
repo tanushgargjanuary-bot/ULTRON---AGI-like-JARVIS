@@ -6,10 +6,12 @@ Run: python scripts/verify.py > verification-results.txt 2>&1
 
 from __future__ import annotations
 
+import argparse
 import ast
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,11 +64,56 @@ def step_environment() -> dict:
     return dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONFAULTHANDLER="1", PYTHONUNBUFFERED="1")
 
 
-def main():
+def _run_regression_suite(shards: int, environment: dict) -> int:
+    """Run the full suite once, or split whole modules across isolated processes."""
+    if shards == 1:
+        result = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover", "-s", "tests"],
+            cwd=ROOT, env=environment, check=False,
+        )
+        return result.returncode
+
+    commands = [
+        [
+            sys.executable, "scripts/run_test_shard.py",
+            "--shard", str(index), "--shards", str(shards),
+        ]
+        for index in range(shards)
+    ]
+    with ThreadPoolExecutor(max_workers=shards) as executor:
+        futures = [
+            executor.submit(
+                subprocess.run, command, cwd=ROOT, env=environment,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                check=False,
+            )
+            for command in commands
+        ]
+        results = [future.result() for future in futures]
+
+    failure = 0
+    for index, result in enumerate(results):
+        print(f"--- test shard {index + 1}/{shards} ---", flush=True)
+        if result.stdout:
+            print(result.stdout, end="" if result.stdout.endswith("\\n") else "\\n", flush=True)
+        if result.stderr:
+            print(result.stderr, end="" if result.stderr.endswith("\\n") else "\\n", file=sys.stderr, flush=True)
+        if result.returncode and not failure:
+            failure = result.returncode
+    return failure
+
+
+def main(argv=None):
     """The repository check that CI runs: parse every Python file, then run the checks listed below
     (the regression suite among them) in a clean environment, and report any stray host files the
     tests left behind. Returns 0 when everything passed.
     """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--test-shards", type=int, choices=range(1, 5), default=1,
+        help="run whole test modules in this many isolated processes (default: 1)",
+    )
+    args = parser.parse_args(argv)
     count = 0
     for folder, dirs, files in os.walk(ROOT):
         dirs[:] = [
@@ -87,11 +134,15 @@ def main():
     # every run, including each self-change rehearsal that runs this script.
     environment = step_environment()
     stray_before = set(_stray_host_files())
+    print("\\n=== Custom and ported regression suite ===", flush=True)
+    suite_status = _run_regression_suite(args.test_shards, environment)
+    if suite_status:
+        print(
+            f"FAILED: Custom and ported regression suite (exit {suite_status})",
+            flush=True,
+        )
+        return suite_status
     checks = [
-        (
-            "Custom and ported regression suite",
-            ["-m", "unittest", "discover", "-s", "tests"],
-        ),
         ("MARK upstream provider/UI self-tests", ["-m", "providers._tests"]),
         ("1,000 offline stress scenarios", ["scripts/stress_custom.py"]),
         ("15 targeted seeded mutations", ["scripts/check_mutations.py"]),
