@@ -36,6 +36,9 @@ COST
 from __future__ import annotations
 
 import hashlib
+import os
+import secrets
+import stat
 import threading
 import time
 from dataclasses import dataclass, field
@@ -132,14 +135,56 @@ def clear() -> None:
         _stack.clear()
 
 
+
+def _assert_no_symlink_components(path: Path) -> None:
+    """Reject symlinks in every existing component without resolving through them."""
+    target = Path(os.path.abspath(os.fspath(path)))
+    current = Path(target.anchor)
+    for part in target.parts[1:]:
+        current = current / part
+        try:
+            info = current.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode):
+            raise OSError(f"refusing symlink path component: {current}")
+
+
+def _identity(path: Path) -> tuple[int, int, int]:
+    if os.name == "nt":
+        from core.undo_windows import capture_path_identity
+        return capture_path_identity(path)[1]
+    info = path.lstat()
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise OSError(f"refusing non-regular or symlink target: {path}")
+    return info.st_dev, info.st_ino, info.st_mode
+
+
+def _parent_identity(path: Path) -> tuple[int, int]:
+    if os.name == "nt":
+        from core.undo_windows import parent_identity
+        return parent_identity(path)
+    parent = path.parent
+    _assert_no_symlink_components(parent)
+    info = parent.stat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise OSError(f"parent is not a directory: {parent}")
+    return info.st_dev, info.st_ino
+
 def file_fingerprint(path: Path) -> tuple[int, str]:
     """Return `(size, sha256_hex)` for an existing file without loading it all at once."""
     target = Path(path)
+    if os.name == "nt":
+        from core.undo_windows import fingerprint_path
+        return fingerprint_path(target)
     digest = hashlib.sha256()
-    with target.open("rb") as stream:
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(target, flags)
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-    return target.stat().st_size, digest.hexdigest()
+    return info.st_size, digest.hexdigest()
 
 
 def snapshot_file(
@@ -153,14 +198,119 @@ def snapshot_file(
     larger than `max_bytes` so an undo snapshot should not be held in RAM.
     """
     target = Path(path)
-    if not target.exists():
-        return True, None
+    if os.name == "nt":
+        from core.undo_windows import snapshot_file as snapshot_windows_file
+        return snapshot_windows_file(target, max_bytes)
     try:
-        if not target.is_file() or target.stat().st_size > max_bytes:
+        _assert_no_symlink_components(target)
+        try:
+            info = target.lstat()
+        except FileNotFoundError:
+            return True, None
+        if not stat.S_ISREG(info.st_mode) or info.st_size > max_bytes:
             return False, None
-        return True, target.read_bytes()
+        with target.open("rb") as stream:
+            opened = os.fstat(stream.fileno())
+            if (opened.st_dev, opened.st_ino) != (info.st_dev, info.st_ino):
+                return False, None
+            return True, stream.read()
     except OSError:
         return False, None
+
+
+
+def _before_destructive(target: Path, operation: str) -> None:
+    """Test seam called after identity validation and immediately before mutation."""
+
+
+def _open_parent_fd(target: Path) -> int:
+    """Open each directory component without following a symlink."""
+    if os.name == "nt":
+        raise NotImplementedError("Windows handle-relative undo is not loaded")
+    required_dir_fd = (os.open, os.stat, os.unlink, os.rename)
+    if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
+            or not all(function in os.supports_dir_fd for function in required_dir_fd)
+            or os.stat not in os.supports_follow_symlinks):
+        raise OSError("this platform lacks required no-follow directory-handle operations")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    current = os.open(target.anchor, flags)
+    try:
+        for part in target.parent.parts[1:]:
+            child = os.open(part, flags, dir_fd=current)
+            info = os.fstat(child)
+            if not stat.S_ISDIR(info.st_mode):
+                os.close(child)
+                raise OSError("path component is not a directory")
+            os.close(current)
+            current = child
+        return current
+    except Exception:
+        os.close(current)
+        raise
+
+
+def _identity_at(parent_fd: int, name: str) -> tuple[int, int, int]:
+    info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise OSError(f"refusing non-regular or symlink target: {name}")
+    return info.st_dev, info.st_ino, info.st_mode
+
+
+def _fingerprint_at(parent_fd: int, name: str,
+                    expected_identity: tuple[int, int, int]) -> tuple[int, str]:
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    fd = os.open(name, flags, dir_fd=parent_fd)
+    digest = hashlib.sha256()
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        identity = (info.st_dev, info.st_ino, info.st_mode)
+        if identity != expected_identity or not stat.S_ISREG(info.st_mode):
+            raise OSError("target changed while it was being fingerprinted")
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return info.st_size, digest.hexdigest()
+
+
+def _undo_file_write_posix(target: Path, parent_before: tuple[int, int],
+                           target_identity: tuple[int, int, int],
+                           expected_after: tuple[int, str] | None,
+                           before: bytes | None, verify_unchanged: bool) -> str:
+    parent_fd = _open_parent_fd(target)
+    temporary_name = None
+    try:
+        parent_info = os.fstat(parent_fd)
+        if (parent_info.st_dev, parent_info.st_ino) != parent_before:
+            return f"Parent directory for '{target.name}' changed; left untouched."
+        if _identity_at(parent_fd, target.name) != target_identity:
+            return f"'{target.name}' was replaced; left untouched."
+        if verify_unchanged and expected_after is not None:
+            if _fingerprint_at(parent_fd, target.name, target_identity) != expected_after:
+                return f"'{target.name}' changed after it was written; left untouched."
+        if before is None:
+            _before_destructive(target, "unlink")
+            os.unlink(target.name, dir_fd=parent_fd)
+            return f"Removed '{target.name}'."
+        temporary_name = f".{target.name}.undo-{secrets.token_hex(8)}"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        fd = os.open(temporary_name, flags, 0o600, dir_fd=parent_fd)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(before)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if _identity_at(parent_fd, target.name) != target_identity:
+            return f"'{target.name}' changed during restore; left untouched."
+        _before_destructive(target, "replace")
+        os.rename(temporary_name, target.name, src_dir_fd=parent_fd,
+                   dst_dir_fd=parent_fd)
+        temporary_name = None
+        return f"Restored the previous contents of '{target.name}'."
+    finally:
+        if temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(parent_fd)
 
 
 def push_file_write_undo(
@@ -172,35 +322,31 @@ def push_file_write_undo(
     verify_unchanged: bool = True,
     push_fn: Callable[[str, Callable[[], str]], bool] = push_undo,
 ) -> bool:
-    """Register a conflict-safe undo entry for a file write (`before` is `None` if new)."""
-    target = Path(path)
-    expected_after = after
-    if expected_after is None and verify_unchanged:
-        try:
-            if target.is_file():
-                expected_after = file_fingerprint(target)
-        except OSError:
-            expected_after = None
+    """Register undo with no-follow fingerprints and path identity checks."""
+    target = Path(os.path.abspath(os.fspath(path)))
+    try:
+        _assert_no_symlink_components(target)
+        parent_before = _parent_identity(target)
+        target_identity = _identity(target)
+        expected_after = after if after is not None else (
+            file_fingerprint(target) if verify_unchanged else None
+        )
+    except OSError as error:
+        print(f"[Undo] refusing unsafe file undo registration for {target}: {error}")
+        return False
 
     def _undo_file_write() -> str:
-        if target.exists():
-            if verify_unchanged and expected_after is not None:
-                if not target.is_file():
-                    return f"'{target.name}' is no longer a file; left untouched."
-                if file_fingerprint(target) != expected_after:
-                    return f"'{target.name}' changed after it was written; left untouched."
-            if before is None:
-                target.unlink()
-                return f"Removed '{target.name}'."
-            target.write_bytes(before)
-            return f"Restored the previous contents of '{target.name}'."
-        if before is None:
-            return f"'{target.name}' is already gone."
-        if verify_unchanged and expected_after is not None:
+        try:
+            if os.name == "nt":
+                from core.undo_windows import undo_file_write
+                return undo_file_write(target, parent_before, target_identity,
+                                       expected_after, before, verify_unchanged)
+            return _undo_file_write_posix(target, parent_before, target_identity,
+                                          expected_after, before, verify_unchanged)
+        except FileNotFoundError:
             return f"'{target.name}' is no longer there; left untouched."
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(before)
-        return f"Restored the previous contents of '{target.name}'."
+        except (OSError, NotImplementedError) as error:
+            return f"Could not safely undo '{target.name}': {error}"
 
     return push_fn(label, _undo_file_write)
 
