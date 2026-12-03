@@ -18,9 +18,9 @@ The `reviewdog` workflow runs Ruff and reports findings on changed lines as a Gi
 
 For a fork pull request, GitHub may restrict write permissions. Reviewdog then falls back to Actions annotations where supported.
 
-## CodeRabbit status — not verified
+## CodeRabbit status — manual review observed, required check not verified
 
-PR #19 (`chore: trigger CodeRabbit review`) was closed with `merged=false`. Its branch changes were not integrated into `main`. This PR does not establish that CodeRabbit is installed, enabled, or required. No CodeRabbit-required status check was verified. Do not describe AI review as an active gate unless a live PR proves the integration and its permissions have been checked.
+PR #19 (`chore: trigger CodeRabbit review`) was closed with `merged=false`; its branch changes were not integrated into `main`. On Phase 2 PR #78, a manual `@coderabbitai review` command triggered an independent review and returned four actionable findings. Those findings were fixed and their review threads resolved. A fresh review request on the later telemetry head was rate-limited. This proves that a manual review response occurred on PR #78, but does not establish automatic review, a required CodeRabbit status check, or a review of the latest head. Do not describe CodeRabbit as a merge gate.
 
 ## 3. PR-Agent — optional AI review
 
