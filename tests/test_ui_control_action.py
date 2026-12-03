@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import sys
 import unittest
-from unittest import mock
 from unittest.mock import patch
 from pathlib import Path
 
