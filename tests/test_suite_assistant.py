@@ -320,8 +320,13 @@ class TheCeilings(unittest.TestCase):
                 else self.counts.get(kind, 0)
             if measured > ceiling:
                 grown[kind] = (ceiling, measured)
+        details = {
+            kind: [f"{Path(item.path).relative_to(ROOT)}:{item.line} {item.detail}"
+                   for item in self.report.findings if item.kind == kind]
+            for kind in grown
+        }
         self.assertEqual(grown, {}, "the debt grew; fix it or lower it, do not raise "
-                                    "the ceiling")
+                                    f"the ceiling. Findings: {details}")
 
     def test_the_report_lists_where_it_counts_from(self):
         # A number with no file behind it is a claim, not evidence.

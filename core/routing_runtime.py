@@ -40,6 +40,29 @@ def _scrub(text: str) -> str:
     return _KEY_TEXT.sub("<redacted>", _URL_TEXT.sub("<url>", text))
 
 
+def _usage_counts(usage: dict) -> tuple[int, int, int, dict[str, int]]:
+    """Read OpenAI-compatible usage without trusting provider-supplied types."""
+    try:
+        input_tokens = max(0, int(usage.get("prompt_tokens", usage.get("input_tokens", 0)) or 0))
+    except (TypeError, ValueError, OverflowError):
+        input_tokens = 0
+    try:
+        output_tokens = max(0, int(usage.get("completion_tokens", usage.get("output_tokens", 0)) or 0))
+    except (TypeError, ValueError, OverflowError):
+        output_tokens = 0
+    try:
+        total_tokens = max(0, int(usage.get("total_tokens", 0) or 0))
+    except (TypeError, ValueError, OverflowError):
+        total_tokens = 0
+    total = total_tokens or input_tokens + output_tokens
+    units = {
+        "prompt_tokens": input_tokens,
+        "completion_tokens": output_tokens,
+        "reported_total_tokens": total_tokens,
+    }
+    return input_tokens, output_tokens, total, units
+
+
 def _fail_kind(message: str) -> str:
     """Classify a client failure, reusing the one-shot ladder's classifiers."""
     from core.gemini import is_gone_error, is_quota_error, is_unavailable_error
@@ -58,13 +81,15 @@ class RoutedLLM:
 
     def __init__(self, table: RoutingTable, clients: dict[str, Any],
                  provider_ids: dict[str, str], *, log: Callable[[str], None] | None = None,
-                 persist: Callable[[str], None] | None = None) -> None:
+                 persist: Callable[[str], None] | None = None,
+                 on_cost_warning: Callable[[dict], None] | None = None) -> None:
         self.table = table
         self._clients = {str(key).lower(): value for key, value in clients.items()}
         self._provider_ids = {str(key).lower(): str(value)
                               for key, value in provider_ids.items()}
         self._log = log or (lambda _message: None)
         self._persist = persist or (lambda _provider_id: None)
+        self._on_cost_warning = on_cost_warning or (lambda _warning: None)
         self._caps = self._shared_caps()
 
     def _shared_caps(self) -> dict:
@@ -167,11 +192,23 @@ class RoutedLLM:
                            "client — skipped")
                 continue
             produced = 0
+            request_recorded = False
+            announced = False
             try:
                 async for event in client.chat(messages, tools, **kwargs):
+                    usage = event.get("usage") if isinstance(event, dict) else None
+                    if isinstance(usage, dict):
+                        request_recorded, announced = await self._record_usage(
+                            route, usage, request_recorded, announced
+                        )
+                        continue
                     if produced == 0:
-                        self.table.record_use(route)
-                        self._announce(route)
+                        if not request_recorded:
+                            await asyncio.to_thread(self.table.record_use, route)
+                            request_recorded = True
+                        if not announced:
+                            self._announce(route)
+                            announced = True
                     produced += 1
                     yield event
             except asyncio.CancelledError:
@@ -199,6 +236,22 @@ class RoutedLLM:
             raise last_error
         raise Refusal("no configured provider has an active client — "
                       "check ENGINE & PROVIDERS")
+
+    async def _record_usage(self, route: Route, usage: dict,
+                            request_recorded: bool, announced: bool) -> tuple[bool, bool]:
+        input_tokens, output_tokens, total_tokens, units = _usage_counts(usage)
+        cost_result = await asyncio.to_thread(
+            self.table.record_use, route, 0 if request_recorded else 1,
+            total_tokens, input_tokens, output_tokens, units,
+        )
+        for warning in cost_result.get("warnings", []) if cost_result else []:
+            try:
+                self._on_cost_warning(warning)
+            except Exception:
+                self._log("SYS: Cost warning callback failed.")
+        if not announced:
+            self._announce(route)
+        return True, True
 
     def _announce(self, route: Route) -> None:
         message = f"ROUTE: purpose=conversation model={route.describe()}"

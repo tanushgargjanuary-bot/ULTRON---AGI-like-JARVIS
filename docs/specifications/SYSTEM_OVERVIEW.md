@@ -293,3 +293,37 @@ The strategy is selective reuse. Review the exact source SHA and licence, compar
 9. [Engineering journey](history/journey.md), [session record](history/session-log.md)
 
 A new chat must be able to delete its predecessor without losing project knowledge. This file and the linked repository records are the handoff.
+
+
+## 2026-12-02 — quota and cost accounting integration status
+
+Persistent provider quota accounting and owner-priced daily cost estimation are now stacked in PR #67 on top of the reconciled PR #66 branch. Cost prices remain owner-supplied; unknown models are unpriced rather than treated as free. Cost warning events include every newly crossed threshold, including a single request crossing both the warning percentage and the 100% cap. Configured warning percentages from 1 through 100 are retained across ledger reload.
+
+The code is not yet verified by a fresh hosted run. No local tests were executed in the remote GitHub-only environment. The generated module map still needs regeneration in a checkout. Do not treat these PRs as complete until fast, Linux and Windows checks pass.
+
+Undo restore security remains separate and blocked: path-based checks followed by path-based mutation leave a TOCTOU race. PR #63 remains draft and must not be merged until the implementation closes that race or fails closed.
+
+
+## 2026-12-02 — accounting integration follow-up
+
+PR #67 is the combined quota-ledger and owner-priced cost-meter integration targeting main. The accounting stack preserves the reconciled quota implementation and adds explicit-price cost estimates, multiple threshold events per request, and persistent custom warning thresholds. A follow-up audit fixed zero-cap semantics: zero is now a valid zero-spend cap; null disables cap warnings. Positive caps below six-decimal storage precision fail closed. Regression tests were added for both conditions.
+
+The usage/cost guide is indexed, and ARCHITECTURE.md now lists quota_ledger.json and cost_ledger.json with their bounds. The generated module map remains pending regeneration. Local tests were not run. Hosted fast verification must be checked against the final PR head; full Linux/Windows verification remains required. PR #63 remains a separate security blocker because path-based undo mutations retain a TOCTOU race.
+
+
+The fast offline preflight was strengthened to execute the quota/routing accounting and cost-accounting regression suites. This prevents future branch pushes from receiving a fast-gate pass without exercising the accounting features. The full Linux/Windows suite remains a separate required gate.
+
+
+**Fast verification — PASS.** GitHub Actions run 46935600580 passed on `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, 0 provider/model requests. It included quota/routing and cost-accounting regressions and generated module-map validation. This is not the full Linux/Windows gate or owner-machine proof.
+
+
+The fast offline gate now includes three accounting suites: `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. This exercises quota state, routed warning delivery, and cost thresholds on branch updates. Run 46935600580 passed the previous fast-gate scope; a fresh run is required after adding the runtime suite.
+
+
+The fast runtime gate now tests only the isolated routed cost-warning callback and OpenAI-compatible usage opt-in paths. The full Gemini Live host integration test imports main.py and remains in the full Linux/Windows suite, where PyQt6 and the app dependencies are installed. A first broad runtime test attempt failed due a stale warning fixture and missing fast-runner httpx; both are corrected in the latest branch. Verify the final head before promotion.
+
+
+The isolated runtime accounting regressions now pass, including the cost-warning callback and OpenAI usage opt-in tests. The fast job's only failure on head 55f827 was stale docs/MAP.md; it was regenerated from the runner's actual `scripts/map.py --write` output and committed as 0aea244d. The full Linux/Windows jobs were cancelled during dependency installation, so platform verification is still unproven. CodeFactor and Kilo Code Review findings need inspection before promotion.
+
+
+Current verification boundary: accounting and targeted runtime tests passed in a prior fast run; final-head fast validation is pending. Linux/Windows workflows were cancelled during dependency installation, so platform compatibility is unproven. CodeFactor reports one minor issue, Kilo review did not run due insufficient credits, and Reviewdog surfaced two broad-exception findings. The combined PR remains unmerged.

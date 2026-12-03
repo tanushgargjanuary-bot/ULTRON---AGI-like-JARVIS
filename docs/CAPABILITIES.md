@@ -12,6 +12,31 @@ network, and nothing that needs a GPU.
 
 ---
 
+## Usage and cost accounting
+
+- **Persistent quota ledger — built:** per quota group, daily request counts, total
+  tokens, input tokens and output tokens survive restarts in the local state
+  directory. Credentials and prompts are not stored. Daily counters roll at the
+  local date boundary; 429 cooldowns remain process-local because their clock
+  is monotonic.
+- **Provider token reporting — partial:** Gemini Live records final usage
+  metadata at turn completion, including prompt/response/thought/tool-use and
+  available modality breakdowns. Missing modality detail remains explicitly
+  unavailable, not zero. OpenAI-compatible providers can opt in to
+  `stream_options.include_usage`; enable it only for endpoints that support the
+  extension. Providers that return no usage metadata contribute request counts
+  only. Interrupted turns without final metadata are not estimated.
+- **Money accounting — built:** `core/cost_accounting.py` estimates daily spend
+  from owner-supplied, source-documented per-model rates. No prices ship by
+  default. Models without an exact configured rate remain unpriced, not free.
+  Daily warning and cap events are recorded once per configured threshold and
+  announced through the shared engine session. Estimates are not invoices.
+
+See [Usage and cost accounting](USAGE_AND_COST.md) for configuration, storage,
+privacy, and limitations.
+
+---
+
 ## 1. Seeing and reading (the biggest untapped bundle)
 
 | Capability | What it is | What it buys | Cost | Risk |
