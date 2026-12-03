@@ -188,7 +188,7 @@ edit the module docstring instead and run it again.
 | `send_message.py` | 493 | The messaging tool: sends a message to a person in WhatsApp, Telegram, Signal, Discord, Instagram or | test_action_audit, test_policy, test_suite_providers |
 | `situation_report.py` | 105 | actions/situation_report.py - the model asking what is on the machine now. | test_situation |
 | `skill_guide.py` | 87 | actions/skill_guide.py - reading the written skills while the session runs. | test_skill_docs |
-| `system_monitor.py` | 214 | System Monitor — background metric checks with voice alert support. | test_suite_assistant, test_suite_providers, test_tool_contract |
+| `system_monitor.py` | 243 | System Monitor — background metric checks with voice alert support. | test_suite_assistant, test_suite_providers, test_tool_contract |
 | `ui_control.py` | 431 | actions/ui_control.py — the computer-use tool: structure first, pixels last. | test_ui_control_action |
 | `video_player.py` | 342 | Play a video where the avatar normally is. | test_video_player |
 | `weather_report.py` | 92 | The weather tool: opens a browser search for the weather in a city. It does not read the weather | test_policy, test_tool_contract |
@@ -378,7 +378,7 @@ edit the module docstring instead and run it again.
 | `test_skill_docs.py` | 137 | tests/test_skill_docs.py - the written skills are reachable and bounded. | test_skill_docs |
 | `test_source_hygiene.py` | 62 | Rules about how the program's own code is written, checked on the code. | test_gemini_api_version |
 | `test_suite_algorithms.py` | 1,061 | test_suite_algorithms.py — one suite file for 8 areas. | test_suite_algorithms |
-| `test_suite_assistant.py` | 1,384 | test_suite_assistant.py — one suite file for 8 areas. | test_suite_assistant, test_triggers, test_upstream_sync |
+| `test_suite_assistant.py` | 1,429 | test_suite_assistant.py — one suite file for 8 areas. | test_suite_assistant, test_triggers, test_upstream_sync |
 | `test_suite_providers.py` | 986 | test_suite_providers.py — one suite file for 5 areas. | test_suite_providers |
 | `test_suite_safety.py` | 638 | test_suite_safety.py — one suite file for 6 areas. | test_suite_safety |
 | `test_supervisor_source.py` | 171 | The Job Object supervisor, checked by reading its source. It is not checked by running it. | — |
