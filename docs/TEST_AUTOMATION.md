@@ -6,7 +6,7 @@ Every branch update needs quick feedback. A complete ULTRON verification run is 
 
 The repository uses three lanes. The fast lane runs on every branch push. The full lane runs on pushes to **main** and pull requests that target **main**. The third, the fresh-install lane, is not a required check: it runs when a requirements or launcher file changes, once a month, and by hand.
 
-Latest verified main commit: `e1237d2e82ad7b981362f009baf568f7873415ea` (2026-11-10; documentation-only commits after the application/test baseline).
+Latest verified main commit: `6c643f503ea16ae7e41f92e5c8c4b02d583bf9b1` (2026-12-01). Full verification run [46720239224](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46720239224) passed on that exact SHA: Linux and Windows each ran 3,110 tests; proof reports were Linux 24 PROVEN / 13 PARTIAL and Windows 28 PROVEN / 9 PARTIAL. The partial claims remain unproven and require the target machine/owner checks.
 
 - Fast gate: [run 42876494264](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494264), success; 5/5 groups. It parsed 309 Python files, passed 19 runner edge tests, 30 policy/confirmation tests, 8 README contract tests, and 1,000 seeded stress scenarios. Ruff, diff checks, and generated-map validation passed.
 - Full Linux/Windows gate: [run 42876494213](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/42876494213), both jobs succeeded on `e1237d2e82ad7b981362f009baf568f7873415ea`. The application/test baseline `b80919314f391e15ddd86e2860c2e4d66057b15b` recorded 2,073 tests per platform, 1,000 seeded stress scenarios, and 15 targeted mutations per platform; the current workflow re-ran the same verification scripts successfully.
@@ -90,6 +90,29 @@ Why it exists: `native/ultron-core` is a Rust program that Ultron starts only wh
 First run on GitHub, 2026-11-27 (run 46031967963): green. Rust 1.100.0 on the `windows-2025-vs2026` image; the release build took 1 min 34 s with no warning, 9 unit tests passed, the end-to-end test ran in about a second and did not skip. The whole job took under 3 minutes. It is not a required check, on purpose. What it does not show: that a frozen Ultron on a real PC is noticed (the tests drive the program with a Python client and do not start Ultron); and anything about the rollback, blue/green swap, job-object limits and sealer, which are compiled and not run.
 
 `tests/test_native_build_check.py` holds the workflow to what it says, and holds the lock file and the ring header to the manifest and to the Python reader, so that a drift fails the fast gate in seconds and not after a Windows build.
+
+
+## PR readiness coordinator
+The fast gate runs on same-repository PR `synchronize` events as well as branch pushes. Its concurrency key includes the event type as well as the source repository and branch. This prevents a branch-push run (checked against the branch SHA) from cancelling the PR run (checked against GitHub's PR merge ref). Each event has its own run; this intentionally permits a small amount of duplicate fast-gate work to preserve the required PR status.
+
+
+For repeated promotion checks, use:
+
+    python scripts/pr_readiness.py <PR_NUMBER>
+
+It reads the PR's state, base, mergeability, review decision and check results through the authenticated GitHub CLI. It also compares the generated module map and runs a local whitespace check. Output is JSON and the command exits non-zero unless all three required checks pass on the PR. Run it from a clean checkout of the exact PR head with `origin/main` at the PR's exact base SHA. It checks both local SHAs before diffing and fails closed if either differs. It does not fetch, edit source, approve, or merge.
+
+To regenerate the module map automatically, then audit:
+
+    python scripts/pr_readiness.py <PR_NUMBER> --refresh-map
+
+This changes only `docs/MAP.md`; it does not commit or push. The audit then blocks on the dirty working tree until the change is reviewed, committed and pushed.
+
+To retry only failed/cancelled Actions jobs after inspecting the report:
+
+    python scripts/pr_readiness.py <PR_NUMBER> --rerun-failed
+
+This option requires GitHub Actions write permission. It deduplicates by Actions run ID and uses `gh run rerun --failed`; it does not restart passing jobs or dispatch a new full workflow. It cannot repair source-code failures; those remain engineering tasks. Additional failed checks (for example static-analysis integrations) also block readiness. Missing checks and skipped required checks are not passes.
 
 ## Local use
 

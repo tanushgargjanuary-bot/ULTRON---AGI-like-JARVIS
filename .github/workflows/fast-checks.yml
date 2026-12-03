@@ -15,17 +15,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: fast-${{ github.event.pull_request.number || github.ref }}
+  # Keep push and PR runs separate: their checked SHAs differ (branch head vs PR merge ref).
+  # Sharing a group can cancel the PR's required status check when the paired push arrives.
+  group: fast-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   fast:
     name: fast offline gate
-    if: >-
-      (github.event_name != 'push' || github.event.deleted != true) &&
-      (github.event_name != 'pull_request' ||
-       github.event.action != 'synchronize' ||
-       github.event.pull_request.head.repo.full_name != github.repository)
+    if: github.event_name != 'push' || github.event.deleted != true
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
