@@ -39,7 +39,7 @@ _FILE_READ_ATTRIBUTES = 0x80
 _DELETE = 0x10000
 _SYNCHRONIZE = 0x100000
 _FILE_DISPOSITION_INFO = 4
-_FILE_RENAME_INFO_EX = 22
+_FILE_RENAME_INFO = 3
 _FILE_RENAME_REPLACE = 0x1
 _FILE_RENAME_POSIX = 0x2
 _OBJ_CASE_INSENSITIVE = 0x40
@@ -91,7 +91,7 @@ class _DispositionInfo(ctypes.Structure):
     _fields_ = [("DeleteFile", wintypes.BOOL)]
 
 
-class _RenameInfoEx(ctypes.Structure):
+class _RenameInfo(ctypes.Structure):
     _fields_ = [
         ("Flags", wintypes.DWORD),
         ("RootDirectory", _HANDLE),
@@ -275,19 +275,19 @@ def _delete_handle(handle: _HANDLE) -> None:
 
 def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     encoded = name.encode("utf-16-le")
-    size = max(ctypes.sizeof(_RenameInfoEx), _RenameInfoEx.FileName.offset + len(encoded))
+    size = max(ctypes.sizeof(_RenameInfo), _RenameInfoEx.FileName.offset + len(encoded))
     buffer = ctypes.create_string_buffer(size)
     info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfoEx)).contents
-    info.Flags = _FILE_RENAME_REPLACE | _FILE_RENAME_POSIX
+    info.Flags = _FILE_RENAME_REPLACE
     info.RootDirectory = parent
     info.FileNameLength = len(encoded)
     ctypes.memmove(ctypes.addressof(buffer) + _RenameInfoEx.FileName.offset,
                    encoded, len(encoded))
     if not _KERNEL32.SetFileInformationByHandle(
-        source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
+        source, _FILE_RENAME_INFO, ctypes.cast(buffer, wintypes.LPVOID), size
     ):
         error = _win_error()
-        raise OSError(error.errno, f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}") from error
+        raise OSError(error.errno, f"SetFileInformationByHandle(FileRenameInfo) failed: {error}") from error
 
 
 def parent_identity(path: Path) -> tuple[int, int]:
