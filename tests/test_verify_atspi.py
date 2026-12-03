@@ -1,6 +1,6 @@
 import io
 import unittest
-from unittest import mock
+from unittest.mock import patch
 
 from core.ui_tree import Node
 from scripts import verify_atspi
@@ -8,10 +8,10 @@ from scripts import verify_atspi
 
 class VerifyAtspiTests(unittest.TestCase):
     def test_missing_session_reports_unavailable_without_constructing_adapter(self):
-        with mock.patch.object(verify_atspi, "available", return_value=(False, "no session bus")):
-            with mock.patch.object(verify_atspi, "AtspiAdapter") as adapter:
+        with patch.object(verify_atspi, "available", return_value=(False, "no session bus")):
+            with patch.object(verify_atspi, "AtspiAdapter") as adapter:
                 output = io.StringIO()
-                with mock.patch("sys.stdout", output):
+                with patch("sys.stdout", output):
                     code = verify_atspi.main([])
         self.assertEqual(code, 2)
         self.assertIn("NOT AVAILABLE", output.getvalue())
@@ -26,10 +26,10 @@ class VerifyAtspiTests(unittest.TestCase):
                      sensitive=True, actions=()),
             ),
         )
-        with mock.patch.object(verify_atspi, "available", return_value=(True, "pyatspi")):
-            with mock.patch.object(verify_atspi.AtspiAdapter, "snapshot", return_value=tree):
+        with patch.object(verify_atspi, "available", return_value=(True, "pyatspi")):
+            with patch.object(verify_atspi.AtspiAdapter, "snapshot", return_value=tree):
                 output = io.StringIO()
-                with mock.patch("sys.stdout", output):
+                with patch("sys.stdout", output):
                     code = verify_atspi.main(["--app", "notes"])
         self.assertEqual(code, 0)
         rendered = output.getvalue()
@@ -42,11 +42,11 @@ class VerifyAtspiTests(unittest.TestCase):
         self.assertIn("No actions performed", rendered)
 
     def test_tree_failure_is_not_reported_as_success(self):
-        with mock.patch.object(verify_atspi, "available", return_value=(True, "pyatspi")):
-            with mock.patch.object(verify_atspi.AtspiAdapter, "snapshot",
+        with patch.object(verify_atspi, "available", return_value=(True, "pyatspi")):
+            with patch.object(verify_atspi.AtspiAdapter, "snapshot",
                                    side_effect=RuntimeError("Private Window Title must not leak")):
                 output = io.StringIO()
-                with mock.patch("sys.stdout", output):
+                with patch("sys.stdout", output):
                     code = verify_atspi.main([])
         self.assertEqual(code, 3)
         self.assertIn("TREE CHECK FAILED", output.getvalue())
