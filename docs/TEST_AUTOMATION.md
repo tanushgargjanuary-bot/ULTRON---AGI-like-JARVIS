@@ -93,7 +93,7 @@ First run on GitHub, 2026-11-27 (run 46031967963): green. Rust 1.100.0 on the `w
 
 
 ## PR readiness coordinator
-The fast gate runs on same-repository PR `synchronize` events as well as branch pushes. Its concurrency key is based on the source repository and branch, so a matching push/PR event pair does not create competing runs.
+The fast gate runs on same-repository PR `synchronize` events as well as branch pushes. Its concurrency key includes the event type as well as the source repository and branch. This prevents a branch-push run (checked against the branch SHA) from cancelling the PR run (checked against GitHub's PR merge ref). Each event has its own run; this intentionally permits a small amount of duplicate fast-gate work to preserve the required PR status.
 
 
 For repeated promotion checks, use:
