@@ -1,28 +1,28 @@
-## Current continuation point — 2026-12-03
+## Current continuation point — 2026-12-04
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
-**Code merge commit:** `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (PR #76)
-**PR #76:** merged with a reversible merge commit.
-**Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
+**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`  
+**Main audit baseline:** `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
 
-- PRs #73, #74, #75 and #76 are merged. PR #63 is closed as superseded; issue #71 is closed.
-- PR #76 runs the full regression suite and unchanged 1,000-scenario stress suite concurrently in separate processes. No tests or assertions were removed or weakened.
-- Final PR-head verification [47134907854](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907854) passed on `808e17a169953788d2ddcb0ed9be71a37eaac7ab`: Linux and Windows each passed 3,162 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL.
-- Windows `scripts/verify.py` completed in 401.8 seconds versus the approximately 607-second serial baseline: about 205 seconds saved (33.8%). The two regression shards took 294.170 and 348.342 seconds. The stress suite passed all 1,000 scenarios.
-- Fast push gate [47134899971](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134899971), PR fast gate [47134907881](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907881), and Reviewdog [47134908234](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134908234) passed.
-- Post-merge fast gate [47136874673](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874673) passed. Archive workflow [47136874691](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874691) passed. Post-merge full Linux/Windows run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was pending at this snapshot.
-- Linux optional instrument report: 17 passed, 2 failed, 15 skipped. The two non-blocking failures were screen capture without a display and PortAudio initialization without a PulseAudio server. The skipped checks include unavailable camera, Playwright, real model behaviour and Windows-only UI.
-- Windows capability report: 24 passed, 0 failed, 12 skipped. Skips include unavailable microphone/speaker/camera, Playwright, volume and brightness devices.
-- Hosted PARTIAL and SKIPPED results are not passes. Owner-machine audio, camera, live providers, credentials, desktop control and real display checks remain open under issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
-- Notion workspace authorization remains tracked by issue [#2](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/2).
-- The PR #76 coordination claim was released on issue #7. The feature branch remains because branch deletion requires separate owner approval.
-- The local `scripts/agent_workspace.py` report was not run: this session had no mounted Git checkout, and the container could not resolve github.com for a clone. Remote GitHub compare and PR diffs were reviewed instead; local working-tree state is therefore unknown.
+### Active breadth-first work
+
+- [PR #79 — capability matrix and system telemetry](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79) is a draft. It audits 37 proof-gate claims and adds battery/charging and root-volume status to the existing read-only `system_status` tool. Fast gates passed on its current recorded head; full Linux/Windows verification is still pending.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a draft. It adds a semantic native Linux UI adapter, optional on the pyatspi binding and live AT-SPI session. Current CI is pending.
+- [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks native Linux AT-SPI support.
+- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Its explicit owner-approval gate still applies.
+
+### Evidence boundaries
+
+- PR #79's first fast-gate attempts caught trailing whitespace and stale generated map totals; these were corrected. Fast gate and Reviewdog passed on the recorded head. Full Linux/Windows results must be rechecked against the live head.
+- PR #81 has mocked AT-SPI tests but no owner-machine Omarchy/Wayland proof yet.
+- Hosted PARTIAL/SKIPPED results are not passes. Owner-machine audio, camera, live providers, display and interactive desktop checks remain open under [issue #6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
+- No local checkout was mounted in this session. No local tests or owner-machine checks were run.
 
 **Next actions**
-1. Confirm the final result of post-merge run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710).
-2. Complete this documentation PR and verify its merge commit.
-3. Build the requested Meta-Tool Opportunity Radar as a separate feature: detect high-value automation candidates, score expected leverage and risk, and generate an approval-ready build plan.
-4. Continue owner-machine proof under issue #6; keep all hosted PARTIAL results explicitly open until tested on the target PC.
+1. Verify PR #79's full Linux/Windows results and resolve any failures.
+2. Verify PR #81's fast, Linux, Windows and Reviewdog checks; fix all failures without weakening tests.
+3. Test the AT-SPI adapter on the owner's Omarchy desktop, using a real accessible GTK application.
+4. Continue breadth-first implementation across the remaining capability matrix; preserve permission, consent, workspace, credential and self-modification boundaries.
+5. Keep both PRs draft until evidence and review are complete. Do not merge without explicit owner approval.
 
 ---
 
