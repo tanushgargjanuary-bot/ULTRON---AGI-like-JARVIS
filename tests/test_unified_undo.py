@@ -634,7 +634,7 @@ class WindowsUndoBackendImportTests(_UndoBase):
             calls[1][2], undo_windows.ctypes.POINTER(undo_windows._RenameInfo)
         ).contents
         self.assertEqual(info.Flags, undo_windows._FILE_RENAME_REPLACE)
-        self.assertEqual(info.RootDirectory, undo_windows._HANDLE(5678))
+        self.assertEqual(int(info.RootDirectory or 0), 5678)
 
 
 if __name__ == "__main__":
