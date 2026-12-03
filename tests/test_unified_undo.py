@@ -609,8 +609,8 @@ class WindowsUndoBackendImportTests(_UndoBase):
         outcomes = iter((False, True))
 
         def set_file_information(*args):
-            info = ctypes.cast(
-                args[2], ctypes.POINTER(undo_windows._RenameInfo)
+            info = undo_windows.ctypes.cast(
+                args[2], undo_windows.ctypes.POINTER(undo_windows._RenameInfo)
             ).contents
             calls.append((args[1], int(info.Flags), int(info.RootDirectory or 0)))
             return next(outcomes)
