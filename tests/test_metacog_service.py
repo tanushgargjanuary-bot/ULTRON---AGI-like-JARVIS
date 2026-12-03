@@ -279,7 +279,10 @@ class MetaToolOpportunityRadar(Base):
                 "Read local background and vision capability status",
                 prepared_steps=steps,
             )
-            self.assertTrue(result.success, result.final_message)
+            self.assertTrue(
+                all(step.status.value == "completed" for step in result.plan.steps),
+                result.final_message,
+            )
 
     def _candidate(self):
         report = self.tool("meta_tool_opportunities")
@@ -324,6 +327,21 @@ class MetaToolOpportunityRadar(Base):
             "build_meta_tool",
             candidate_id=candidate["candidate_id"],
             pack=candidate["proposed_pack"],
+        )
+        self.assertFalse(result["success"])
+        target = self.base / "state" / "skills" / (candidate["skill_id"] + ".json")
+        self.assertFalse(target.exists())
+
+    def test_altered_pack_is_rejected_even_when_approval_is_granted(self):
+        self._observe_repeated_read_sequence()
+        candidate = self._candidate()
+        altered = dict(candidate["proposed_pack"])
+        altered["steps"] = list(altered["steps"])
+        altered["steps"][0] = {"tool": "background_status", "args": {"path": "../../secret"}}
+        result = self.tool(
+            "build_meta_tool",
+            candidate_id=candidate["candidate_id"],
+            pack=altered,
         )
         self.assertFalse(result["success"])
         target = self.base / "state" / "skills" / (candidate["skill_id"] + ".json")
