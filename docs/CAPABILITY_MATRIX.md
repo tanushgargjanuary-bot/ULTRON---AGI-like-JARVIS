@@ -50,7 +50,7 @@ The proof gate marks these claims PARTIAL on the hosted environments. This is an
 | `sees_camera` | OpenCV (`cv2`) is not installed; camera path not exercised | OpenCV (`cv2`) is not installed; camera path not exercised |
 | `browser` | Playwright is not installed; browser engines are skipped | Playwright is not installed; browser engines are skipped |
 | `provider_switch` | Registry/config pass; voice command verification is skipped | Registry/config pass; voice command verification is skipped |
-| `budgets` | `main.py` import fails because PortAudio cannot connect to PulseAudio | Startup import and reply latency pass; memory measurement is skipped because the Windows `resource` module is unavailable |
+| `budgets` | On audited `main`, `main.py` import fails because PortAudio cannot connect to PulseAudio; lazy-import fix is in draft PR #83 and CI is pending | Startup import and reply latency pass; memory measurement is skipped because the Windows `resource` module is unavailable |
 | `ui` | Render and scale control pass; legibility needs a human check at the owner's DPI | Render and scale control pass; legibility needs a human check at the owner's DPI |
 | `sees_screen` | Windows UI Automation is unavailable on Linux; hosted runner has no display | Accessibility tree and screen capture pass |
 | `focus_safe` | Foreground-window proof is Windows-specific and skipped | Tree and no-focus-theft proof pass |
