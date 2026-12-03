@@ -7,8 +7,14 @@ text values, window titles or password contents, and it never performs actions.
 from __future__ import annotations
 
 import argparse
+import sys
 from collections import Counter
 from collections.abc import Iterator
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
 from core.ui_atspi import AtspiAdapter, available
 from core.ui_tree import Node
