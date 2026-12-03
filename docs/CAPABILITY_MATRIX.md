@@ -41,25 +41,25 @@ At the audited baseline, the recursive Git tree contains 598 paths: 33 action mo
 
 The proof gate marks these claims PARTIAL on the hosted environments. This is an evidence status, not proof that every listed capability is absent or broken. The gate's reason categories are environment-dependent.
 
-| Claim | Linux | Windows | Requirement still not proven |
-|---|---|---|---|
-| `voice_in` | PARTIAL | PARTIAL | Voice-first assistant; owner microphone and real speech path |
-| `voice_out` | PARTIAL | PARTIAL | Voice-first assistant; owner speaker/audio path |
-| `brain` | PARTIAL | PARTIAL | Named-model policy |
-| `acts` | PARTIAL | PARTIAL | End-to-end computer action |
-| `sees_camera` | PARTIAL | PARTIAL | Risk-based camera consent and real camera path |
-| `browser` | PARTIAL | PARTIAL | End-to-end browser automation |
-| `provider_switch` | PARTIAL | PARTIAL | Provider selection without hardcoded provider assumptions |
-| `budgets` | PARTIAL | PARTIAL | Performance/resource budget evidence |
-| `ui` | PARTIAL | PARTIAL | Interface sizing/adjustability |
-| `sees_screen` | PARTIAL | PROVEN | Linux screen-tree/vision path |
-| `focus_safe` | PARTIAL | PROVEN | Linux background operation must not disturb foreground work |
-| `console` | PARTIAL | PROVEN | Linux background operation |
-| `whatsapp` | PARTIAL | PROVEN | Linux messaging verification path |
+| Claim | Linux evidence gap | Windows evidence gap |
+|---|---|---|
+| `voice_in` | PortAudio cannot connect to PulseAudio in the hosted runner | No microphone device is exposed |
+| `voice_out` | PortAudio cannot connect to PulseAudio in the hosted runner | No speaker/output device is exposed |
+| `brain` | Fake provider and completion pass; answer quality is skipped because a fake server cannot judge it; rerun with `--live` | Same: real-model quality requires `--live` |
+| `acts` | Registry, confinement, credential refusal, disk effect and callable tool pass; real model tool-selection behavior is skipped; rerun with `--live` | Same: real model tool-selection behavior requires `--live` |
+| `sees_camera` | OpenCV (`cv2`) is not installed; camera path not exercised | OpenCV (`cv2`) is not installed; camera path not exercised |
+| `browser` | Playwright is not installed; browser engines are skipped | Playwright is not installed; browser engines are skipped |
+| `provider_switch` | Registry/config pass; voice command verification is skipped | Registry/config pass; voice command verification is skipped |
+| `budgets` | `main.py` import fails because PortAudio cannot connect to PulseAudio | Startup import and reply latency pass; memory measurement is skipped because the Windows `resource` module is unavailable |
+| `ui` | Render and scale control pass; legibility needs a human check at the owner's DPI | Render and scale control pass; legibility needs a human check at the owner's DPI |
+| `sees_screen` | Windows UI Automation is unavailable on Linux; hosted runner has no display | Accessibility tree and screen capture pass |
+| `focus_safe` | Foreground-window proof is Windows-specific and skipped | Tree and no-focus-theft proof pass |
+| `console` | Hidden-subprocess proof is Windows-specific and skipped | Hidden subprocess runs without a console window |
+| `whatsapp` | Driver and safe-send checks pass; a real WhatsApp window needs Windows UI Automation | Driver, safe-send and real-window checks pass |
 
 Linux proof gate reason summary: Windows 4, audio/display 3, keys 3, packages 2, owner voice 1. Windows summary: keys 3, packages 3, unclassified 2, owner voice 1. These categories describe why hosted evidence is incomplete; they do not automatically identify a code defect.
 
-**Priority:** close named-model/provider policy and cross-platform browser/action routes in code; close microphone, speaker, camera and interactive desktop proof on the owner's machine; measure performance/UI behavior rather than declaring it complete from imports.
+**Priority:** fix headless audio initialization so importing ULTRON does not fail when PulseAudio is unavailable; make Playwright/browser engines available to the browser proof; install/test the optional OpenCV camera path; complete Linux AT-SPI/focus/WhatsApp integration. Owner-machine proof remains necessary for microphone, speaker, camera, real-model quality/tool selection and UI legibility.
 
 ## Existing subsystems outside the proof-gate claims
 
