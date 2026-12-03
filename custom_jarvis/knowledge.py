@@ -14,6 +14,54 @@ from pathlib import Path
 from typing import Any
 
 
+def _workflow_observations(tool_names, durations, successes):
+    raw_names = list(tool_names or ())[:24]
+    supplied_durations = durations if isinstance(durations, (list, tuple)) else ()
+    supplied_successes = successes if isinstance(successes, (list, tuple)) else ()
+    default_success = successes is None
+    pairs = []
+    for index, raw in enumerate(raw_names):
+        name = str(raw or "").strip()[:60]
+        if not name.isascii() or not name.isidentifier():
+            break
+        try:
+            elapsed = float(supplied_durations[index]) if index < len(supplied_durations) else 0.0
+        except (TypeError, ValueError, OverflowError):
+            elapsed = 0.0
+        succeeded = (
+            bool(supplied_successes[index])
+            if index < len(supplied_successes)
+            else default_success
+        )
+        if not math.isfinite(elapsed) or elapsed <= 0:
+            elapsed = 0.0
+        pairs.append((name, elapsed, succeeded))
+    return pairs
+
+
+def _workflow_pattern_observations(pairs):
+    names = [item[0] for item in pairs]
+    elapsed = [item[1] for item in pairs]
+    step_success = [item[2] for item in pairs]
+    patterns = {}
+    for size in range(2, min(8, len(names)) + 1):
+        for start in range(len(names) - size + 1):
+            sequence = names[start:start + size]
+            encoded = json.dumps(sequence, ensure_ascii=True, separators=(",", ":"))
+            succeeded = all(step_success[start:start + size])
+            seconds = sum(elapsed[start:start + size]) if succeeded else 0.0
+            previous = patterns.get(encoded)
+            if previous is None:
+                patterns[encoded] = (succeeded, seconds)
+                continue
+            combined_success = previous[0] and succeeded
+            patterns[encoded] = (
+                combined_success,
+                max(previous[1], seconds) if combined_success else 0.0,
+            )
+    return patterns
+
+
 class KnowledgeStore:
     """Each operation opens its own connection: safe across UI/worker threads.
 
@@ -102,53 +150,11 @@ class KnowledgeStore:
             ]
 
     def observe_workflow(self, tool_names, durations=None, successes=None) -> int:
-        """Record tool-name n-grams and their per-plan outcomes.
-
-        Only names and elapsed seconds are stored. Goals, arguments, paths, outputs,
-        file contents and user messages are deliberately excluded. Each unique
-        contiguous sequence of 2-8 tools counts once per plan. At most 500 patterns
-        are retained, and plans are capped at 24 attempted steps.
-        """
-        raw_names = list(tool_names or ())[:24]
-        supplied_durations = durations if isinstance(durations, (list, tuple)) else ()
-        supplied_successes = successes if isinstance(successes, (list, tuple)) else ()
-        default_success = successes is None
-        pairs = []
-        for index, raw in enumerate(raw_names):
-            name = str(raw or "").strip()[:60]
-            if not name.isascii() or not name.isidentifier():
-                break
-            try:
-                elapsed = float(supplied_durations[index]) if index < len(supplied_durations) else 0.0
-            except (TypeError, ValueError, OverflowError):
-                elapsed = 0.0
-            succeeded = (bool(supplied_successes[index]) if index < len(supplied_successes)
-                         else default_success)
-            pairs.append((name, elapsed if math.isfinite(elapsed) and elapsed > 0 else 0.0,
-                          succeeded))
+        """Record bounded tool-name n-grams and their per-plan outcomes."""
+        pairs = _workflow_observations(tool_names, durations, successes)
         if len(pairs) < 2:
             return 0
-
-        names = [item[0] for item in pairs]
-        elapsed = [item[1] for item in pairs]
-        step_success = [item[2] for item in pairs]
-        patterns = {}
-        for size in range(2, min(8, len(names)) + 1):
-            for start in range(len(names) - size + 1):
-                sequence = names[start:start + size]
-                encoded = json.dumps(sequence, ensure_ascii=True, separators=(",", ":"))
-                succeeded = all(step_success[start:start + size])
-                seconds = sum(elapsed[start:start + size]) if succeeded else 0.0
-                if encoded in patterns:
-                    previous_success, previous_seconds = patterns[encoded]
-                    combined_success = previous_success and succeeded
-                    patterns[encoded] = (
-                        combined_success,
-                        max(previous_seconds, seconds) if combined_success else 0.0,
-                    )
-                else:
-                    patterns[encoded] = (succeeded, seconds)
-
+        patterns = _workflow_pattern_observations(pairs)
         now = time.time()
         with self._connect() as db:
             for encoded, (succeeded, seconds) in patterns.items():
