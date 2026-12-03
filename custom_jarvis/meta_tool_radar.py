@@ -1,7 +1,8 @@
 """Find repeated tool workflows that can become safe, reusable meta-tool skills.
 
-The radar mines attempted planner runs and per-step outcomes. It stores ordered tool names
-and elapsed seconds, never task goals, arguments, paths, outputs or file contents.
+The radar mines attempted planner runs and per-step outcomes. It stores registered tool
+names, attempt/success counters and elapsed seconds, never task goals, arguments, paths,
+outputs or file contents.
 It can build only a JSON skill pack from reviewed static argument templates. Packs
 remain read-only and the install action stays behind the existing approval gate.
 """
