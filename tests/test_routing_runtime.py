@@ -3,7 +3,6 @@
 import asyncio
 import ast
 import unittest
-from unittest import mock
 from types import SimpleNamespace
 from pathlib import Path
 
