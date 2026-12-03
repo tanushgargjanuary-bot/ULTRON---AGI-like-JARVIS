@@ -25,7 +25,7 @@ Stored fields:
 - Total elapsed seconds for successful occurrences
 - Last-seen timestamp
 
-It does **not** store goals, user messages, tool arguments, file paths, tool outputs, file contents, prompts or credentials. Plan previews are not observed. Direct tool calls outside the planner are not mined.
+Only registered tool names are retained; unknown model-generated names are discarded. It does **not** store goals, user messages, tool arguments, file paths, tool outputs, file contents, prompts or credentials. Plan previews are not observed. Direct tool calls outside the planner are not mined.
 
 ## Candidate rules
 
