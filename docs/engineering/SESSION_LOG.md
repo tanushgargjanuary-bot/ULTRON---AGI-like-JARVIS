@@ -1657,3 +1657,14 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Workspace report.** `scripts/agent_workspace.py` was read but not run: no local checkout was mounted and the container could not resolve github.com for cloning. Remote GitHub compare and PR diffs were reviewed; local working-tree state is unknown.
 
 **Next.** Verify post-merge main checks, complete the handoff documentation PR, then build the Meta-Tool Opportunity Radar as a separate feature.
+
+
+## 2026-12-04 — breadth-first capability baseline
+
+**Asked for.** Start building ULTRON breadth-first: establish what already exists, touch remaining capabilities in functional slices, then harden.
+
+**Built.** Audited the live `main` tree (598 paths; 140 test paths) and the 37 product claims in `scripts/proof_gate.py`. Added `docs/CAPABILITY_MATRIX.md` to distinguish source presence, integration, hosted proof and owner-machine proof. Extended the existing read-only `system_status` tool with battery percentage, charging state, root-volume usage and free GiB. Unavailable readings return `null`. Updated the model-facing tool description and added regression tests.
+
+**Checked.** The first fast gate caught trailing whitespace in the matrix; fixed it and restored document spacing. Fresh fast, Linux and Windows checks are pending on the latest branch head. No local checkout was available, so no local tests were run.
+
+**Left.** Verify latest CI, then continue with the next high-leverage capability slice. The 37-claim functional baseline is not complete. Owner-machine sensor and desktop proof remains separate.
