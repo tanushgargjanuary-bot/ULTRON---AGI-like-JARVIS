@@ -39,7 +39,7 @@ edit the module docstring instead and run it again.
 | `failures.py` | 130 | Where a failure goes when nothing can be done about it. | test_background_loops, test_child_output, test_computer_capability, test_config_safety, test_crash, test_dispatch_smoke, test_file_controller_hardening, test_gemini_resilience, test_health_center, test_hybrid_ipc, test_installer, test_leaf_generations, test_memory_safety, test_native_watch, test_providers_panel_reports, test_self_change, test_suite_assistant, test_tool_contract, test_triggers, test_tts_fallback, test_video_player, test_wake_word |
 | `fuzzy.py` | 488 | core/fuzzy.py — matching what somebody said to what is actually installed. | test_fuzzy |
 | `gemini.py` | 1,002 | One place where the assistant's one-shot Gemini calls are made. | test_gemini_api_version, test_gemini_local_auto_fallback, test_gemini_resilience, test_local_fallback, test_suite_assistant, test_suite_providers |
-| `github.py` | 202 | core/github.py — GitHub, natively, with the token kept where tokens belong. | test_boot_guard, test_dependency_policy, test_file_controller_hardening, test_hybrid_ipc, test_lint_ratchet, test_native_build_check, test_native_watch, test_readme, test_removed_features, test_schedule_packs, test_self_change, test_suite_algorithms, test_suite_safety, test_supervisor_source, test_upstream_sync, test_web_platforms, test_workflow_hygiene |
+| `github.py` | 202 | core/github.py — GitHub, natively, with the token kept where tokens belong. | test_boot_guard, test_dependency_policy, test_file_controller_hardening, test_hybrid_ipc, test_lint_ratchet, test_native_build_check, test_native_watch, test_pr_readiness, test_readme, test_removed_features, test_schedule_packs, test_self_change, test_suite_algorithms, test_suite_safety, test_supervisor_source, test_upstream_sync, test_web_platforms, test_workflow_hygiene |
 | `heartbeat.py` | 108 | core/heartbeat.py — Client-side heartbeat emitter for ULTRON. | test_dispatch_smoke, test_hybrid_ipc, test_native_build_check, test_native_watch |
 | `hotkey.py` | 185 | Push-to-talk — hold a key, speak, release. | test_ui_ladder |
 | `identity.py` | 77 | core/identity.py — who this assistant is. | test_app_resolver, test_autonomy_upgrades, test_capability_guide, test_collect_install, test_file_controller_hardening, test_launchers, test_mcp_client, test_memory_safety, test_metacog_service, test_migrate_legacy, test_persona_switch_settings, test_process_watch, test_runtime_files_ignored, test_schedule_packs, test_session_memory_search, test_shipping, test_suite_algorithms, test_suite_assistant, test_suite_providers, test_ui_settings_writes, test_wallpaper_url |
@@ -216,7 +216,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 36 modules, 11,353 lines
+## `scripts/` — 37 modules, 11,524 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -240,8 +240,9 @@ edit the module docstring instead and run it again.
 | `lint_ratchet.py` | 247 | Lint ratchet: a change may not leave a file with MORE findings of the gate's ruff rules than it | test_lint_ratchet |
 | `local_model.py` | 348 | Pick a local model, fetch it, and prove it answers — without guessing. | test_local_model, test_runtime_files_ignored |
 | `make_banner.py` | 116 | scripts/make_banner.py — draw the animated picture at the top of the readme. | — |
-| `map.py` | 193 | scripts/map.py — write the module map from the code, not from memory. | test_ast_guardian_bypasses, test_map_claims, test_mental, test_suite_providers |
+| `map.py` | 193 | scripts/map.py — write the module map from the code, not from memory. | test_ast_guardian_bypasses, test_map_claims, test_mental, test_pr_readiness, test_suite_providers |
 | `migrate_legacy.py` | 290 | scripts/migrate_legacy.py — carry a previous install's data into Ultron. | test_migrate_legacy |
+| `pr_readiness.py` | 171 | Audit a pull request's promotion readiness without merging or guessing. | test_pr_readiness |
 | `profile_turn.py` | 254 | scripts/profile_turn.py — where the Python actually goes in one exchange. | — |
 | `proof_gate.py` | 2,414 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
 | `readme_demo.py` | 72 | Deterministic, offline README tour recorded with asciinema. | — |
@@ -257,7 +258,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 135 modules, 37,202 lines
+## `tests/` — 136 modules, 37,283 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -345,6 +346,7 @@ edit the module docstring instead and run it again.
 | `test_plan_state.py` | 260 | A plan must survive a restart. These tests kill the process and start it again. | — |
 | `test_plugins_bundle.py` | 262 | Tests for the twelve shipped plugins, run through the real plugin loader. | — |
 | `test_policy.py` | 301 | Offline tests for risk-tiered consent (core/policy.py + core/custom_gate.py). | — |
+| `test_pr_readiness.py` | 81 | Regression tests for the PR readiness coordinator. | — |
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
