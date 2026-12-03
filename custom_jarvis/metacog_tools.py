@@ -4,7 +4,7 @@ The ledger in `custom_jarvis/metacog.py` is the arithmetic. These are the handle
 the assistant actually reaches for, so that "how sure are you, and why" has an
 answer that comes from a record instead of from tone of voice.
 
-Eleven tools, three jobs:
+Thirteen tools, four jobs:
 
     before a claim      record_prediction, open_predictions
     after the fact      resolve_prediction
@@ -12,9 +12,10 @@ Eleven tools, three jobs:
     after a task        record_lesson, record_attempt
     deciding            decide (rank candidate actions by expected value)
     anytime             calibration_report, coverage_report
+    evolution           meta_tool_opportunities, build_meta_tool
 
-All read-only except the three that record, all local, all bounded by the ledger's
-own limits. Nothing here executes project code or touches the workspace.
+The radar reads only bounded local tool-name patterns. Its builder installs a
+read-only JSON skill pack after approval; it never generates or executes source.
 """
 
 from __future__ import annotations
@@ -272,7 +273,7 @@ def register_metacog_tools(
             patterns,
             tool_names,
             skills=tuple(SKILL_BY_ID.values()),
-            limit=max(1, min(int(limit or 10), 20)),
+            limit=max(1, min(int(limit or 5), 5)),
         )
         for candidate in candidates:
             if candidate["buildable"]:
@@ -314,7 +315,8 @@ def register_metacog_tools(
                                 "tool": {"type": "string"},
                                 "args": {
                                     "type": "object",
-                                                        },
+                                    "properties": {"path": {"type": "string"}},
+                                },
                             },
                             "required": ["tool", "args"],
                         },
@@ -333,9 +335,10 @@ def register_metacog_tools(
         from custom_jarvis.skills import SKILL_BY_ID
 
         patterns = knowledge.workflow_patterns(limit=500)
+        tool_names = current_tool_names()
         candidates = find_opportunities(
             patterns,
-            available_tools or (),
+            tool_names,
             skills=tuple(SKILL_BY_ID.values()),
             limit=500,
         )
@@ -355,7 +358,7 @@ def register_metacog_tools(
                       + "; ".join(candidate["blockers"]),
             )
         try:
-            expected_pack = make_pack(candidate, available_tools or ())
+            expected_pack = make_pack(candidate, tool_names)
         except (TypeError, ValueError) as error:
             return ToolResult(False, error=str(error))
         if not isinstance(pack, dict) or pack != expected_pack:
@@ -364,7 +367,7 @@ def register_metacog_tools(
                 error="The proposed pack changed. Refresh the opportunity report and approve its exact pack.",
             )
         installed = skillpacks.install(
-            expected_pack, pack_directory, available_tools or ()
+            expected_pack, pack_directory, tool_names
         )
         if not installed["ok"]:
             return ToolResult(False, output=installed["note"], error=installed["note"],
