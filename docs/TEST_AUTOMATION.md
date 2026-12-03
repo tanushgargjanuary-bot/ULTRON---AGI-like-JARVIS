@@ -100,11 +100,17 @@ For repeated promotion checks, use:
 
 It reads the PR's state, base, mergeability, review decision and check results through the authenticated GitHub CLI. It also compares the generated module map and runs a local whitespace check. Output is JSON and the command exits non-zero unless all three required checks pass on the PR. Run it from a clean checkout of the exact PR head with `origin/main` at the PR's exact base SHA. It checks both local SHAs before diffing and fails closed if either differs. It does not fetch, edit source, approve, or merge.
 
+To regenerate the module map automatically, then audit:
+
+    python scripts/pr_readiness.py <PR_NUMBER> --refresh-map
+
+This changes only `docs/MAP.md`; it does not commit or push. The audit then blocks on the dirty working tree until the change is reviewed, committed and pushed.
+
 To retry only failed/cancelled Actions jobs after inspecting the report:
 
     python scripts/pr_readiness.py <PR_NUMBER> --rerun-failed
 
-This option requires GitHub Actions write permission. It deduplicates by Actions run ID and uses `gh run rerun --failed`; it does not restart passing jobs or dispatch a new full workflow. It cannot repair source-code failures; those remain engineering tasks. Missing checks and skipped required checks are not passes.
+This option requires GitHub Actions write permission. It deduplicates by Actions run ID and uses `gh run rerun --failed`; it does not restart passing jobs or dispatch a new full workflow. It cannot repair source-code failures; those remain engineering tasks. Additional failed checks (for example static-analysis integrations) also block readiness. Missing checks and skipped required checks are not passes.
 
 ## Local use
 
