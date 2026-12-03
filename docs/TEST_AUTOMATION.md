@@ -98,7 +98,7 @@ For repeated promotion checks, use:
 
     python scripts/pr_readiness.py <PR_NUMBER>
 
-It reads the PR's state, base, mergeability, review decision and check results through the authenticated GitHub CLI. It also compares the generated module map and runs a local whitespace check. Output is JSON and the command exits non-zero unless all three required checks pass on the PR. Run it from a clean checkout of the exact PR head with `origin/main` available; it does not fetch, edit source, approve, or merge.
+It reads the PR's state, base, mergeability, review decision and check results through the authenticated GitHub CLI. It also compares the generated module map and runs a local whitespace check. Output is JSON and the command exits non-zero unless all three required checks pass on the PR. Run it from a clean checkout of the exact PR head with `origin/main` at the PR's exact base SHA. It checks both local SHAs before diffing and fails closed if either differs. It does not fetch, edit source, approve, or merge.
 
 To retry only failed/cancelled Actions jobs after inspecting the report:
 
