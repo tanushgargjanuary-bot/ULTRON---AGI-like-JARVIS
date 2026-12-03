@@ -105,6 +105,28 @@ def _check_findings(checks: list[dict]) -> list[Finding]:
     return [_check_result(name, by_name.get(name, [])) for name in REQUIRED_CHECKS]
 
 
+def _additional_check_findings(checks: list[dict]) -> list[Finding]:
+    failures = ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED")
+    findings = []
+    for check in checks:
+        name = str(check.get("name", ""))
+        state = str(check.get("state", "UNKNOWN")).upper()
+        bucket = str(check.get("bucket", "")).lower()
+        if name in REQUIRED_CHECKS:
+            continue
+        if bucket in ("fail", "cancel") or state in failures:
+            findings.append(Finding(
+                "BLOCK", f"Additional check: {name}", state, str(check.get("link") or "")
+            ))
+    return findings
+
+
+def refresh_map() -> None:
+    result = command([sys.executable, "scripts/map.py", "--write"])
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip() or "module-map regeneration failed")
+
+
 def _local_findings(pr: dict) -> list[Finding]:
     findings = []
     head = command(["git", "rev-parse", "HEAD"])
@@ -127,6 +149,14 @@ def _local_findings(pr: dict) -> list[Finding]:
 
     current, detail = map_is_current()
     findings.append(Finding("PASS" if current else "BLOCK", "Generated module map", detail))
+    status = command(["git", "status", "--porcelain"])
+    if status.returncode:
+        findings.append(Finding("BLOCK", "Working tree", status.stderr.strip()))
+    elif status.stdout.strip():
+        findings.append(Finding("BLOCK", "Working tree",
+                                "Uncommitted changes exist; review and commit them before promotion"))
+    else:
+        findings.append(Finding("PASS", "Working tree", "No uncommitted changes"))
     if head_matches and base_matches:
         diff = command(["git", "diff", "--check", "origin/main...HEAD"])
         if diff.returncode:
@@ -147,7 +177,8 @@ def audit(pr_number: int) -> dict[str, Any]:
         "pr", "checks", str(pr_number), "--json",
         "name,state,bucket,link,workflow,startedAt,completedAt",
     )
-    findings = _pr_findings(pr) + _check_findings(checks) + _local_findings(pr)
+    findings = (_pr_findings(pr) + _check_findings(checks)
+                + _additional_check_findings(checks) + _local_findings(pr))
     return {
         "pr": pr,
         "head_sha": pr.get("headRefOid"),
@@ -186,8 +217,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("pr", type=int, help="pull request number")
     parser.add_argument("--rerun-failed", action="store_true",
                         help="retry only failed/cancelled jobs after auditing")
+    parser.add_argument("--refresh-map", action="store_true",
+                        help="regenerate docs/MAP.md before auditing; changes are not committed")
     args = parser.parse_args(argv)
     try:
+        if args.refresh_map:
+            refresh_map()
         report = audit(args.pr)
         if args.rerun_failed:
             report["reruns"] = rerun_failed(report)
