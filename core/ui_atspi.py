@@ -5,9 +5,8 @@ applications and invokes only actions those controls explicitly publish. It does
 not synthesize pointer or keyboard input, and it never falls back to coordinates.
 
 The Python binding is supplied by the Linux distribution rather than pip because
-it depends on the system AT-SPI/GObject stack. Availability is checked cheaply;
-the session bus and live application tree are checked only when a snapshot is
-requested.
+it depends on the system AT-SPI/GObject stack. Availability checks the binding and
+the session's desktop bus before the adapter is advertised.
 """
 from __future__ import annotations
 
@@ -277,18 +276,27 @@ class AtspiAdapter:
                     raise ui_error("ADAPTER_FAILED", "AT-SPI rejected the text value")
                 return
 
-            wanted = {
-                "click": {"click", "press", "activate"},
-                "invoke": {"click", "press", "activate"},
-                "press": {"click", "press", "activate"},
-                "toggle": {"toggle", "check", "uncheck"},
-                "select": {"select", "choose"},
-                "expand": {"expand", "open"},
-            }.get(verb)
+            rows = _action_rows(control)
+            if verb == "toggle":
+                labels = {label for _, label in rows}
+                if "toggle" in labels:
+                    wanted = {"toggle"}
+                elif _state(control, self._module(), "STATE_CHECKED", False):
+                    wanted = {"uncheck"}
+                else:
+                    wanted = {"check"}
+            else:
+                wanted = {
+                    "click": {"click", "press", "activate"},
+                    "invoke": {"click", "press", "activate"},
+                    "press": {"click", "press", "activate"},
+                    "select": {"select", "choose"},
+                    "expand": {"expand", "open"},
+                }.get(verb)
             if not wanted:
                 raise ui_error("UNSUPPORTED_ACTION", f"'{verb}' is not supported by the AT-SPI adapter")
             interface = _query(control, "Action")
-            for index, label in _action_rows(control):
+            for index, label in rows:
                 if label in wanted:
                     accepted = _safe_call(interface, "doAction", index, default=False)
                     if accepted is False:
