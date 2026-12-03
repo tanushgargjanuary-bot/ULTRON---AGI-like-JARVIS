@@ -314,6 +314,8 @@ class MetaToolOpportunityRadar(Base):
         self.assertTrue(built["success"], built.get("error"))
         data = json.loads(built["output"])
         self.assertTrue(data["installed"])
+        from custom_jarvis.skills import unregister
+        self.addCleanup(unregister, data["id"])
         self.assertFalse(data["code_generated"])
         self.assertTrue(data["read_only"])
         self.assertEqual(data["scope"], "local_state_only")
