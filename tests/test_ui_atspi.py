@@ -222,6 +222,17 @@ class SnapshotAndActionTests(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertEqual(self.tree[3].editable.value, "ultron")
 
+    def test_toggle_chooses_the_action_matching_current_state(self):
+        checkbox = FakeAccessible("check box", "Enabled",
+                                  states={"enabled", "visible", "showing"},
+                                  actions=("uncheck", "check"))
+        self.tree[1].children.append(checkbox)
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Enabled", "toggle")
+        self.assertTrue(result.ok)
+        self.assertEqual(checkbox.action.calls, [1])
+
     def test_missing_semantic_action_is_refused(self):
         canvas = FakeAccessible("canvas", "Canvas", states={"enabled", "visible", "showing"})
         self.tree[1].children.append(canvas)
