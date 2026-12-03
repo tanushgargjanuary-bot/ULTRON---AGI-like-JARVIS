@@ -78,7 +78,8 @@ class CheckpointControls(Base):
 class ToolsRegistered(Base):
     def test_the_eleven_metacognitive_tools_are_there(self):
         names = {row["name"] for row in self.service.perform("list_tools", {})}
-        for expected in ("record_prediction", "resolve_prediction", "open_predictions",
+        for expected in ("meta_tool_opportunities", "build_meta_tool",
+                         "record_prediction", "resolve_prediction", "open_predictions",
                          "calibration_report", "coverage_report", "record_lesson", "recall_lessons",
                          "record_attempt", "choose_strategy", "self_review", "decide"):
             self.assertIn(expected, names)
@@ -265,6 +266,80 @@ class Skills(Base):
         self.service.control.engine.workspace = None
         with self.assertRaises(ValueError):
             self.service.perform("run_skill", {"id": "meta_confidence"})
+
+
+class MetaToolOpportunityRadar(Base):
+    def _observe_repeated_read_sequence(self):
+        steps = [
+            {"tool_name": "background_status", "tool_args": {}},
+            {"tool_name": "vision_capability_status", "tool_args": {}},
+        ]
+        for _ in range(3):
+            result = self.service.planner.execute(
+                "Read local background and vision capability status",
+                prepared_steps=steps,
+            )
+            self.assertTrue(result.success, result.final_message)
+
+    def _candidate(self):
+        report = self.tool("meta_tool_opportunities")
+        self.assertTrue(report["success"], report.get("error"))
+        data = json.loads(report["output"])
+        return next(
+            row for row in data["candidates"]
+            if row["tools"] == ["background_status", "vision_capability_status"]
+        )
+
+    def test_radar_starts_empty_and_is_read_only(self):
+        self.service.approval_override = lambda *_args: False
+        result = self.tool("meta_tool_opportunities")
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertEqual(json.loads(result["output"])["candidates"], [])
+
+    def test_repeated_successful_plans_produce_an_approval_ready_pack(self):
+        self._observe_repeated_read_sequence()
+        candidate = self._candidate()
+        self.assertEqual(candidate["occurrences"], 3)
+        self.assertTrue(candidate["buildable"])
+        self.assertEqual(len(candidate["proposed_pack"]["steps"]), 2)
+
+        built = self.tool(
+            "build_meta_tool",
+            candidate_id=candidate["candidate_id"],
+            pack=candidate["proposed_pack"],
+        )
+        self.assertTrue(built["success"], built.get("error"))
+        data = json.loads(built["output"])
+        self.assertTrue(data["installed"])
+        self.assertFalse(data["code_generated"])
+        self.assertTrue(data["read_only"])
+        listed = self.service.perform("list_skills", {})
+        self.assertTrue(any(row["id"] == data["id"] for row in listed))
+
+    def test_build_is_denied_without_approval(self):
+        self._observe_repeated_read_sequence()
+        candidate = self._candidate()
+        self.service.approval_override = lambda *_args: False
+        result = self.tool(
+            "build_meta_tool",
+            candidate_id=candidate["candidate_id"],
+            pack=candidate["proposed_pack"],
+        )
+        self.assertFalse(result["success"])
+        target = self.base / "state" / "skills" / (candidate["skill_id"] + ".json")
+        self.assertFalse(target.exists())
+
+    def test_preview_plans_do_not_create_learning_patterns(self):
+        steps = [
+            {"tool_name": "background_status", "tool_args": {}},
+            {"tool_name": "vision_capability_status", "tool_args": {}},
+        ]
+        self.service.planner.execute(
+            "Preview local capability status",
+            prepared_steps=steps,
+            plan_only=True,
+        )
+        self.assertEqual(self.service.store.workflow_patterns(), [])
 
 
 if __name__ == "__main__":
