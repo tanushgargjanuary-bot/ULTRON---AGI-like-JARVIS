@@ -137,17 +137,17 @@ def _run_regression_and_stress(shards: int, environment: dict) -> tuple[int, int
         regression_status = regression_future.result()
         stress_result = stress_future.result()
 
-    print("\\n=== 1,000 offline stress scenarios (parallel with regression suite) ===", flush=True)
+    print("\n=== 1,000 offline stress scenarios (parallel with regression suite) ===", flush=True)
     if stress_result.stdout:
         print(
             stress_result.stdout,
-            end="" if stress_result.stdout.endswith("\\n") else "\\n",
+            end="" if stress_result.stdout.endswith("\n") else "\n",
             flush=True,
         )
     if stress_result.stderr:
         print(
             stress_result.stderr,
-            end="" if stress_result.stderr.endswith("\\n") else "\\n",
+            end="" if stress_result.stderr.endswith("\n") else "\n",
             file=sys.stderr,
             flush=True,
         )
