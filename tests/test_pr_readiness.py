@@ -123,6 +123,8 @@ class PullRequestReadinessTests(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("pull_request.head.ref", workflow)
+        self.assertIn("fast-${{ github.event_name }}-", workflow)
+        self.assertIn("push and PR runs separate", workflow)
         self.assertNotIn("github.event.action != 'synchronize'", workflow)
 
     def test_rerun_targets_only_failed_actions_runs_once_per_run_id(self):
