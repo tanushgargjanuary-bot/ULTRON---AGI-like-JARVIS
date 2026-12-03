@@ -227,8 +227,11 @@ def _open_parent_fd(target: Path) -> int:
     """Open each directory component without following a symlink."""
     if os.name == "nt":
         raise NotImplementedError("Windows handle-relative undo is not loaded")
-    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
-        raise OSError("this platform lacks no-follow directory handles")
+    required_dir_fd = (os.open, os.stat, os.unlink, os.replace)
+    if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
+            or not all(function in os.supports_dir_fd for function in required_dir_fd)
+            or os.stat not in os.supports_follow_symlinks):
+        raise OSError("this platform lacks required no-follow directory-handle operations")
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     current = os.open(target.anchor, flags)
     try:
