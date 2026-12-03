@@ -326,10 +326,7 @@ class QuotaLedger:
                         break
                     if not isinstance(key, str) or not re.fullmatch(r"[a-z0-9_]{1,48}", key):
                         continue
-                    try:
-                        amount = _bounded_count(value)
-                    except (TypeError, ValueError, OverflowError):
-                        continue
+                    amount = _bounded_count(value)
                     entry.usage_units[key] = min(
                         _MAX_DAILY_COUNT, entry.usage_units.get(key, 0) + amount
                     )
