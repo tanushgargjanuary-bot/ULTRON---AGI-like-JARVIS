@@ -132,18 +132,16 @@ def rerun_failed(pr_number: int, report: dict[str, Any]) -> list[str]:
     for check in report["checks"]:
         bucket = str(check.get("bucket", "")).lower()
         link = str(check.get("link") or "")
-        if bucket not in ("fail", "cancel") or not link or link in seen:
+        if bucket not in ("fail", "cancel") or not link:
             continue
-        seen.add(link)
-        # gh accepts a run URL or run ID. A check link may instead be a job URL;
-        # derive the run URL only from a recognised Actions URL shape.
-        marker = "/actions/runs/"
-        if marker not in link:
-            continue
+        # A check link may be a job URL. Extract only a numeric Actions run ID.
         match = re.search(r"/actions/runs/(\d+)", link)
         if not match:
             continue
         run_id = match.group(1)
+        if run_id in seen:
+            continue
+        seen.add(run_id)
         result = command(["gh", "run", "rerun", run_id, "--failed"])
         if result.returncode:
             urls.append(f"FAILED {run_id}: {result.stderr.strip()}")
