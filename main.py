@@ -507,8 +507,10 @@ TOOL_DECLARATIONS = [
         "name": "system_status",
         "description": (
             "Returns real-time system metrics: CPU usage, RAM, GPU load, CPU temperature, "
-            "uptime, and process count. Use when the user asks about computer performance, "
-            "temperature, memory, or resource usage."
+            "battery charge and charging state, root-disk usage and free space, uptime, and "
+            "process count. Battery and disk values are unavailable when the operating system "
+            "cannot report them. Use when the user asks about computer performance, battery, "
+            "storage, temperature, memory, or resource usage."
         ),
         "parameters": {
             "type": "OBJECT",
