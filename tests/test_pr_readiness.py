@@ -42,7 +42,7 @@ class PullRequestReadinessTests(unittest.TestCase):
         result = self.audit()
         self.assertTrue(result["ready"])
         self.assertEqual(result["head_sha"], "abc123")
-        self.assertEqual(sum(item["status"] == "PASS" for item in result["findings"]), 7)
+        self.assertEqual(sum(item["status"] == "PASS" for item in result["findings"]), 8)
 
     def test_missing_platform_check_is_pending_not_passed(self):
         self.checks.pop()
@@ -86,6 +86,37 @@ class PullRequestReadinessTests(unittest.TestCase):
         self.assertFalse(result["ready"])
         self.assertTrue(any(item["title"] == "Local checkout"
                             and item["status"] == "BLOCK" for item in result["findings"]))
+
+    def test_additional_failing_static_check_blocks_promotion(self):
+        self.checks.append({
+            "name": "CodeFactor", "state": "FAILURE", "bucket": "fail",
+            "link": "https://example.invalid/codefactor",
+        })
+        result = self.audit()
+        self.assertFalse(result["ready"])
+        self.assertTrue(any(item["title"] == "Additional check: CodeFactor"
+                            and item["status"] == "BLOCK" for item in result["findings"]))
+
+    def test_dirty_worktree_blocks_promotion(self):
+        with mock.patch.object(pr_readiness, "gh_json", side_effect=self.gh), \
+             mock.patch.object(pr_readiness, "map_is_current", return_value=(True, "current")), \
+             mock.patch.object(pr_readiness, "command", side_effect=lambda args, **kwargs:
+                 mock.Mock(returncode=0, stdout=" M docs/MAP.md\n" if args[-1] == "--porcelain"
+                           else ("abc123\n" if args[-1] == "HEAD" else
+                                 "base123\n" if args[-1] == "origin/main" else ""),
+                           stderr="")):
+            result = pr_readiness.audit(7)
+        self.assertFalse(result["ready"])
+        self.assertTrue(any(item["title"] == "Working tree"
+                            and item["status"] == "BLOCK" for item in result["findings"]))
+
+    def test_refresh_map_runs_only_the_generator(self):
+        with mock.patch.object(pr_readiness, "command",
+                               return_value=mock.Mock(returncode=0, stdout="", stderr="")) as run:
+            pr_readiness.refresh_map()
+        run.assert_called_once_with([
+            pr_readiness.sys.executable, "scripts/map.py", "--write"
+        ])
 
     def test_rerun_targets_only_failed_actions_runs_once_per_run_id(self):
         report = {"checks": [
