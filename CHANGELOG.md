@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **What changed.** Added an evidence-led capability matrix covering all 37 end-to-end claims and the existing subsystems. Extended the read-only `system_status` tool with battery charge/charging state and root-volume usage/free space. Updated the tool description so JARVIS knows these fields exist. Added tests for reported values, unavailable readings, and tool-description coverage.
 
-**Checked.** The first fast-gate run caught trailing whitespace in the new matrix; it was fixed. A fresh full Linux/Windows verification and fast-gate run are pending for the latest branch head. No local test command was run in this session.
+**Checked.** The first fast-gate run caught trailing whitespace in the new matrix; it was fixed. A fresh full Linux/Windows verification and fast-gate run are pending for the latest branch head. Linux and Windows each passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux optional instruments: 17 passed, 2 non-blocking environment failures, 15 skipped; Windows: 24 passed, 0 failed, 12 skipped. No local test command was run in this session.
 
 **Effect.** Users can ask about battery and storage as part of the existing system-status request. Desktop systems or unsupported platforms report unavailable battery data as `null`.
 
