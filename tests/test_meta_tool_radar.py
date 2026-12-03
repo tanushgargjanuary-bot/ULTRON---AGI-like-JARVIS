@@ -46,6 +46,14 @@ class WorkflowPatternStorage(unittest.TestCase):
         self.assertEqual(self.store.observe_workflow(["../secret", "valid_tool"]), 0)
         self.assertEqual(self.store.workflow_patterns(), [])
 
+    def test_incomplete_success_vector_fails_closed(self):
+        self.store.observe_workflow(
+            ["background_status", "vision_capability_status"], [0.1, 0.2], [True]
+        )
+        row = self.store.workflow_patterns()[0]
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
+
     def test_failed_step_is_counted_as_an_attempt_not_a_success(self):
         self.store.observe_workflow(
             ["background_status", "vision_capability_status"], [0.1, 0.2], [True, False]
