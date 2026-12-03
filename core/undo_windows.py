@@ -31,6 +31,7 @@ _FILE_ATTRIBUTE_NORMAL = 0x80
 _FILE_ATTRIBUTE_DIRECTORY = 0x10
 _FILE_ATTRIBUTE_REPARSE = 0x400
 _FILE_LIST_DIRECTORY = 0x1
+_FILE_ADD_FILE = 0x2
 _FILE_TRAVERSE = 0x20
 _FILE_READ_DATA = 0x1
 _FILE_WRITE_DATA = 0x2
@@ -187,7 +188,7 @@ def _open_parent(path: Path) -> _HANDLE:
     if not re.fullmatch(r"[A-Za-z]:", drive):
         raise OSError("race-safe undo supports local drive paths only; UNC/device paths are refused")
     root_name = "\\??\\" + absolute.anchor
-    access = _FILE_LIST_DIRECTORY | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+    access = _FILE_LIST_DIRECTORY | _FILE_ADD_FILE | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
     options = _FILE_DIRECTORY | _FILE_OPEN_REPARSE | _FILE_SYNCHRONOUS
     current = _open_relative(None, root_name, access, _SHARE_ALL, _FILE_OPEN, options)
     try:
