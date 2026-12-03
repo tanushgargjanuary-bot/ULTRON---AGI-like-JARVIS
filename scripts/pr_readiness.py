@@ -81,10 +81,18 @@ def _pr_findings(pr: dict) -> list[Finding]:
     return findings
 
 
+def _latest_check(matches: list[dict]) -> dict:
+    """Choose the newest attempt by completion/start time, not API list order."""
+    return max(matches, key=lambda item: (
+        str(item.get("completedAt") or item.get("startedAt") or ""),
+        str(item.get("state") or ""),
+    ))
+
+
 def _check_result(name: str, matches: list[dict]) -> Finding:
     if not matches:
         return Finding("PENDING", name, "No result attached to this PR head")
-    latest = matches[-1]
+    latest = _latest_check(matches)
     state = str(latest.get("state", "UNKNOWN")).upper()
     bucket = str(latest.get("bucket", "")).lower()
     url = str(latest.get("link") or "")
@@ -107,13 +115,16 @@ def _check_findings(checks: list[dict]) -> list[Finding]:
 
 def _additional_check_findings(checks: list[dict]) -> list[Finding]:
     failures = ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED")
-    findings = []
+    grouped: dict[str, list[dict]] = {}
     for check in checks:
-        name = str(check.get("name", ""))
-        state = str(check.get("state", "UNKNOWN")).upper()
-        bucket = str(check.get("bucket", "")).lower()
+        grouped.setdefault(str(check.get("name", "")), []).append(check)
+    findings = []
+    for name, attempts in grouped.items():
         if name in REQUIRED_CHECKS:
             continue
+        check = _latest_check(attempts)
+        state = str(check.get("state", "UNKNOWN")).upper()
+        bucket = str(check.get("bucket", "")).lower()
         if bucket in ("fail", "cancel") or state in failures:
             findings.append(Finding(
                 "BLOCK", f"Additional check: {name}", state, str(check.get("link") or "")
@@ -192,10 +203,18 @@ def rerun_failed(report: dict[str, Any]) -> list[str]:
     """Retry only failed/cancelled runs; passing jobs are never restarted."""
     requested = []
     seen: set[str] = set()
+    grouped: dict[str, list[dict]] = {}
     for check in report["checks"]:
+        grouped.setdefault(str(check.get("name", "")), []).append(check)
+    for attempts in grouped.values():
+        check = _latest_check(attempts)
         bucket = str(check.get("bucket", "")).lower()
         link = str(check.get("link") or "")
-        if bucket not in ("fail", "cancel") or not link:
+        state = str(check.get("state", "UNKNOWN")).upper()
+        if (bucket not in ("fail", "cancel")
+                and state not in ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED")):
+            continue
+        if not link:
             continue
         match = re.search(r"/actions/runs/(\d+)", link)
         if not match:
