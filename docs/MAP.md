@@ -87,7 +87,7 @@ edit the module docstring instead and run it again.
 | `ui_atspi.py` | 339 | core/ui_atspi.py — a native Linux accessibility-tree adapter. | test_ui_atspi, test_ui_control_action |
 | `ui_browser.py` | 326 | core/ui_browser.py — a real tree for the one place the desktop tree is empty. | test_ui_control_action |
 | `ui_ladder.py` | 304 | core/ui_ladder.py — what to do when the button tree is not there. | test_ui_ladder |
-| `ui_tree.py` | 536 | core/ui_tree.py — the screen as structure, not as pixels. | test_suite_providers, test_ui_action, test_ui_atspi, test_ui_control_action, test_ui_tree |
+| `ui_tree.py` | 536 | core/ui_tree.py — the screen as structure, not as pixels. | test_suite_providers, test_ui_action, test_ui_atspi, test_ui_control_action, test_ui_tree, test_verify_atspi |
 | `ui_windows.py` | 451 | core/ui_windows.py — the Windows side: UI Automation, without moving the mouse. | test_ui_bridge, test_ui_control_action |
 | `undo.py` | 365 | core/undo.py — one shared undo stack for every action that changes state. | test_bugfix_pass, test_file_controller_hardening, test_file_processor_undo, test_mute_state, test_suite_providers, test_suite_safety, test_tool_contract, test_unified_undo |
 | `undo_windows.py` | 429 | Windows handle-relative undo primitives. | test_unified_undo |
@@ -220,7 +220,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 38 modules, 11,858 lines
+## `scripts/` — 39 modules, 11,924 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -257,13 +257,14 @@ edit the module docstring instead and run it again.
 | `upstream_sync.py` | 982 | Compare upstream Mark with Ultron and say, in plain words, what moved and what needs a decision. | test_glossary, test_upstream_sync |
 | `verify.py` | 237 | Offline migration verification; never starts a voice session or contacts a provider. | test_boot_guard, test_dependency_policy, test_health_center, test_local_ocr, test_mental, test_metacog, test_schedule_packs, test_self_change, test_shipping, test_suite_algorithms, test_suite_safety, test_verify_script, test_web_platforms, test_workflow_hygiene |
 | `verify_all.py` | 135 | Every capability check, one table, one verdict. | test_suite_algorithms, test_suite_safety |
+| `verify_atspi.py` | 66 | Read-only diagnostic for ULTRON's optional native Linux AT-SPI bridge. | test_verify_atspi |
 | `verify_audio.py` | 140 | Microphone and speaker, driven the way the app drives them. | test_suite_algorithms |
 | `verify_browser.py` | 218 | A real browser, on a real page, through the real engine. | test_suite_algorithms |
 | `verify_capture.py` | 101 | Can this machine see, hear and speak? Ask it, do not assume. | test_suite_algorithms |
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 139 modules, 38,542 lines
+## `tests/` — 140 modules, 38,621 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -390,7 +391,7 @@ edit the module docstring instead and run it again.
 | `test_triggers.py` | 277 | Every tool has a condition, the model reads it, and calls are counted. | test_triggers |
 | `test_tts_fallback.py` | 119 | TTS fallback tests: cloud/neural failures must not silence system speech. | — |
 | `test_ui_action.py` | 408 | tests/test_ui_action.py — acting on a ref, and refusing when you must not. | test_ui_action |
-| `test_ui_atspi.py` | 303 | The Linux AT-SPI adapter is optional, semantic and safe by default. | — |
+| `test_ui_atspi.py` | 325 | The Linux AT-SPI adapter is optional, semantic and safe by default. | — |
 | `test_ui_bridge.py` | 142 | The accessibility bridge must never advertise a backend it cannot drive. | — |
 | `test_ui_control_action.py` | 281 | tests/test_ui_control_action.py — the tool the model actually calls. | test_ui_control_action |
 | `test_ui_ladder.py` | 329 | tests/test_ui_ladder.py — the answer to "what if there is no button tree". | test_ui_ladder |
@@ -399,6 +400,7 @@ edit the module docstring instead and run it again.
 | `test_unified_undo.py` | 632 | Tests for Issue #5: one unified `undo` command across all write tools and plugins. | — |
 | `test_update_releases.py` | 161 | Offline tests for release-manifest verification and local update-channel policy. | — |
 | `test_upstream_sync.py` | 1,651 | `scripts/upstream_sync.py`: it says truthfully what upstream Mark changed, and it changes nothing. | — |
+| `test_verify_atspi.py` | 57 | **no docstring** | — |
 | `test_verify_script.py` | 247 | `scripts/verify.py`: it catches what the suite leaves behind, and it does only its job. | — |
 | `test_video_player.py` | 33 | Malformed model arguments must fail closed rather than crash video playback. | — |
 | `test_wake_word.py` | 178 | `core/wake_word.py`: one "Hey Jarvis" is one wake, and going to sleep forgets what was heard before. | — |
@@ -415,4 +417,5 @@ Upstream MARK modules with no docstring or no test here. They are listed so the 
 - core/platform_support.py: no test that names it
 - core/viseme.py: no test that names it
 - actions/github_repo_scout.py: no test that names it
+- tests/test_verify_atspi.py: no docstring
 
