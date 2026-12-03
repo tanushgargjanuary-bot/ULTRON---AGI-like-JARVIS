@@ -216,10 +216,10 @@ def _open_parent(path: Path) -> _HANDLE:
 
 
 def _open_parent_for_rename(path: Path) -> _HANDLE:
-    # FILE_RENAME_INFO_EX performs its own relative open. Keep this directory
-    # handle to TRAVERSE/READ_ATTRIBUTES so that open does not share-conflict
-    # with the kernel's FILE_WRITE_DATA request for the destination entry.
-    access = _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+    # FILE_RENAME_INFO_EX resolves the relative destination through this
+    # directory handle. Windows requires FILE_ADD_FILE on that handle to
+    # create the destination directory entry; TRAVERSE alone is insufficient.
+    access = _FILE_ADD_FILE | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
     return _open_parent_with_access(path, access)
 
 
