@@ -39,7 +39,6 @@ def register_metacog_tools(
     knowledge=None,
     pack_directory=None,
     available_tools=None,
-    on_change=None,
 ) -> None:
     """Attach the metacognitive tools. Idempotent: a second call does nothing."""
     if registry.get("calibration_report"):
@@ -299,7 +298,7 @@ def register_metacog_tools(
     @register(
         "build_meta_tool",
         "Use it when the owner has reviewed a buildable radar candidate and its exact proposed pack. "
-        "Installs a read-only JSON skill recipe only; the full pack is shown for approval before saving.",
+        "Installs a read-only JSON skill recipe in local state only; the full pack is shown for approval. It does not invoke GitHub shipping.",
         {
             "candidate_id": {"type": "string"},
             "pack": {
@@ -373,12 +372,6 @@ def register_metacog_tools(
         if not installed["ok"]:
             return ToolResult(False, output=installed["note"], error=installed["note"],
                               data=installed)
-        notification_error = None
-        if on_change is not None:
-            try:
-                on_change(f"added meta-tool skill pack '{installed['id']}'")
-            except (OSError, ValueError, RuntimeError) as error:
-                notification_error = str(error)[:300]
         data = {
             "installed": True,
             "id": installed["id"],
@@ -387,6 +380,7 @@ def register_metacog_tools(
             "confidence_lower_bound": candidate["confidence_lower_bound"],
             "code_generated": False,
             "read_only": True,
-            "notification_error": notification_error,
+            "scope": "local_state_only",
+            "shipped_to_github": False,
         }
         return ToolResult(True, output=_json(data), data=data)
