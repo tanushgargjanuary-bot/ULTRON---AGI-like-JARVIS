@@ -133,7 +133,7 @@ jobs:
           python scripts/proof_gate.py --only browser --json verification/proof-gate-browser.json 2>&1 | tee verification/proof-gate-browser.txt || status=$?
           {
             echo "### Browser proof — headless Chromium"
-            echo '\`\`\`'
+            echo "<pre>"
             tail -n 20 verification/proof-gate-browser.txt
             echo '\`\`\`'
           } >> "$GITHUB_STEP_SUMMARY"
