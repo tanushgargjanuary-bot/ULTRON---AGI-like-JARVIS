@@ -281,10 +281,14 @@ class AtspiAdapter:
                 labels = {label for _, label in rows}
                 if "toggle" in labels:
                     wanted = {"toggle"}
-                elif _state(control, self._module(), "STATE_CHECKED", False):
-                    wanted = {"uncheck"}
                 else:
-                    wanted = {"check"}
+                    checked = _state(control, self._module(), "STATE_CHECKED", None)
+                    if checked is None:
+                        raise ui_error(
+                            "UNSUPPORTED_ACTION",
+                            "the current checked state is unavailable; refusing to guess",
+                        )
+                    wanted = {"uncheck"} if checked else {"check"}
             else:
                 wanted = {
                     "click": {"click", "press", "activate"},
