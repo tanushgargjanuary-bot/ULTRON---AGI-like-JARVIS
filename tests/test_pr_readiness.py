@@ -12,42 +12,55 @@ class PullRequestReadinessTests(unittest.TestCase):
         self.pr = {
             "number": 7, "state": "OPEN", "isDraft": False,
             "mergeable": "MERGEABLE", "baseRefName": "main",
-            "headRefName": "feature/test", "headRefOid": "abc123",
-            "reviewDecision": "APPROVED", "url": "https://example.invalid/pr/7",
+            "baseRefOid": "base123", "headRefName": "feature/test",
+            "headRefOid": "abc123", "reviewDecision": "APPROVED",
+            "url": "https://example.invalid/pr/7",
         }
         self.checks = [
             {"name": name, "state": "SUCCESS", "bucket": "pass",
              "link": f"https://github.com/org/repo/actions/runs/{index}"}
             for index, name in enumerate(pr_readiness.REQUIRED_CHECKS, 10)
         ]
-        self.gh = lambda *args: self.pr if args[0:2] == ("pr", "view") else self.checks
 
-    def test_ready_requires_all_three_required_checks_and_current_map(self):
+    def gh(self, *args):
+        return self.pr if args[0:2] == ("pr", "view") else self.checks
+
+    def git(self, args, **_kwargs):
+        output = {
+            ("git", "rev-parse", "HEAD"): "abc123\n",
+            ("git", "rev-parse", "origin/main"): "base123\n",
+        }.get(tuple(args), "")
+        return mock.Mock(returncode=0, stdout=output, stderr="")
+
+    def audit(self):
         with mock.patch.object(pr_readiness, "gh_json", side_effect=self.gh), \
              mock.patch.object(pr_readiness, "map_is_current", return_value=(True, "current")), \
-             mock.patch.object(pr_readiness, "command", return_value=mock.Mock(returncode=0, stdout="", stderr="")):
-            result = pr_readiness.audit(7)
+             mock.patch.object(pr_readiness, "command", side_effect=self.git):
+            return pr_readiness.audit(7)
+
+    def test_ready_requires_all_checks_and_exact_local_shas(self):
+        result = self.audit()
         self.assertTrue(result["ready"])
         self.assertEqual(result["head_sha"], "abc123")
-        self.assertEqual(sum(item["status"] == "PASS" for item in result["findings"]), 5)
+        self.assertEqual(sum(item["status"] == "PASS" for item in result["findings"]), 7)
 
     def test_missing_platform_check_is_pending_not_passed(self):
         self.checks.pop()
-        with mock.patch.object(pr_readiness, "gh_json", side_effect=self.gh), \
-             mock.patch.object(pr_readiness, "map_is_current", return_value=(True, "current")), \
-             mock.patch.object(pr_readiness, "command", return_value=mock.Mock(returncode=0, stdout="", stderr="")):
-            result = pr_readiness.audit(7)
+        result = self.audit()
         self.assertFalse(result["ready"])
         self.assertTrue(any(item["title"] == pr_readiness.REQUIRED_CHECKS[-1]
                             and item["status"] == "PENDING" for item in result["findings"]))
 
     def test_skipped_required_check_is_a_blocker(self):
         self.checks[0]["state"] = "SKIPPED"
-        self.checks[0]["bucket"] = "pass"
-        with mock.patch.object(pr_readiness, "gh_json", side_effect=self.gh), \
-             mock.patch.object(pr_readiness, "map_is_current", return_value=(True, "current")), \
-             mock.patch.object(pr_readiness, "command", return_value=mock.Mock(returncode=0, stdout="", stderr="")):
-            result = pr_readiness.audit(7)
+        result = self.audit()
+        self.assertFalse(result["ready"])
+        self.assertTrue(any(item["title"] == pr_readiness.REQUIRED_CHECKS[0]
+                            and item["status"] == "BLOCK" for item in result["findings"]))
+
+    def test_failed_state_cannot_pass_from_an_inconsistent_bucket(self):
+        self.checks[0]["state"] = "FAILURE"
+        result = self.audit()
         self.assertFalse(result["ready"])
         self.assertTrue(any(item["title"] == pr_readiness.REQUIRED_CHECKS[0]
                             and item["status"] == "BLOCK" for item in result["findings"]))
@@ -56,14 +69,25 @@ class PullRequestReadinessTests(unittest.TestCase):
         self.pr["mergeable"] = "CONFLICTING"
         with mock.patch.object(pr_readiness, "gh_json", side_effect=self.gh), \
              mock.patch.object(pr_readiness, "map_is_current", return_value=(False, "stale")), \
-             mock.patch.object(pr_readiness, "command", return_value=mock.Mock(returncode=0, stdout="", stderr="")):
+             mock.patch.object(pr_readiness, "command", side_effect=self.git):
             result = pr_readiness.audit(7)
         self.assertFalse(result["ready"])
         titles = {item["title"] for item in result["findings"] if item["status"] == "BLOCK"}
         self.assertIn("Mergeability", titles)
         self.assertIn("Generated module map", titles)
 
-    def test_rerun_targets_only_failed_actions_runs(self):
+    def test_wrong_local_head_blocks_audit(self):
+        with mock.patch.object(pr_readiness, "gh_json", side_effect=self.gh), \
+             mock.patch.object(pr_readiness, "map_is_current", return_value=(True, "current")), \
+             mock.patch.object(pr_readiness, "command", side_effect=lambda args, **kwargs:
+                 mock.Mock(returncode=0, stdout="wrong\n" if args[-1] == "HEAD" else "base123\n",
+                           stderr="")):
+            result = pr_readiness.audit(7)
+        self.assertFalse(result["ready"])
+        self.assertTrue(any(item["title"] == "Local checkout"
+                            and item["status"] == "BLOCK" for item in result["findings"]))
+
+    def test_rerun_targets_only_failed_actions_runs_once_per_run_id(self):
         report = {"checks": [
             {"bucket": "pass", "link": "https://github.com/o/r/actions/runs/1"},
             {"bucket": "fail", "link": "https://github.com/o/r/actions/runs/2"},
@@ -72,7 +96,7 @@ class PullRequestReadinessTests(unittest.TestCase):
         ]}
         with mock.patch.object(pr_readiness, "command",
                                return_value=mock.Mock(returncode=0, stdout="", stderr="")) as run:
-            result = pr_readiness.rerun_failed(7, report)
+            result = pr_readiness.rerun_failed(report)
         self.assertEqual(result, ["REQUESTED 2"])
         run.assert_called_once_with(["gh", "run", "rerun", "2", "--failed"])
 
