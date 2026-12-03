@@ -25,6 +25,7 @@ Implemented on `phase2/meta-tool-opportunity-radar`:
 - `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and heuristic priority score, not claimed ROI.
 - `build_meta_tool` recomputes current evidence, validates the exact JSON recipe, and installs only reviewed read-only skill packs after the existing approval gate. Installation is local-only; no source generation or GitHub auto-ship.
 - Variable-argument tools, write-capable tools and sequences without reviewed static templates are not auto-built; they return blockers.
+**Guide:** [META_TOOL_RADAR.md](META_TOOL_RADAR.md)
 - Unit and service integration tests cover storage/privacy, attempts vs successes, thresholds, duplicate suppression, all reviewed static templates, altered-pack rejection, approval denial, preview exclusion, resumed plans and skipped failures.
 
 ### Verification — exact tested head
