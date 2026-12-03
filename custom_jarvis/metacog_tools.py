@@ -260,7 +260,7 @@ def register_metacog_tools(
         {"limit": {"type": "integer"}},
         [],
     )
-    def meta_tool_opportunities(limit: int = 10) -> ToolResult:
+    def meta_tool_opportunities(limit: int = 5) -> ToolResult:
         if knowledge is None:
             return ToolResult(False, error="Workflow-pattern storage is not connected.")
         from custom_jarvis.meta_tool_radar import find_opportunities, make_pack
@@ -376,7 +376,9 @@ def register_metacog_tools(
             "installed": True,
             "id": installed["id"],
             "steps": len(expected_pack["steps"]),
+            "observed_attempts": candidate["attempts"],
             "observed_successful_repeats": candidate["successful_repeats"],
+            "observed_success_rate": candidate["success_rate"],
             "confidence_lower_bound": candidate["confidence_lower_bound"],
             "code_generated": False,
             "read_only": True,
