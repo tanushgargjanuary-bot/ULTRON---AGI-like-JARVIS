@@ -117,7 +117,7 @@ class KnowledgeStore:
         for index, raw in enumerate(raw_names):
             name = str(raw or "").strip()[:60]
             if not name.isascii() or not name.isidentifier():
-                continue
+                break
             try:
                 elapsed = float(supplied_durations[index]) if index < len(supplied_durations) else 0.0
             except (TypeError, ValueError, OverflowError):
@@ -141,9 +141,10 @@ class KnowledgeStore:
                 seconds = sum(elapsed[start:start + size]) if succeeded else 0.0
                 if encoded in patterns:
                     previous_success, previous_seconds = patterns[encoded]
+                    combined_success = previous_success and succeeded
                     patterns[encoded] = (
-                        previous_success and succeeded,
-                        max(previous_seconds, seconds),
+                        combined_success,
+                        max(previous_seconds, seconds) if combined_success else 0.0,
                     )
                 else:
                     patterns[encoded] = (succeeded, seconds)
