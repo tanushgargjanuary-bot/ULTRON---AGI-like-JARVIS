@@ -14,7 +14,9 @@ Two faults:
 from __future__ import annotations
 
 import importlib.util
+from contextlib import redirect_stdout
 import inspect
+import io
 import os
 import subprocess
 import sys
@@ -151,7 +153,7 @@ class ParallelVerification(unittest.TestCase):
     def test_regression_and_stress_start_concurrently(self):
         barrier = threading.Barrier(2)
         stress_result = subprocess.CompletedProcess(
-            args=["stress"], returncode=0, stdout='{"scenarios_passed": 1000}\\n', stderr=""
+            args=["stress"], returncode=0, stdout='{"scenarios_passed": 1000}\n', stderr=""
         )
 
         def regression(*_args):
@@ -162,9 +164,13 @@ class ParallelVerification(unittest.TestCase):
             barrier.wait(timeout=5)
             return stress_result
 
+        output = io.StringIO()
         with mock.patch.object(verify, "_run_regression_suite", side_effect=regression):
             with mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
-                self.assertEqual(verify._run_regression_and_stress(2, {}), (0, 0))
+                with redirect_stdout(output):
+                    self.assertEqual(verify._run_regression_and_stress(2, {}), (0, 0))
+        self.assertIn("\n=== 1,000 offline stress scenarios", output.getvalue())
+        self.assertNotIn("\\n===", output.getvalue())
 
     def test_both_failure_statuses_are_preserved(self):
         barrier = threading.Barrier(2)
