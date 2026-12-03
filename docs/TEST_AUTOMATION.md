@@ -91,6 +91,21 @@ First run on GitHub, 2026-11-27 (run 46031967963): green. Rust 1.100.0 on the `w
 
 `tests/test_native_build_check.py` holds the workflow to what it says, and holds the lock file and the ring header to the manifest and to the Python reader, so that a drift fails the fast gate in seconds and not after a Windows build.
 
+
+## PR readiness coordinator
+
+For repeated promotion checks, use:
+
+    python scripts/pr_readiness.py <PR_NUMBER>
+
+It reads the PR's state, base, mergeability, review decision and check results through the authenticated GitHub CLI. It also compares the generated module map and runs a local whitespace check. Output is JSON and the command exits non-zero unless all three required checks pass on the PR. Run it from a clean checkout of the exact PR head with `origin/main` available; it does not fetch, edit source, approve, or merge.
+
+To retry only failed/cancelled Actions jobs after inspecting the report:
+
+    python scripts/pr_readiness.py <PR_NUMBER> --rerun-failed
+
+This option requires GitHub Actions write permission. It deduplicates by Actions run ID and uses `gh run rerun --failed`; it does not restart passing jobs or dispatch a new full workflow. It cannot repair source-code failures; those remain engineering tasks. Missing checks and skipped required checks are not passes.
+
 ## Local use
 
 Run the quick preflight before committing or pushing:
