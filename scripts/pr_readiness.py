@@ -1,8 +1,8 @@
-"""Audit a pull request's promotion readiness without merging or guessing.
+"""Audit one PR's promotion readiness; never merge or guess.
 
 Run: python scripts/pr_readiness.py <PR_NUMBER>
-Optional: --rerun-failed retries only failed/cancelled Actions runs after the report.
-Requires GitHub CLI authentication and read access. Reruns require Actions write access.
+Optional: --rerun-failed retries only failed/cancelled Actions jobs after the report.
+Requires authenticated GitHub CLI. Reruns require Actions write permission.
 """
 from __future__ import annotations
 
@@ -32,11 +32,9 @@ class Finding:
 
 
 def command(args: list[str], *, cwd: Path = ROOT) -> subprocess.CompletedProcess[str]:
-    """Run a command without a shell; preserve stderr for actionable failures."""
-    return subprocess.run(
-        args, cwd=cwd, text=True, encoding="utf-8", errors="replace",
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=False,
-    )
+    return subprocess.run(args, cwd=cwd, text=True, encoding="utf-8",
+                          errors="replace", stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, check=False)
 
 
 def gh_json(*args: str) -> Any:
@@ -50,72 +48,106 @@ def gh_json(*args: str) -> Any:
 
 
 def map_is_current() -> tuple[bool, str]:
-    """Compare the committed module map with the generator's in-memory output."""
     try:
         from scripts.map import report
         generated, problems = report()
         current = (ROOT / "docs" / "MAP.md").read_text(encoding="utf-8")
     except (OSError, ImportError, ValueError) as error:
         return False, f"could not calculate generated map: {error}"
-    expected = generated + "\n"
     if problems:
         return False, f"module map reports {len(problems)} organisation gap(s)"
-    return current == expected, "docs/MAP.md matches scripts/map.py" if current == expected else "docs/MAP.md is stale; run python scripts/map.py --write"
+    current_map = generated + "\n"
+    if current != current_map:
+        return False, "docs/MAP.md is stale; run python scripts/map.py --write"
+    return True, "docs/MAP.md matches scripts/map.py"
+
+
+def _pr_findings(pr: dict) -> list[Finding]:
+    findings = []
+    expected = (
+        ("state", "OPEN", "PR state"),
+        ("baseRefName", "main", "Base branch"),
+    )
+    for field, value, title in expected:
+        if pr.get(field) != value:
+            findings.append(Finding("BLOCK", title, f"Expected {value}, got {pr.get(field)}"))
+    if pr.get("isDraft"):
+        findings.append(Finding("BLOCK", "Draft status", "PR is still a draft"))
+    if pr.get("mergeable") not in (True, "MERGEABLE"):
+        findings.append(Finding("BLOCK", "Mergeability",
+                                f"GitHub reports mergeability as {pr.get('mergeable')}"))
+    if pr.get("reviewDecision") in ("CHANGES_REQUESTED", "REVIEW_REQUIRED"):
+        findings.append(Finding("BLOCK", "Review decision", str(pr["reviewDecision"])))
+    return findings
+
+
+def _check_result(name: str, matches: list[dict]) -> Finding:
+    if not matches:
+        return Finding("PENDING", name, "No result attached to this PR head")
+    latest = matches[-1]
+    state = str(latest.get("state", "UNKNOWN")).upper()
+    bucket = str(latest.get("bucket", "")).lower()
+    url = str(latest.get("link") or "")
+    if state == "SKIPPED":
+        return Finding("BLOCK", name, "Required check was skipped", url)
+    if state in ("SUCCESS", "NEUTRAL") and bucket == "pass":
+        return Finding("PASS", name, state, url)
+    failures = ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED")
+    if bucket in ("fail", "cancel") or state in failures:
+        return Finding("BLOCK", name, state, url)
+    return Finding("PENDING", name, state, url)
+
+
+def _check_findings(checks: list[dict]) -> list[Finding]:
+    by_name: dict[str, list[dict]] = {}
+    for check in checks:
+        by_name.setdefault(str(check.get("name", "")), []).append(check)
+    return [_check_result(name, by_name.get(name, [])) for name in REQUIRED_CHECKS]
+
+
+def _local_findings(pr: dict) -> list[Finding]:
+    findings = []
+    head = command(["git", "rev-parse", "HEAD"])
+    local_head = head.stdout.strip()
+    head_matches = head.returncode == 0 and local_head == pr.get("headRefOid")
+    if head_matches:
+        findings.append(Finding("PASS", "Local checkout", f"HEAD is {local_head}"))
+    else:
+        findings.append(Finding("BLOCK", "Local checkout",
+                                f"Expected PR head {pr.get('headRefOid')}, got {local_head or 'unavailable'}"))
+
+    base = command(["git", "rev-parse", "origin/main"])
+    local_base = base.stdout.strip()
+    base_matches = base.returncode == 0 and local_base == pr.get("baseRefOid")
+    if base_matches:
+        findings.append(Finding("PASS", "Base checkout", f"origin/main is {local_base}"))
+    else:
+        findings.append(Finding("BLOCK", "Base checkout",
+                                f"Expected PR base {pr.get('baseRefOid')}, got {local_base or 'unavailable'}; fetch main"))
+
+    current, detail = map_is_current()
+    findings.append(Finding("PASS" if current else "BLOCK", "Generated module map", detail))
+    if head_matches and base_matches:
+        diff = command(["git", "diff", "--check", "origin/main...HEAD"])
+        if diff.returncode:
+            findings.append(Finding("BLOCK", "Whitespace/conflict markers",
+                                    diff.stdout + diff.stderr))
+        else:
+            findings.append(Finding("PASS", "Whitespace/conflict markers",
+                                    "git diff --check passed"))
+    return findings
 
 
 def audit(pr_number: int) -> dict[str, Any]:
-    """Collect PR metadata and check states for one immutable head SHA."""
     pr = gh_json(
         "pr", "view", str(pr_number), "--json",
-        "number,state,isDraft,mergeable,baseRefName,headRefName,headRefOid,reviewDecision,url",
+        "number,state,isDraft,mergeable,baseRefName,baseRefOid,headRefName,headRefOid,reviewDecision,url",
     )
     checks = gh_json(
         "pr", "checks", str(pr_number), "--json",
         "name,state,bucket,link,workflow,startedAt,completedAt",
     )
-    findings: list[Finding] = []
-    if pr.get("state") != "OPEN":
-        findings.append(Finding("BLOCK", "PR state", f"Expected OPEN, got {pr.get('state')}"))
-    if pr.get("isDraft"):
-        findings.append(Finding("BLOCK", "Draft status", "PR is still a draft"))
-    if pr.get("baseRefName") != "main":
-        findings.append(Finding("BLOCK", "Base branch", f"Expected main, got {pr.get('baseRefName')}"))
-    if pr.get("mergeable") not in (True, "MERGEABLE"):
-        findings.append(Finding("BLOCK", "Mergeability", f"GitHub reports mergeability as {pr.get('mergeable')}"))
-    if pr.get("reviewDecision") in ("CHANGES_REQUESTED", "REVIEW_REQUIRED"):
-        findings.append(Finding("BLOCK", "Review decision", str(pr["reviewDecision"])))
-
-    by_name: dict[str, list[dict[str, Any]]] = {}
-    for check in checks:
-        by_name.setdefault(str(check.get("name", "")), []).append(check)
-    for required in REQUIRED_CHECKS:
-        matches = by_name.get(required, [])
-        if not matches:
-            findings.append(Finding("PENDING", required, "No result attached to this PR head"))
-            continue
-        latest = matches[-1]
-        state = str(latest.get("state", "UNKNOWN")).upper()
-        bucket = str(latest.get("bucket", "")).lower()
-        url = str(latest.get("link") or "")
-        if bucket == "pass" or state in ("SUCCESS", "NEUTRAL", "SKIPPED"):
-            # SKIPPED is not evidence for a required platform test.
-            if state == "SKIPPED":
-                findings.append(Finding("BLOCK", required, "Required check was skipped", url))
-            else:
-                findings.append(Finding("PASS", required, state, url))
-        elif bucket in ("fail", "cancel") or state in ("FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED"):
-            findings.append(Finding("BLOCK", required, state, url))
-        else:
-            findings.append(Finding("PENDING", required, state, url))
-
-    current, map_detail = map_is_current()
-    findings.append(Finding("PASS" if current else "BLOCK", "Generated module map", map_detail))
-    diff = command(["git", "diff", "--check", "origin/main...HEAD"])
-    if diff.returncode:
-        findings.append(Finding("BLOCK", "Whitespace/conflict markers", diff.stdout + diff.stderr))
-    else:
-        findings.append(Finding("PASS", "Whitespace/conflict markers", "git diff --check passed"))
-
+    findings = _pr_findings(pr) + _check_findings(checks) + _local_findings(pr)
     return {
         "pr": pr,
         "head_sha": pr.get("headRefOid"),
@@ -125,16 +157,15 @@ def audit(pr_number: int) -> dict[str, Any]:
     }
 
 
-def rerun_failed(pr_number: int, report: dict[str, Any]) -> list[str]:
-    """Retry only completed failed/cancelled runs; never dispatch duplicate full workflows."""
-    urls = []
+def rerun_failed(report: dict[str, Any]) -> list[str]:
+    """Retry only failed/cancelled runs; passing jobs are never restarted."""
+    requested = []
     seen: set[str] = set()
     for check in report["checks"]:
         bucket = str(check.get("bucket", "")).lower()
         link = str(check.get("link") or "")
         if bucket not in ("fail", "cancel") or not link:
             continue
-        # A check link may be a job URL. Extract only a numeric Actions run ID.
         match = re.search(r"/actions/runs/(\d+)", link)
         if not match:
             continue
@@ -144,22 +175,22 @@ def rerun_failed(pr_number: int, report: dict[str, Any]) -> list[str]:
         seen.add(run_id)
         result = command(["gh", "run", "rerun", run_id, "--failed"])
         if result.returncode:
-            urls.append(f"FAILED {run_id}: {result.stderr.strip()}")
+            requested.append(f"FAILED {run_id}: {result.stderr.strip()}")
         else:
-            urls.append(f"REQUESTED {run_id}")
-    return urls
+            requested.append(f"REQUESTED {run_id}")
+    return requested
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pr", type=int, help="pull request number")
     parser.add_argument("--rerun-failed", action="store_true",
-                        help="retry only failed/cancelled jobs after auditing; never rerun passing jobs")
+                        help="retry only failed/cancelled jobs after auditing")
     args = parser.parse_args(argv)
     try:
         report = audit(args.pr)
         if args.rerun_failed:
-            report["reruns"] = rerun_failed(args.pr, report)
+            report["reruns"] = rerun_failed(report)
         print(json.dumps(report, indent=2, sort_keys=True))
         return 0 if report["ready"] else 1
     except (RuntimeError, OSError) as error:
