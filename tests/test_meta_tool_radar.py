@@ -142,6 +142,16 @@ class OpportunityDetection(unittest.TestCase):
         self.assertFalse(rows[0]["buildable"])
         self.assertTrue(any("repeats" in item for item in rows[0]["blockers"]))
 
+    def test_builder_rejects_inconsistent_success_evidence(self):
+        candidate = find_opportunities(
+            [self.row(["background_status", "vision_capability_status"])],
+            self.AVAILABLE,
+            skills=[],
+        )[0]
+        candidate["attempts"] = 2
+        with self.assertRaises(ValueError):
+            make_pack(candidate, self.AVAILABLE)
+
     def test_candidate_identity_cannot_be_rewritten(self):
         candidate = find_opportunities(
             [self.row(["background_status", "vision_capability_status"])],
