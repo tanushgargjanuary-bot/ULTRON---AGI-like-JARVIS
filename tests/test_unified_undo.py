@@ -475,5 +475,51 @@ class ReminderMonitorAndPluginsUndoTests(_UndoBase):
             self.assertEqual(mm.load_memory()["notes"]["city"]["value"], "Mumbai")
 
 
+class HandleRelativeUndoRaceTests(_UndoBase):
+    def _replace_parent_after_check(self, parent: Path, moved: Path, target_name: str):
+        def swap(_target, _operation):
+            parent.rename(moved)
+            parent.mkdir()
+            (parent / target_name).write_text("outside sentinel", encoding="utf-8")
+        return swap
+
+    def test_parent_swap_before_unlink_cannot_redirect_outside(self):
+        parent = self.root / "parent"
+        moved = self.root / "parent-original"
+        parent.mkdir()
+        target = parent / "target.txt"
+        target.write_text("tool output", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        self.assertTrue(undo.push_file_write_undo("create target", target, before))
+
+        hook = self._replace_parent_after_check(parent, moved, target.name)
+        with mock.patch.object(undo, "_before_destructive", side_effect=hook):
+            result = undo.undo_command()
+
+        self.assertTrue(result.startswith("Undone:"))
+        self.assertFalse((moved / target.name).exists())
+        self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+
+    def test_parent_swap_before_replace_cannot_redirect_outside(self):
+        parent = self.root / "parent"
+        moved = self.root / "parent-original"
+        parent.mkdir()
+        target = parent / "target.txt"
+        target.write_text("before", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        target.write_text("tool output", encoding="utf-8")
+        self.assertTrue(undo.push_file_write_undo("edit target", target, before))
+
+        hook = self._replace_parent_after_check(parent, moved, target.name)
+        with mock.patch.object(undo, "_before_destructive", side_effect=hook):
+            result = undo.undo_command()
+
+        self.assertTrue(result.startswith("Undone:"))
+        self.assertEqual((moved / target.name).read_text(encoding="utf-8"), "before")
+        self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+
+
 if __name__ == "__main__":
     unittest.main()
