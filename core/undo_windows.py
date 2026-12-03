@@ -95,6 +95,7 @@ class _DispositionInfo(ctypes.Structure):
 class _RenameInfo(ctypes.Structure):
     _fields_ = [
         ("Flags", wintypes.DWORD),
+        ("ReplaceIfExists", ctypes.c_ubyte),
         ("RootDirectory", _HANDLE),
         ("FileNameLength", wintypes.DWORD),
         ("FileName", wintypes.WCHAR * 1),
