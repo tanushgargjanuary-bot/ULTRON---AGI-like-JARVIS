@@ -31,6 +31,27 @@ class WorkflowPatternStorage(unittest.TestCase):
         self.assertEqual(row["average_seconds"], 0.5)
         self.assertFalse({"goal", "arguments", "output", "path"} & set(row))
 
+    def test_invalid_name_breaks_sequence_instead_of_bridging_it(self):
+        self.store.observe_workflow(
+            ["background_status", "vision_capability_status", "../secret", "ship_status"]
+        )
+        rows = self.store.workflow_patterns()
+        self.assertEqual([row["tools"] for row in rows],
+                         [["background_status", "vision_capability_status"]])
+
+    def test_mixed_duplicate_occurrences_do_not_keep_success_time(self):
+        self.store.observe_workflow(
+            ["background_status", "vision_capability_status",
+             "background_status", "vision_capability_status"],
+            [0.1, 0.2, 0.3, 0.4],
+            [True, True, True, False],
+        )
+        row = next(item for item in self.store.workflow_patterns()
+                   if item["tools"] == ["background_status", "vision_capability_status"])
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
+        self.assertEqual(row["average_seconds"], 0.0)
+
     def test_same_pattern_counts_once_inside_one_plan(self):
         self.store.observe_workflow(
             ["background_status", "vision_capability_status",
