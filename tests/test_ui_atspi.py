@@ -165,7 +165,9 @@ class AvailabilityTests(unittest.TestCase):
 
     def test_missing_session_bus_is_not_advertised(self):
         module = fake_module()
-        module.Registry.getDesktop = mock.Mock(side_effect=RuntimeError("no session bus"))
+        module.Registry = SimpleNamespace(
+            getDesktop=mock.Mock(side_effect=RuntimeError("no session bus"))
+        )
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"):
             with mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
                 with mock.patch.dict(sys.modules, {"pyatspi": module}):
