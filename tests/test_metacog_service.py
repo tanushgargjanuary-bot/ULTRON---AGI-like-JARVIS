@@ -76,7 +76,7 @@ class CheckpointControls(Base):
 
 
 class ToolsRegistered(Base):
-    def test_the_eleven_metacognitive_tools_are_there(self):
+    def test_metacognitive_tools_are_registered(self):
         names = {row["name"] for row in self.service.perform("list_tools", {})}
         for expected in ("meta_tool_opportunities", "build_meta_tool",
                          "record_prediction", "resolve_prediction", "open_predictions",
