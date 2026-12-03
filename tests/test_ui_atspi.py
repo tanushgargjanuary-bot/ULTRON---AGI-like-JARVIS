@@ -225,6 +225,28 @@ class SnapshotAndActionTests(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertEqual(self.tree[2].action.calls, [0])
 
+    def test_menu_button_uses_its_published_show_menu_action(self):
+        menu = FakeAccessible("push button", "More",
+                              states={"enabled", "visible", "showing"},
+                              actions=("show menu",))
+        self.tree[1].children.append(menu)
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("More", "click")
+        self.assertTrue(result.ok)
+        self.assertEqual(menu.action.calls, [0])
+
+    def test_expand_uses_the_published_open_action(self):
+        folder = FakeAccessible("tree item", "Folder",
+                                states={"enabled", "visible", "showing"},
+                                actions=("open",))
+        self.tree[1].children.append(folder)
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Folder", "expand")
+        self.assertTrue(result.ok)
+        self.assertEqual(folder.action.calls, [0])
+
     def test_text_entry_uses_editable_text_interface(self):
         session = Session(self.adapter)
         session.observe()
