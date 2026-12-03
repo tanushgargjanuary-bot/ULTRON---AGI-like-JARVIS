@@ -857,6 +857,24 @@ class QuietRamTests(unittest.TestCase):
         self.assertIsNone(result["disk_percent"])
         self.assertIsNone(result["disk_free_gb"])
 
+    def test_system_status_tool_description_mentions_new_metrics(self):
+        root = Path(__file__).resolve().parents[1]
+        tree = ast.parse((root / "main.py").read_text(encoding="utf-8"))
+        declarations = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(getattr(target, "id", "") == "TOOL_DECLARATIONS"
+                    for target in node.targets)
+        )
+        description = next(
+            item["description"] for item in declarations
+            if item.get("name") == "system_status"
+        )
+        self.assertIn("battery charge", description)
+        self.assertIn("root-disk usage", description)
+        self.assertIn("unavailable", description)
+
     def test_proactive_prompt_forbids_ram_nags(self):
         from actions.proactive import ProactiveEngine
 
