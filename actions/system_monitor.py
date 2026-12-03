@@ -3,6 +3,7 @@ System Monitor — background metric checks with voice alert support.
 Zero subprocess calls on all platforms — uses ctypes/pynvml/psutil/wmi only.
 """
 import ctypes
+import os
 import platform
 import time
 
@@ -114,12 +115,36 @@ def _get_cpu_temp() -> float:
     return -1.0
 
 
+def _get_battery_status() -> tuple[float | None, bool | None]:
+    """Return battery charge and AC state; desktop machines report unavailable."""
+    try:
+        battery = psutil.sensors_battery()
+        if battery is None:
+            return None, None
+        percent = round(float(battery.percent), 1)
+        plugged = bool(battery.power_plugged)
+        return percent, plugged
+    except Exception:
+        return None, None
+
+
+def _get_root_disk_status() -> tuple[float | None, float | None]:
+    """Return root-volume usage and free GiB without exposing file names or paths."""
+    try:
+        usage = psutil.disk_usage(os.path.abspath(os.sep))
+        return round(float(usage.percent), 1), round(usage.free / 1024 ** 3, 1)
+    except Exception:
+        return None, None
+
+
 def get_system_status() -> dict:
     """Snapshot of current system metrics for the system_status tool."""
     cpu  = psutil.cpu_percent(interval=0.2)
     ram  = psutil.virtual_memory()
     temp = _get_cpu_temp()
     gpu  = _get_gpu_usage()
+    battery_percent, battery_plugged = _get_battery_status()
+    disk_percent, disk_free_gb = _get_root_disk_status()
 
     boot_time   = psutil.boot_time()
     uptime_secs = time.time() - boot_time
@@ -135,6 +160,10 @@ def get_system_status() -> dict:
         "gpu_percent":   round(gpu,  1) if gpu  >= 0 else None,
         "uptime":        f"{uptime_h}h {uptime_m}m",
         "process_count": len(psutil.pids()),
+        "battery_percent": battery_percent,
+        "battery_plugged": battery_plugged,
+        "disk_percent": disk_percent,
+        "disk_free_gb": disk_free_gb,
     }
 
 
