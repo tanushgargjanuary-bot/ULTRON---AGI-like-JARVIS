@@ -79,6 +79,18 @@ class OpportunityDetection(unittest.TestCase):
             [],
         )
 
+    def test_low_success_rate_is_not_an_opportunity(self):
+        row = {
+            "tools": ["background_status", "vision_capability_status"],
+            "attempts": 5,
+            "successes": 3,
+            "average_seconds": 0.5,
+        }
+        self.assertEqual(
+            find_opportunities([row], self.AVAILABLE, skills=[]),
+            [],
+        )
+
     def test_reports_buildable_read_only_recipe(self):
         rows = find_opportunities(
             [self.row(["background_status", "vision_capability_status"])],
