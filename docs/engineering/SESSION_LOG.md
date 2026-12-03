@@ -1657,3 +1657,12 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Workspace report.** `scripts/agent_workspace.py` was read but not run: no local checkout was mounted and the container could not resolve github.com for cloning. Remote GitHub compare and PR diffs were reviewed; local working-tree state is unknown.
 
 **Next.** Verify post-merge main checks, complete the handoff documentation PR, then build the Meta-Tool Opportunity Radar as a separate feature.
+
+
+## 2026-12-04 — isolated Chromium proof job
+
+**Found.** The main verification workflow deliberately omits Playwright and browser binaries to keep the cross-platform regression jobs lean. As a result, the browser proof claim could not launch a real engine.
+
+**Built.** Added a separate parallel Linux job that installs Playwright + Chromium and runs `proof_gate.py --only browser`. The browser claim now invokes `scripts/verify_browser.py` with a local generated fixture and a bounded timeout. Added tests for pass/fail behavior. No visible browser, user profile, credential or live website is touched.
+
+**Not proven.** CI is pending. This job is independent evidence; the normal Linux/Windows dependency sets remain lean.
