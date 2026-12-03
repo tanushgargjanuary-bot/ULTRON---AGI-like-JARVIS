@@ -182,7 +182,7 @@ def _file_id(info: _ByHandleFileInformation) -> tuple[int, int]:
     return int(info.dwVolumeSerialNumber), index
 
 
-def _open_parent(path: Path) -> _HANDLE:
+def _open_parent_with_access(path: Path, access: int) -> _HANDLE:
     if os.name != "nt":
         raise OSError("Windows handle-relative undo is unavailable on this platform")
     absolute = Path(os.path.abspath(os.fspath(path)))
@@ -190,7 +190,6 @@ def _open_parent(path: Path) -> _HANDLE:
     if not re.fullmatch(r"[A-Za-z]:", drive):
         raise OSError("race-safe undo supports local drive paths only; UNC/device paths are refused")
     root_name = "\\??\\" + absolute.anchor
-    access = _FILE_LIST_DIRECTORY | _FILE_ADD_FILE | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
     options = _FILE_DIRECTORY | _FILE_OPEN_REPARSE | _FILE_SYNCHRONOUS
     current = _open_relative(None, root_name, access, _SHARE_ALL, _FILE_OPEN, options)
     try:
@@ -208,6 +207,19 @@ def _open_parent(path: Path) -> _HANDLE:
     except Exception:
         _close(current)
         raise
+
+
+def _open_parent(path: Path) -> _HANDLE:
+    access = _FILE_LIST_DIRECTORY | _FILE_ADD_FILE | _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+    return _open_parent_with_access(path, access)
+
+
+def _open_parent_for_rename(path: Path) -> _HANDLE:
+    # FILE_RENAME_INFO_EX performs its own relative open. Keep this directory
+    # handle to TRAVERSE/READ_ATTRIBUTES so that open does not share-conflict
+    # with the kernel's FILE_WRITE_DATA request for the destination entry.
+    access = _FILE_TRAVERSE | _FILE_READ_ATTRIBUTES | _SYNCHRONIZE
+    return _open_parent_with_access(path, access)
 
 
 def _require_directory(handle: _HANDLE) -> None:
@@ -356,6 +368,7 @@ def undo_file_write(path: Path, parent_before: tuple[int, int],
     parent = _open_parent(path)
     target = None
     temporary = None
+    rename_parent = None
     renamed = False
     try:
         if _file_id(_info(parent)) != parent_before:
@@ -378,13 +391,17 @@ def undo_file_write(path: Path, parent_before: tuple[int, int],
         options = _FILE_NON_DIRECTORY | _FILE_OPEN_REPARSE | _FILE_SYNCHRONOUS
         temporary = _open_relative(parent, temporary_name, access, 0, _FILE_CREATE, options)
         _write_all(temporary, before)
+        rename_parent = _open_parent_for_rename(path)
+        if _file_id(_info(rename_parent)) != parent_before:
+            return f"Parent directory for '{path.name}' changed; left untouched."
         _before_destructive(path, "replace")
-        _rename_relative(temporary, parent, path.name)
+        _rename_relative(temporary, rename_parent, path.name)
         renamed = True
         return f"Restored the previous contents of '{path.name}'."
     finally:
         if temporary is not None and not renamed:
             _delete_handle(temporary)
         _close(temporary)
+        _close(rename_parent)
         _close(target)
         _close(parent)
