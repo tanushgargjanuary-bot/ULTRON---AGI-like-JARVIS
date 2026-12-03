@@ -834,10 +834,11 @@ class QuietRamTests(unittest.TestCase):
         a, b, c, d = self.snapshot()
         battery = SimpleNamespace(percent=72.4, power_plugged=True)
         disk = SimpleNamespace(percent=81.2, free=25 * 1024**3)
-        with a, b, c, d, patch.object(system_monitor.psutil, "sensors_battery",
-                                     return_value=battery), \\
-             patch.object(system_monitor.psutil, "disk_usage", return_value=disk):
-            result = system_monitor.get_system_status()
+        with a, b, c, d:
+            with patch.object(system_monitor.psutil, "sensors_battery",
+                              return_value=battery), patch.object(
+                    system_monitor.psutil, "disk_usage", return_value=disk):
+                result = system_monitor.get_system_status()
         self.assertEqual(result["battery_percent"], 72.4)
         self.assertIs(result["battery_plugged"], True)
         self.assertEqual(result["disk_percent"], 81.2)
@@ -845,11 +846,12 @@ class QuietRamTests(unittest.TestCase):
 
     def test_system_status_reports_unavailable_battery_and_disk_truthfully(self):
         a, b, c, d = self.snapshot()
-        with a, b, c, d, patch.object(system_monitor.psutil, "sensors_battery",
-                                     return_value=None), \\
-             patch.object(system_monitor.psutil, "disk_usage",
-                          side_effect=OSError("unavailable")):
-            result = system_monitor.get_system_status()
+        with a, b, c, d:
+            with patch.object(system_monitor.psutil, "sensors_battery",
+                              return_value=None), patch.object(
+                    system_monitor.psutil, "disk_usage",
+                    side_effect=OSError("unavailable")):
+                result = system_monitor.get_system_status()
         self.assertIsNone(result["battery_percent"])
         self.assertIsNone(result["battery_plugged"])
         self.assertIsNone(result["disk_percent"])
