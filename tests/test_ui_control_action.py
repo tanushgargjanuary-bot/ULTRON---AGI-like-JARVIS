@@ -245,6 +245,12 @@ class PlatformAdapterSelectionTests(unittest.TestCase):
                     self.assertIs(tool._adapter(), fake)
         self.assertIn("AT-SPI", tool._ADAPTER_REASON)
 
+    def test_atspi_does_not_claim_a_keyboard_fallback(self):
+        fake = FakeAdapter(caps=("atspi",))
+        tool._ADAPTER = fake
+        context = tool._context(tool._session())
+        self.assertFalse(context.keyboard_ready)
+
     def test_windows_still_selects_the_ui_automation_adapter(self):
         fake = FakeAdapter(caps=("uia", "keyboard"))
         with mock.patch.object(tool.platform, "system", return_value="Windows"):
