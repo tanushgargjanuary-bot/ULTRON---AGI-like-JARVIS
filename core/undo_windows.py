@@ -300,11 +300,32 @@ def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     info.FileNameLength = len(encoded)
     ctypes.memmove(ctypes.addressof(buffer) + _RenameInfo.FileName.offset,
                    encoded, len(encoded))
-    if not _KERNEL32.SetFileInformationByHandle(
+    if _KERNEL32.SetFileInformationByHandle(
         source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
     ):
-        error = _win_error()
-        raise OSError(error.errno, f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}") from error
+        return
+
+    error = _win_error()
+    # FileRenameInfoEx (including POSIX semantics) is not accepted by every
+    # Windows filesystem/provider. Match the compatibility strategy used by
+    # Rust's Windows stdlib: retry the legacy class on ERROR_INVALID_PARAMETER.
+    # The fallback still supplies RootDirectory, so destination resolution
+    # remains relative to the pinned directory handle; it never uses a path.
+    if getattr(error, "winerror", None) == 87:
+        info.Flags = _FILE_RENAME_REPLACE
+        if _KERNEL32.SetFileInformationByHandle(
+            source, _FILE_RENAME_INFO, ctypes.cast(buffer, wintypes.LPVOID), size
+        ):
+            return
+        legacy_error = _win_error()
+        raise OSError(
+            legacy_error.errno,
+            f"SetFileInformationByHandle(FileRenameInfo) fallback failed: {legacy_error}",
+        ) from legacy_error
+    raise OSError(
+        error.errno,
+        f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}",
+    ) from error
 
 
 def parent_identity(path: Path) -> tuple[int, int]:
