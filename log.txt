@@ -3954,3 +3954,6 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-03 PR #76 CI optimization: full Linux/Windows run 47126894640 passed on the earlier head (3,162 tests/platform, 1,000 stress scenarios, 15 mutations); Windows verifier fell from ~607s to ~370s (~39% faster) with stress overlapping regression shards. Fixed literal \\n output and added regression coverage. Fast run 47134156786 passed 10/10 checks, 383 Python files, 1,000 stress scenarios, map and Ruff. Final-head Linux/Windows + Reviewdog still required before merge. Linux proof: 24 PROVEN/13 PARTIAL; Windows: 28/9. Owner-machine checks remain open.
+
+
+2026-12-03 PR #76 merged with merge commit 0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44. Final PR run 47134907854 passed Linux and Windows (3,162 tests/platform, 1,000 stress scenarios, 15 mutations/platform); Windows verifier 401.8s vs ~607s baseline (33.8% faster). Fast gates, Reviewdog and archive workflow passed. Post-merge fast passed; main full run 47136874710 pending at this snapshot. Linux optional instrument report: 17 passed, 2 non-blocking failures (no display/PulseAudio), 15 skipped. Windows capability report: 24 passed, 0 failed, 12 skipped. Owner-machine proof remains open.
