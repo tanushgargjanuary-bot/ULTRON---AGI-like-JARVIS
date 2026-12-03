@@ -5,14 +5,14 @@
 ### Active breadth-first work
 
 - [PR #79 — capability matrix and system telemetry](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79) is a draft. Feature code passed full Linux/Windows CI; the latest docs-only follow-up is being rechecked.
-- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a draft. Fast checks passed; Linux full verification passed 3,192 tests, 1,000 stress scenarios and 15 seeded mutations. Windows full verification is in progress.
-- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) is a draft. Fast checks and Linux full verification passed 3,163 tests; Linux `budgets` proof moved to PROVEN. Windows full verification is in progress.
-- [PR #84 — isolated Chromium proof job](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/84) is a draft. It adds a separate Playwright/Chromium proof job and upgrades the browser proof claim to execute a local page. CI is pending.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a draft. Full hosted CI passed: Linux 3,192 tests, Windows 3,192 tests, 1,000 stress scenarios and 15 seeded mutations per OS. Proof: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL.
+- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) is a draft. Full hosted CI passed: Linux 3,163 tests, Windows 3,163 tests, 1,000 stress scenarios and 15 seeded mutations per OS. Linux `budgets` moved to PROVEN; proof: Linux 25 PROVEN / 12 PARTIAL; Windows 28 PROVEN / 9 PARTIAL.
+- [PR #85 — isolated Chromium proof job](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/85) is a draft. It adds a separate Playwright/Chromium proof job and upgrades the browser claim to execute a local page. CI is running.
 - [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks AT-SPI; [issue #82](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/82) tracks lazy audio imports; [issue #84](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/84) tracks browser proof.
 
 ### Highest-priority proof gaps
 
-- Browser proof now has a dedicated headless Chromium job; verify that job before marking the browser claim proven.
+- Browser proof now has a dedicated headless Chromium job; verify it before marking the browser claim proven.
 - Camera proof is skipped because OpenCV is absent; keep it optional and consent-gated.
 - Real-model quality, tool choice and voice-based provider switching require a `--live` run with owner credentials and voice hardware.
 - Microphone/speaker/camera, actual screen capture, UI legibility and interactive desktop behavior still require owner-machine proof.
@@ -25,12 +25,10 @@
 
 **Next actions**
 1. Verify PR #79's latest docs-only Linux/Windows rerun.
-2. Verify PR #81's full Windows run, then run `python scripts/verify_atspi.py` on Omarchy.
-3. Verify PR #83's full Windows run and preserve real audio checks for owner hardware.
-4. Verify PR #84's Chromium job and confirm it reports the browser claim PROVEN.
-5. Add the optional OpenCV camera dependency and preserve consent gates.
-6. Complete Linux AT-SPI, focus-safety and WhatsApp integration.
-7. Schedule owner `--live` model/voice/hardware proof; measure budgets and UI legibility on the actual machine.
+2. Verify PR #85's Chromium job and confirm it reports the browser claim PROVEN.
+3. Add the optional OpenCV camera dependency and preserve consent gates.
+4. Complete Linux AT-SPI, focus-safety and WhatsApp integration.
+5. Schedule owner `--live` model/voice/hardware proof; measure budgets and UI legibility on the actual machine.
 
 ---
 
