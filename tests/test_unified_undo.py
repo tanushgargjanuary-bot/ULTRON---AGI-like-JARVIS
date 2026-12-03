@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 import zipfile
@@ -78,6 +79,56 @@ class UnifiedUndoCoreTests(_UndoBase):
         self.assertFalse(undoable)
         self.assertIsNone(before)
 
+    def test_snapshot_rejects_symlink_target(self):
+        outside = self.root / "outside.txt"
+        outside.write_text("outside", encoding="utf-8")
+        link = self.root / "link.txt"
+        try:
+            link.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable")
+        undoable, before = undo.snapshot_file(link)
+        self.assertFalse(undoable)
+        self.assertIsNone(before)
+
+    def test_undo_refuses_target_replaced_by_symlink(self):
+        target = self.root / "target.txt"
+        outside = self.root / "outside.txt"
+        target.write_text("tool output", encoding="utf-8")
+        outside.write_text("keep me", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        self.assertTrue(undo.push_file_write_undo("write target", target, before))
+        target.unlink()
+        try:
+            target.symlink_to(outside)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable")
+        result = undo.undo_command()
+        self.assertIn("Could not safely undo", result)
+        self.assertEqual(outside.read_text(encoding="utf-8"), "keep me")
+
+    def test_undo_refuses_parent_directory_replaced_by_symlink(self):
+        parent = self.root / "parent"
+        moved = self.root / "parent-moved"
+        outside = self.root / "outside"
+        parent.mkdir()
+        outside.mkdir()
+        target = parent / "target.txt"
+        target.write_text("tool output", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        self.assertTrue(undo.push_file_write_undo("write target", target, before))
+        parent.rename(moved)
+        try:
+            parent.symlink_to(outside, target_is_directory=True)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation is unavailable")
+        result = undo.undo_command()
+        self.assertIn("Could not safely undo", result)
+        self.assertTrue((moved / "target.txt").exists())
+        self.assertFalse((outside / "target.txt").exists())
+
 
 class CodeHelperUndoTests(_UndoBase):
     def test_write_edit_optimize_and_build_are_all_undoable(self):
@@ -107,7 +158,8 @@ class CodeHelperUndoTests(_UndoBase):
                 "description": "set x to 2",
             })
         self.assertEqual(target.read_text(encoding="utf-8"), "x = 2")
-        undo.undo_command()
+        restored = undo.undo_command()
+        self.assertIn("Restored the previous contents", restored)
         self.assertEqual(target.read_text(encoding="utf-8"), "x = 1\n")
 
         fake_opt = SimpleNamespace(
@@ -423,6 +475,131 @@ class ReminderMonitorAndPluginsUndoTests(_UndoBase):
             self.assertEqual(mm.load_memory()["notes"]["city"]["value"], "Pune")
             undo.undo_command()
             self.assertEqual(mm.load_memory()["notes"]["city"]["value"], "Mumbai")
+
+
+class HandleRelativeUndoRaceTests(_UndoBase):
+    def _replace_parent_after_check(self, parent: Path, moved: Path, target_name: str):
+        state = {"swapped": False}
+
+        def swap(_target, _operation):
+            try:
+                parent.rename(moved)
+            except OSError:
+                if os.name != "nt":
+                    raise
+                state["blocked"] = True
+                return
+            state["swapped"] = True
+            parent.mkdir()
+            (parent / target_name).write_text("outside sentinel", encoding="utf-8")
+
+        return swap, state
+
+    def test_parent_swap_before_unlink_cannot_redirect_outside(self):
+        parent = self.root / "parent"
+        moved = self.root / "parent-original"
+        parent.mkdir()
+        target = parent / "target.txt"
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        target.write_text("tool output", encoding="utf-8")
+        self.assertTrue(undo.push_file_write_undo("create target", target, before))
+
+        outside = self.root / "outside"
+        outside.mkdir()
+        outside_target = outside / target.name
+        outside_target.write_text("keep outside", encoding="utf-8")
+        hook, state = self._replace_parent_after_check(parent, moved, target.name)
+        with mock.patch.object(undo, "_before_destructive", side_effect=hook):
+            result = undo.undo_command()
+
+        self.assertTrue(result.startswith("Undone:"))
+        self.assertEqual(outside_target.read_text(encoding="utf-8"), "keep outside")
+        if state["swapped"]:
+            self.assertFalse((moved / target.name).exists())
+            self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+        else:
+            self.assertFalse(target.exists())
+
+    def test_parent_swap_before_replace_cannot_redirect_outside(self):
+        parent = self.root / "parent"
+        moved = self.root / "parent-original"
+        parent.mkdir()
+        target = parent / "target.txt"
+        target.write_text("before", encoding="utf-8")
+        undoable, before = undo.snapshot_file(target)
+        self.assertTrue(undoable)
+        target.write_text("tool output", encoding="utf-8")
+        self.assertTrue(undo.push_file_write_undo("edit target", target, before))
+
+        outside = self.root / "outside"
+        outside.mkdir()
+        outside_target = outside / target.name
+        outside_target.write_text("keep outside", encoding="utf-8")
+        hook, state = self._replace_parent_after_check(parent, moved, target.name)
+        with mock.patch.object(undo, "_before_destructive", side_effect=hook):
+            result = undo.undo_command()
+
+        self.assertTrue(result.startswith("Undone:"))
+        self.assertIn("Restored the previous contents", result)
+        self.assertEqual(outside_target.read_text(encoding="utf-8"), "keep outside")
+        if state["swapped"]:
+            self.assertEqual((moved / target.name).read_text(encoding="utf-8"), "before")
+            self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+        else:
+            self.assertEqual(target.read_text(encoding="utf-8"), "before")
+
+
+class WindowsUndoBackendImportTests(_UndoBase):
+    def test_windows_backend_is_importable_and_fails_closed_off_windows(self):
+        from core import undo_windows
+
+        self.assertTrue(callable(undo_windows.undo_file_write))
+        if os.name != "nt":
+            with self.assertRaises(OSError):
+                undo_windows.parent_identity(self.root / "target.txt")
+
+    def test_rename_parent_handle_uses_minimal_access(self):
+        from core import undo_windows
+
+        path = self.root / "target.txt"
+        expected = (
+            undo_windows._FILE_TRAVERSE
+            | undo_windows._FILE_READ_ATTRIBUTES
+            | undo_windows._SYNCHRONIZE
+        )
+        sentinel = object()
+        with mock.patch.object(
+            undo_windows, "_open_parent_with_access", return_value=sentinel
+        ) as opener:
+            result = undo_windows._open_parent_for_rename(path)
+        self.assertIs(result, sentinel)
+        opener.assert_called_once_with(path, expected)
+
+    def test_rename_buffer_includes_full_structure_and_filename(self):
+        from core import undo_windows
+
+        calls = []
+        fake_kernel32 = SimpleNamespace(
+            SetFileInformationByHandle=lambda *args: calls.append(args) or True
+        )
+        with mock.patch.object(undo_windows, "_KERNEL32", fake_kernel32):
+            undo_windows._rename_relative(
+                undo_windows._HANDLE(1234),
+                undo_windows._HANDLE(5678),
+                "restored.txt",
+            )
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], undo_windows._FILE_RENAME_INFO_EX)
+        self.assertEqual(
+            calls[0][3],
+            max(
+                undo_windows.ctypes.sizeof(undo_windows._RenameInfo),
+                undo_windows._RenameInfo.FileName.offset
+                + len("restored.txt".encode("utf-16-le")),
+            ),
+        )
 
 
 if __name__ == "__main__":
