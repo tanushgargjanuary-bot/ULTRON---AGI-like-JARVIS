@@ -1,28 +1,19 @@
 # ULTRON capability matrix — Breadth-First JARVIS Construction
-
-**Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`  
-**Audit date:** 2026-12-04  
+**Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
+**Audit date:** 2026-12-04
 **Purpose:** establish what exists before implementing the remaining JARVIS surface. This is an inventory, not a claim that every listed capability works on the owner's machine.
-
 ## Status rules
-
 - **Present:** source code or a named subsystem exists in the audited tree.
 - **Integrated:** a route from the main application/tool system is documented or covered by an integration test.
 - **Hosted-proven:** the exact commit passed the relevant hosted test/proof gate.
 - **Owner-proven:** the real capability was exercised on the owner's machine with the required hardware, OS, account, or credentials.
 - **Gap:** no implementation was found in the audited tree, or the documented design explicitly says it is unbuilt.
 - **Unknown:** evidence is not current or not strong enough to assign a stronger status.
-
 A source file is not proof of a working feature. A unit test is not proof of end-to-end behaviour. Hosted CI cannot prove local sensors, interactive desktop control, live provider credentials, or the owner's display/audio stack.
-
 ## Repository inventory
-
 At the audited baseline, the recursive Git tree contains 598 paths: 33 action modules, 100 core paths, 38 custom-JARVIS paths, 18 plugin paths, 13 provider paths, 3 memory paths, 36 native paths, 39 scripts, 140 test paths, and 70 documentation paths. The repository already has a broad implementation. The remaining work is primarily integration proof, missing OS interfaces, owner-machine proof, and targeted reliability—not a blank-slate rewrite.
-
 ## End-to-end product claims
-
 `scripts/proof_gate.py` defines 37 product claims. This is the authoritative end-to-end claim inventory. The latest published full proof snapshot in the handoff is from PR #76: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Those figures are historical evidence for the recorded commit, not fresh results for this audit baseline. PR #78 is open and unmerged; its code is not part of this `main` audit.
-
 | Area | Proof-gate claims | Existing implementation surfaces | Audit status |
 |---|---|---|---|
 | Safety and permission | `policy_grants`, `consent`, `focus_safe`, `memory_approval` | `core/policy.py`, `core/custom_gate.py`, `core/confirm.py`, `core/memory_consent.py`, `custom_jarvis/evidence.py` | Present; retain as mandatory invariant; fresh end-to-end result unknown |
@@ -37,11 +28,8 @@ At the audited baseline, the recursive Git tree contains 598 paths: 33 action mo
 | Identity and learning | `persona`, `philosophy`, `curriculum`, `mental` | `core/identity.py`, `core/philosophy.py`, `actions/philosophy.py`, `actions/curriculum.py`, `core/mental/`, `curriculum/` | Present; verify syllabus provenance and in-session execution |
 | GitHub and delivery | `github`, `shipping`, `self_update` | `core/github.py`, `plugins/github_tool.py`, `actions/github_repo_scout.py`, `custom_jarvis/ship.py`, `custom_jarvis/selfupdate.py` | Present; permissions, secrets and rollback remain gated |
 | Performance and interface | `budgets`, `console` | `core/cost_accounting.py`, `core/usage_accounting.py`, `core/paths.py`, UI/launcher modules | Present; fresh performance measurements required |
-
 ## Existing subsystems outside the proof-gate claims
-
 These modules broaden ULTRON beyond the 37 top-level claims. Each still needs a user-facing acceptance test before being called complete.
-
 | Capability family | Existing surfaces | What must be proved |
 |---|---|---|
 | File intake and document work | `actions/file_controller.py`, `actions/file_processor.py` | Read, summarize, transform, save and undo on real user-selected files; enforce workspace boundaries |
@@ -52,11 +40,8 @@ These modules broaden ULTRON beyond the 37 top-level claims. Each still needs a 
 | Research and external sources | `actions/web_search.py`, `actions/web_read.py`, `actions/flight_finder.py`, `actions/weather_report.py`, `plugins/tech_platforms.py` | Source freshness, citation, graceful failure and explicit network boundaries |
 | Health and personal knowledge | `actions/health_center.py`, `custom_jarvis/health_center.py`, `actions/philosophy.py` | User-controlled data access and clear limits; no sensitive data in telemetry |
 | Meta-learning and improvement | `custom_jarvis/metacog.py`, `custom_jarvis/metacog_tools.py`, `custom_jarvis/knowledge.py`, `custom_jarvis/skills.py` | Evidence-backed improvement; no autonomous permission expansion or unsafe code execution |
-
 ## Explicit gaps and candidates already documented
-
 The existing `docs/CAPABILITIES.md` is a candidate menu, not a commitment. It identifies these gaps or deferred integrations:
-
 | Candidate | Current documented state | BFJC treatment |
 |---|---|---|
 | Windows UI Automation event subscriptions | Not listed as built; would reduce polling and support wait-for-state workflows | High-value candidate after lifecycle/unsubscribe design and Windows integration test |
@@ -70,11 +55,8 @@ The existing `docs/CAPABILITIES.md` is a candidate menu, not a commitment. It id
 | Windows.Media.Ocr | Deferred due MSIX package-identity prerequisite | Do not implement a wrapper until packaging identity is solved |
 | Persistent Task Scheduler integration | Not listed as built; existing reminders have their own scheduler | Defer until duplicate-fire and ownership semantics are resolved |
 | Native print/PDF | Not listed as built | Lower priority; use existing OS print path only when acceptance test is defined |
-
 This list is not exhaustive. It is the gap set explicitly identified in the current capability document. Do not infer that an unlisted capability is absent without checking the tree and its proof path.
-
 ## Verification inventory
-
 - Product-level claims: `scripts/proof_gate.py` (37 claims).
 - Full regression: `python scripts/verify.py`.
 - Machine-specific instruments: `python scripts/verify_all.py`.
@@ -82,22 +64,16 @@ This list is not exhaustive. It is the gap set explicitly identified in the curr
 - Stress suite: `scripts/stress_custom.py` and verifier integration.
 - Seeded mutation checks: `scripts/check_mutations.py`.
 - Capability-specific test files exist under `tests/`; the generated `docs/MAP.md` maps modules to tests.
-
 **Important limitation:** this audit was performed against remote GitHub source and repository metadata. No local checkout was mounted in this session. No test command was executed here. The PR #76 proof counts above are cited as historical recorded evidence only.
-
 ## Breadth-first implementation order
-
 1. **Connect and verify existing features.** For each proof claim, trace user request → model/tool declaration → policy → action → observable result → audit/evidence → response. Fix broken routes before adding duplicate modules.
 2. **Close cheap, high-leverage OS gaps.** Prioritize UI Automation events, power/session events, and WMI/CIM after platform and lifecycle tests are specified.
 3. **Close high-risk foundation gaps.** Design the Job Object/AppContainer sandbox and DPAPI migration without bypassing existing safety controls.
 4. **Add remaining user-facing capability families.** Define one acceptance test per family and implement the smallest useful end-to-end slice.
 5. **Run the complete proof matrix.** Every row must have source, integration path, tests, hosted result, and owner-machine result where applicable.
 6. **Only then harden broadly.** Reliability, edge cases, performance, UX and deeper autonomy follow the functional baseline.
-
 ## Definition of functional baseline complete
-
 A capability counts as complete only when all applicable conditions are met:
-
 - It is reachable from the main JARVIS conversation, not merely importable.
 - It uses the existing policy/confirmation/undo/evidence path for its risk level.
 - It produces an observable result and verifies that result independently.
