@@ -54,6 +54,8 @@ privacy, and limitations.
 
 ## 2. Knowing what the machine is doing
 
+- **Battery and root-volume status — built:** the existing read-only `system_status` tool now reports charge percentage, charging state, root-volume usage and free GiB where the operating system exposes them. Unsupported or unavailable readings are `null`, never guessed. It does not enumerate files or expose paths.
+
 | Capability | What it is | What it buys | Cost | Risk |
 |---|---|---|---|---|
 | **WMI / CIM** | `Win32_*` classes, `MSAcpi_ThermalZoneTemperature`, battery, disk, GPU | Real answers about the machine, not guesses: why it is slow, what is spinning the fan, what is on the network | Slow calls (100 ms+), must be off the UI thread | Low |
