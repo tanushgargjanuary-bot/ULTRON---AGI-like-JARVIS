@@ -112,6 +112,7 @@ class KnowledgeStore:
         raw_names = list(tool_names or ())[:24]
         supplied_durations = durations if isinstance(durations, (list, tuple)) else ()
         supplied_successes = successes if isinstance(successes, (list, tuple)) else ()
+        default_success = successes is None
         pairs = []
         for index, raw in enumerate(raw_names):
             name = str(raw or "").strip()[:60]
@@ -121,7 +122,8 @@ class KnowledgeStore:
                 elapsed = float(supplied_durations[index]) if index < len(supplied_durations) else 0.0
             except (TypeError, ValueError, OverflowError):
                 elapsed = 0.0
-            succeeded = bool(supplied_successes[index]) if index < len(supplied_successes) else True
+            succeeded = (bool(supplied_successes[index]) if index < len(supplied_successes)
+                         else default_success)
             pairs.append((name, elapsed if math.isfinite(elapsed) and elapsed > 0 else 0.0,
                           succeeded))
         if len(pairs) < 2:
