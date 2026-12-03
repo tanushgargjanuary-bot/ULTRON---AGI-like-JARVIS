@@ -103,7 +103,7 @@ def _actions_for(control: Any) -> tuple[str, ...]:
     """Expose only semantic actions that the accessible object actually supports."""
     names = {name for _, name in _action_rows(control)}
     found = []
-    if names.intersection({"click", "press", "activate", "open", "show menu"}):
+    if names.intersection({"click", "press", "activate", "show menu"}):
         found.append("invoke")
     if names.intersection({"toggle", "check", "uncheck"}):
         found.append("toggle")
@@ -306,7 +306,7 @@ class AtspiAdapter:
                 wanted = {
                     "click": {"click", "press", "activate"},
                     "invoke": {"click", "press", "activate"},
-                    "press": {"click", "press", "activate"},
+                    "press": {"click", "press", "activate", "show menu"},
                     "select": {"select", "choose"},
                     "expand": {"expand", "open"},
                 }.get(verb)
