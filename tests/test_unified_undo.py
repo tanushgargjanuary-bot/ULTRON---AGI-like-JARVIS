@@ -564,7 +564,8 @@ class WindowsUndoBackendImportTests(_UndoBase):
 
         path = self.root / "target.txt"
         expected = (
-            undo_windows._FILE_TRAVERSE
+            undo_windows._FILE_ADD_FILE
+            | undo_windows._FILE_TRAVERSE
             | undo_windows._FILE_READ_ATTRIBUTES
             | undo_windows._SYNCHRONIZE
         )
