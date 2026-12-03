@@ -2,13 +2,16 @@
 
 ## Current hosted verification — 2026-12-03
 
-PR #76 is the active CI optimization. Its earlier full verification run [47126894640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47126894640) passed on head `231f7eeb5c9505733fda11bf04fbcf6581777641`: 3,162 tests on Linux and Windows, 1,000 deterministic stress scenarios and 15 seeded mutation checks on each platform. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL. No hosted proof-gate failures were reported.
+PR #76 is merged at `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44`. Final PR-head full run [47134907854](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907854) passed on both platforms: 3,162 tests, 1,000 stress scenarios and 15 targeted mutations per platform. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL.
 
-The Windows verifier took about 370 seconds, down from the previous approximately 607-second serial baseline (about 39% faster). The stress suite overlapped the two isolated regression shards. This measurement is from the earlier PR head, before the final output-formatting correction.
+Windows `scripts/verify.py` took 401.8s versus the approximately 607s serial baseline: 205s saved (33.8%). This is the final-head measurement, not an estimate.
 
-The literal `\\n` output defect was fixed and a regression assertion was added. Fast run [47134156786](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134156786) passed on the updated head: 10/10 checks, 383 Python files parsed, 1,000 stress scenarios, generated map current and changed-line Ruff passed. **The final-head full Linux/Windows run and Reviewdog remain required before merge.**
+Fast push [47134899971](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134899971), PR fast [47134907881](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907881), Reviewdog [47134908234](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134908234), post-merge fast [47136874673](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874673), and archive workflow [47136874691](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874691) passed. Post-merge full run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running at this snapshot.
 
-Hosted PARTIAL verdicts are not passes. They include owner hardware, account credentials, optional packages and platform-specific limitations. Issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6) remains the owner-PC proof handoff.
+**Non-blocking instrument reports:** Linux: 17 passed, 2 failed, 15 skipped. The two failures are screen capture without a display and PortAudio initialization without a PulseAudio server. Windows capability checks: 24 passed, 0 failed, 12 skipped. These results do not count as hardware proof.
+
+Hosted PARTIAL and SKIPPED verdicts are not passes. Real owner-machine audio, camera, display, desktop control, provider credentials and live model routing remain unverified. Issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6) tracks the target-PC proof handoff.
+
 
 ---
 
