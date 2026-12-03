@@ -1,7 +1,7 @@
 """Windows handle-relative undo primitives.
 
 Uses NtCreateFile with RootDirectory for component-by-component no-reparse opens,
-then SetFileInformationByHandle for delete and relative POSIX-style replacement.
+then SetFileInformationByHandle for delete and NtSetInformationFile for relative replacement.
 Unsupported path forms and API failures are fail-closed.
 """
 from __future__ import annotations
@@ -39,8 +39,7 @@ _FILE_READ_ATTRIBUTES = 0x80
 _DELETE = 0x10000
 _SYNCHRONIZE = 0x100000
 _FILE_DISPOSITION_INFO = 4
-_FILE_RENAME_INFO = 3
-_FILE_RENAME_INFO_EX = 22
+_FILE_RENAME_INFORMATION_EX = 65
 _FILE_RENAME_REPLACE = 0x1
 _FILE_RENAME_POSIX = 0x2
 _OBJ_CASE_INSENSITIVE = 0x40
@@ -92,10 +91,10 @@ class _DispositionInfo(ctypes.Structure):
     _fields_ = [("DeleteFile", wintypes.BOOL)]
 
 
-class _RenameInfo(ctypes.Structure):
+class _RenameInfoEx(ctypes.Structure):
     _fields_ = [
         ("Flags", wintypes.DWORD),
-        ("ReplaceIfExists", ctypes.c_ubyte),
+        ("Reserved", wintypes.DWORD),
         ("RootDirectory", _HANDLE),
         ("FileNameLength", wintypes.DWORD),
         ("FileName", wintypes.WCHAR * 1),
@@ -110,6 +109,11 @@ if os.name == "nt":
         wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
     ]
     _NTDLL.NtCreateFile.restype = ctypes.c_long
+    _NTDLL.NtSetInformationFile.argtypes = [
+        _HANDLE, ctypes.POINTER(_IoStatusBlock), wintypes.LPVOID,
+        wintypes.ULONG, wintypes.ULONG,
+    ]
+    _NTDLL.NtSetInformationFile.restype = ctypes.c_long
     _NTDLL.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
     _NTDLL.RtlNtStatusToDosError.restype = wintypes.ULONG
     _KERNEL32.CloseHandle.argtypes = [_HANDLE]
@@ -140,9 +144,9 @@ def _win_error() -> OSError:
     return ctypes.WinError(ctypes.get_last_error())
 
 
-def _nt_error(status: int) -> OSError:
+def _nt_error(status: int, operation: str = "NtCreateFile") -> OSError:
     code = int(_NTDLL.RtlNtStatusToDosError(status))
-    return OSError(code, f"NtCreateFile failed with NTSTATUS 0x{status & 0xffffffff:08x}")
+    return OSError(code, f"{operation} failed with NTSTATUS 0x{status & 0xffffffff:08x}")
 
 
 def _open_relative(root: _HANDLE | None, name: str, access: int,
@@ -289,46 +293,37 @@ def _delete_handle(handle: _HANDLE) -> None:
 
 def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     encoded = name.encode("utf-16-le")
-    # FILE_RENAME_INFO_EX has a 4-byte Flags union, an aligned HANDLE,
-    # FileNameLength, and a variable WCHAR tail. Allocate to the actual end.
-    size = max(ctypes.sizeof(_RenameInfo), _RenameInfo.FileName.offset + len(encoded))
+    # FILE_RENAME_INFORMATION_EX: Flags, 4-byte reserved/alignment field,
+    # RootDirectory, FileNameLength, then a variable UTF-16 filename.
+    size = max(
+        ctypes.sizeof(_RenameInfoEx),
+        _RenameInfoEx.FileName.offset + len(encoded),
+    )
     buffer = ctypes.create_string_buffer(size)
-    info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfo)).contents
+    info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfoEx)).contents
     info.Flags = _FILE_RENAME_REPLACE | _FILE_RENAME_POSIX
     info.RootDirectory = parent
     info.FileNameLength = len(encoded)
-    ctypes.memmove(ctypes.addressof(buffer) + _RenameInfo.FileName.offset,
-                   encoded, len(encoded))
+    ctypes.memmove(
+        ctypes.addressof(buffer) + _RenameInfoEx.FileName.offset,
+        encoded,
+        len(encoded),
+    )
 
-    def rename() -> bool:
-        return bool(_KERNEL32.SetFileInformationByHandle(
-            source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
-        ))
-
-    if rename():
-        return
-
-    error = _win_error()
-    # Some Windows filesystems/providers reject POSIX replacement semantics
-    # (ERROR_INVALID_PARAMETER) even though they accept FILE_RENAME_INFO_EX.
-    # Retry with ordinary replacement, still relative to the pinned directory
-    # handle. Do not fall back to legacy FileRenameInfo: that class cannot
-    # reliably replace the still-open target handle used for identity checks.
-    if getattr(error, "winerror", None) == 87:
-        info.Flags = _FILE_RENAME_REPLACE
-        if rename():
-            return
-        retry_error = _win_error()
+    status_block = _IoStatusBlock()
+    status = _NTDLL.NtSetInformationFile(
+        source,
+        ctypes.byref(status_block),
+        ctypes.cast(buffer, wintypes.LPVOID),
+        size,
+        _FILE_RENAME_INFORMATION_EX,
+    )
+    if status < 0:
+        error = _nt_error(status, "NtSetInformationFile(FileRenameInformationEx)")
         raise OSError(
-            retry_error.errno,
-            "SetFileInformationByHandle(FileRenameInfoEx) failed with POSIX "
-            f"and ordinary replacement flags: {retry_error}",
-        ) from retry_error
-
-    raise OSError(
-        error.errno,
-        f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}",
-    ) from error
+            error.errno,
+            f"NtSetInformationFile(FileRenameInformationEx) failed: {error}",
+        ) from error
 
 
 
