@@ -15,7 +15,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: fast-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Keep push and PR runs separate: their checked SHAs differ (branch head vs PR merge ref).
+  # Sharing a group can cancel the PR's required status check when the paired push arrives.
+  group: fast-${{ github.event_name }}-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
