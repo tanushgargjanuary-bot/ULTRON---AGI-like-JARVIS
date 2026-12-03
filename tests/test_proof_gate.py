@@ -19,6 +19,7 @@ import os
 import subprocess
 import sys
 import unittest
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -165,6 +166,35 @@ def _load_gate():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class AccessibilityTreeEvidenceTests(unittest.TestCase):
+    """Linux uses AT-SPI; it must not pretend Windows UI Automation is portable."""
+
+    def setUp(self):
+        self.gate = _load_gate()
+
+    def test_linux_accessibility_tree_uses_atspi_snapshot(self):
+        from core.ui_tree import Node
+        root = Node(role="window", name="private title",
+                    children=(Node(role="button", name="Save"),))
+        adapter = Mock()
+        adapter.snapshot.return_value = root
+        with patch.object(self.gate.platform, "system", return_value="Linux"):
+            with patch("core.ui_atspi.available", return_value=(True, "pyatspi")):
+                with patch("core.ui_atspi.AtspiAdapter", return_value=adapter):
+                    available, detail = self.gate._accessibility_tree_evidence()
+        self.assertTrue(available)
+        self.assertIn("AT-SPI", detail)
+        self.assertIn("2 nodes", detail)
+        adapter.snapshot.assert_called_once()
+
+    def test_linux_without_atspi_session_is_not_reported_as_proven(self):
+        with patch.object(self.gate.platform, "system", return_value="Linux"):
+            with patch("core.ui_atspi.available", return_value=(False, "no session bus")):
+                available, detail = self.gate._accessibility_tree_evidence()
+        self.assertFalse(available)
+        self.assertEqual(detail, "no session bus")
 
 
 class BlockedByTests(unittest.TestCase):
