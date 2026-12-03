@@ -289,9 +289,8 @@ def _delete_handle(handle: _HANDLE) -> None:
 
 def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     encoded = name.encode("utf-16-le")
-    # FILE_RENAME_INFO has a one-WCHAR tail member and alignment padding.
-    # Allocate through the actual filename end, but never below the fixed header.
-    # Using sizeof(struct) + filename bytes double-counts the tail/padding.
+    # FILE_RENAME_INFO_EX has a 4-byte Flags union, an aligned HANDLE,
+    # FileNameLength, and a variable WCHAR tail. Allocate to the actual end.
     size = max(ctypes.sizeof(_RenameInfo), _RenameInfo.FileName.offset + len(encoded))
     buffer = ctypes.create_string_buffer(size)
     info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfo)).contents
@@ -300,32 +299,37 @@ def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     info.FileNameLength = len(encoded)
     ctypes.memmove(ctypes.addressof(buffer) + _RenameInfo.FileName.offset,
                    encoded, len(encoded))
-    if _KERNEL32.SetFileInformationByHandle(
-        source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
-    ):
+
+    def rename() -> bool:
+        return bool(_KERNEL32.SetFileInformationByHandle(
+            source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
+        ))
+
+    if rename():
         return
 
     error = _win_error()
-    # FileRenameInfoEx (including POSIX semantics) is not accepted by every
-    # Windows filesystem/provider. Match the compatibility strategy used by
-    # Rust's Windows stdlib: retry the legacy class on ERROR_INVALID_PARAMETER.
-    # The fallback still supplies RootDirectory, so destination resolution
-    # remains relative to the pinned directory handle; it never uses a path.
+    # Some Windows filesystems/providers reject POSIX replacement semantics
+    # (ERROR_INVALID_PARAMETER) even though they accept FILE_RENAME_INFO_EX.
+    # Retry with ordinary replacement, still relative to the pinned directory
+    # handle. Do not fall back to legacy FileRenameInfo: that class cannot
+    # reliably replace the still-open target handle used for identity checks.
     if getattr(error, "winerror", None) == 87:
         info.Flags = _FILE_RENAME_REPLACE
-        if _KERNEL32.SetFileInformationByHandle(
-            source, _FILE_RENAME_INFO, ctypes.cast(buffer, wintypes.LPVOID), size
-        ):
+        if rename():
             return
-        legacy_error = _win_error()
+        retry_error = _win_error()
         raise OSError(
-            legacy_error.errno,
-            f"SetFileInformationByHandle(FileRenameInfo) fallback failed: {legacy_error}",
-        ) from legacy_error
+            retry_error.errno,
+            "SetFileInformationByHandle(FileRenameInfoEx) failed with POSIX "
+            f"and ordinary replacement flags: {retry_error}",
+        ) from retry_error
+
     raise OSError(
         error.errno,
         f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}",
     ) from error
+
 
 
 def parent_identity(path: Path) -> tuple[int, int]:
