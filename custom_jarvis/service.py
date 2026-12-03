@@ -205,17 +205,22 @@ class CustomService:
         except Exception:
             policy.set_workspace_roots([])
     def _record_workflow_pattern(self, plan) -> None:
-        """Remember only fully completed multi-tool plans, never their task data."""
-        if not getattr(plan, "success", False):
-            return
+        """Remember attempted tool sequences, without storing task data or arguments."""
         steps = list(getattr(plan, "steps", ()) or ())
-        if len(steps) < 2 or len(steps) > 24:
+        if len(steps) < 2:
             return
-        if any(step.status != StepStatus.COMPLETED for step in steps):
+        attempted = []
+        for step in steps:
+            if step.status in (StepStatus.COMPLETED, StepStatus.FAILED):
+                attempted.append(step)
+            else:
+                break
+        if len(attempted) < 2:
             return
         self.store.observe_workflow(
-            [step.tool_name for step in steps],
-            [step.execution_time for step in steps],
+            [step.tool_name for step in attempted],
+            [step.execution_time for step in attempted],
+            [step.status == StepStatus.COMPLETED for step in attempted],
         )
 
     def _capture_failure(self, name, args, result):
