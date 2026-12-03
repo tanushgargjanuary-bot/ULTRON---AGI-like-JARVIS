@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = adapter.snapshot(app=args.app, max_depth=args.depth)
     except Exception as exc:
-        print(f"AT-SPI: SESSION AVAILABLE, TREE CHECK FAILED — {type(exc).__name__}: {exc}")
+        print(f"AT-SPI: SESSION AVAILABLE, TREE CHECK FAILED — {type(exc).__name__}")
         return 3
 
     nodes = list(_walk(root))
