@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Isolated headless Chromium proof, 2026-12-04
+
+**What changed.** Added a separate Linux browser job that installs Playwright and Chromium, then runs `proof_gate.py --only browser`. The browser claim now invokes `scripts/verify_browser.py` against a local fixture and proves page load, text read, click, type and screenshot. The existing Linux/Windows regression jobs keep their lean dependency sets.
+
+**Safety.** The job uses a fresh headless browser, a generated local page and no user profile, credentials or live websites. It does not use `--drive-ultron` and does not touch the user's visible browser.
+
 ### Routing wiring proof for issue #3, 2026-12-01
 
 **What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.
