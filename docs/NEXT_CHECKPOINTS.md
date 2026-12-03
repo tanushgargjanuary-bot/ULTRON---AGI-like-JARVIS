@@ -1,6 +1,6 @@
 ## Current continuation point — 2026-12-04
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`  
+**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
 **Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
 
 ### Active breadth-first work
