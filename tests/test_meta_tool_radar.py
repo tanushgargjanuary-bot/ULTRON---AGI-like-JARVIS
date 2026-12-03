@@ -7,7 +7,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from custom_jarvis.knowledge import KnowledgeStore
-from custom_jarvis.meta_tool_radar import find_opportunities, make_pack
+from custom_jarvis.meta_tool_radar import SAFE_ARGUMENTS, find_opportunities, make_pack
 from custom_jarvis.skillpacks import validate
 
 
@@ -119,6 +119,24 @@ class OpportunityDetection(unittest.TestCase):
             find_opportunities([row], self.AVAILABLE, skills=[]),
             [],
         )
+
+    def test_every_reviewed_static_template_passes_skillpack_validation(self):
+        available = self.AVAILABLE | set(SAFE_ARGUMENTS)
+        for name in SAFE_ARGUMENTS:
+            partner = (
+                "vision_capability_status"
+                if name == "background_status"
+                else "background_status"
+            )
+            with self.subTest(tool=name):
+                candidate = find_opportunities(
+                    [self.row([name, partner])],
+                    available,
+                    skills=[],
+                )[0]
+                self.assertTrue(candidate["buildable"], candidate["blockers"])
+                pack = make_pack(candidate, available)
+                self.assertEqual(validate(pack, available), [])
 
     def test_reports_buildable_read_only_recipe(self):
         rows = find_opportunities(
