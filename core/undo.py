@@ -227,7 +227,7 @@ def _open_parent_fd(target: Path) -> int:
     """Open each directory component without following a symlink."""
     if os.name == "nt":
         raise NotImplementedError("Windows handle-relative undo is not loaded")
-    required_dir_fd = (os.open, os.stat, os.unlink, os.replace)
+    required_dir_fd = (os.open, os.stat, os.unlink, os.rename)
     if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
             or not all(function in os.supports_dir_fd for function in required_dir_fd)
             or os.stat not in os.supports_follow_symlinks):
@@ -300,7 +300,7 @@ def _undo_file_write_posix(target: Path, parent_before: tuple[int, int],
         if _identity_at(parent_fd, target.name) != target_identity:
             return f"'{target.name}' changed during restore; left untouched."
         _before_destructive(target, "replace")
-        os.replace(temporary_name, target.name, src_dir_fd=parent_fd,
+        os.rename(temporary_name, target.name, src_dir_fd=parent_fd,
                    dst_dir_fd=parent_fd)
         temporary_name = None
         return f"Restored the previous contents of '{target.name}'."
