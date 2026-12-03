@@ -207,6 +207,91 @@ def snapshot_file(
 
 
 
+def _open_parent_fd(target: Path) -> int:
+    """Open each directory component without following a symlink."""
+    if os.name == "nt":
+        raise NotImplementedError("Windows handle-relative undo is not loaded")
+    if not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY"):
+        raise OSError("this platform lacks no-follow directory handles")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    current = os.open(target.anchor, flags)
+    try:
+        for part in target.parent.parts[1:]:
+            child = os.open(part, flags, dir_fd=current)
+            info = os.fstat(child)
+            if not stat.S_ISDIR(info.st_mode):
+                os.close(child)
+                raise OSError("path component is not a directory")
+            os.close(current)
+            current = child
+        return current
+    except Exception:
+        os.close(current)
+        raise
+
+
+def _identity_at(parent_fd: int, name: str) -> tuple[int, int, int]:
+    info = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+    if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
+        raise OSError(f"refusing non-regular or symlink target: {name}")
+    return info.st_dev, info.st_ino, info.st_mode
+
+
+def _fingerprint_at(parent_fd: int, name: str,
+                    expected_identity: tuple[int, int, int]) -> tuple[int, str]:
+    flags = os.O_RDONLY | os.O_NOFOLLOW
+    fd = os.open(name, flags, dir_fd=parent_fd)
+    digest = hashlib.sha256()
+    with os.fdopen(fd, "rb") as stream:
+        info = os.fstat(stream.fileno())
+        identity = (info.st_dev, info.st_ino, info.st_mode)
+        if identity != expected_identity or not stat.S_ISREG(info.st_mode):
+            raise OSError("target changed while it was being fingerprinted")
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+        return info.st_size, digest.hexdigest()
+
+
+def _undo_file_write_posix(target: Path, parent_before: tuple[int, int],
+                           target_identity: tuple[int, int, int],
+                           expected_after: tuple[int, str] | None,
+                           before: bytes | None, verify_unchanged: bool) -> str:
+    parent_fd = _open_parent_fd(target)
+    temporary_name = None
+    try:
+        parent_info = os.fstat(parent_fd)
+        if (parent_info.st_dev, parent_info.st_ino) != parent_before:
+            return f"Parent directory for '{target.name}' changed; left untouched."
+        if _identity_at(parent_fd, target.name) != target_identity:
+            return f"'{target.name}' was replaced; left untouched."
+        if verify_unchanged and expected_after is not None:
+            if _fingerprint_at(parent_fd, target.name, target_identity) != expected_after:
+                return f"'{target.name}' changed after it was written; left untouched."
+        if before is None:
+            os.unlink(target.name, dir_fd=parent_fd)
+            return f"Removed '{target.name}'."
+        temporary_name = f".{target.name}.undo-{secrets.token_hex(8)}"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        fd = os.open(temporary_name, flags, 0o600, dir_fd=parent_fd)
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(before)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if _identity_at(parent_fd, target.name) != target_identity:
+            return f"'{target.name}' changed during restore; left untouched."
+        os.replace(temporary_name, target.name, src_dir_fd=parent_fd,
+                   dst_dir_fd=parent_fd)
+        temporary_name = None
+        return f"Restored the previous contents of '{target.name}'."
+    finally:
+        if temporary_name is not None:
+            try:
+                os.unlink(temporary_name, dir_fd=parent_fd)
+            except FileNotFoundError:
+                pass
+        os.close(parent_fd)
+
+
 def push_file_write_undo(
     label: str,
     path: Path,
@@ -231,41 +316,15 @@ def push_file_write_undo(
 
     def _undo_file_write() -> str:
         try:
-            _assert_no_symlink_components(target)
-            if _parent_identity(target) != parent_before:
-                return f"Parent directory for '{target.name}' changed; left untouched."
-            if _identity(target) != target_identity:
-                return f"'{target.name}' was replaced; left untouched."
-            if verify_unchanged and expected_after is not None:
-                if file_fingerprint(target) != expected_after:
-                    return f"'{target.name}' changed after it was written; left untouched."
-
-            if before is None:
-                target.unlink()
-                return f"Removed '{target.name}'."
-
-            temp = target.parent / f".{target.name}.undo-{secrets.token_hex(8)}"
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-            if hasattr(os, "O_NOFOLLOW"):
-                flags |= os.O_NOFOLLOW
-            fd = os.open(temp, flags, 0o600)
-            try:
-                with os.fdopen(fd, "wb") as stream:
-                    stream.write(before)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                _assert_no_symlink_components(target)
-                if _parent_identity(target) != parent_before or _identity(target) != target_identity:
-                    temp.unlink(missing_ok=True)
-                    return f"'{target.name}' changed during restore; left untouched."
-                os.replace(temp, target)
-            except Exception:
-                temp.unlink(missing_ok=True)
-                raise
-            return f"Restored the previous contents of '{target.name}'."
+            if os.name == "nt":
+                from core.undo_windows import undo_file_write
+                return undo_file_write(target, parent_before, target_identity,
+                                       expected_after, before, verify_unchanged)
+            return _undo_file_write_posix(target, parent_before, target_identity,
+                                          expected_after, before, verify_unchanged)
         except FileNotFoundError:
             return f"'{target.name}' is no longer there; left untouched."
-        except OSError as error:
+        except (OSError, NotImplementedError) as error:
             return f"Could not safely undo '{target.name}': {error}"
 
     return push_fn(label, _undo_file_write)
