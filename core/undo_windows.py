@@ -13,11 +13,12 @@ import re
 from ctypes import wintypes
 from pathlib import Path
 
-if os.name != "nt":
-    raise RuntimeError("core.undo_windows is Windows-only")
-
-_KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
-_NTDLL = ctypes.WinDLL("ntdll")
+if os.name == "nt":
+    _KERNEL32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    _NTDLL = ctypes.WinDLL("ntdll")
+else:
+    _KERNEL32 = None
+    _NTDLL = None
 _HANDLE = wintypes.HANDLE
 _SHARE_ALL = 0x1 | 0x2 | 0x4
 _FILE_OPEN = 1
@@ -98,37 +99,38 @@ class _RenameInfoEx(ctypes.Structure):
     ]
 
 
-_NTDLL.NtCreateFile.argtypes = [
-    ctypes.POINTER(_HANDLE), wintypes.DWORD,
-    ctypes.POINTER(_ObjectAttributes), ctypes.POINTER(_IoStatusBlock),
-    ctypes.c_void_p, wintypes.ULONG, wintypes.ULONG, wintypes.ULONG,
-    wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
-]
-_NTDLL.NtCreateFile.restype = ctypes.c_long
-_NTDLL.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
-_NTDLL.RtlNtStatusToDosError.restype = wintypes.ULONG
-_KERNEL32.CloseHandle.argtypes = [_HANDLE]
-_KERNEL32.CloseHandle.restype = wintypes.BOOL
-_KERNEL32.GetFileInformationByHandle.argtypes = [
-    _HANDLE, ctypes.POINTER(_ByHandleFileInformation)
-]
-_KERNEL32.GetFileInformationByHandle.restype = wintypes.BOOL
-_KERNEL32.ReadFile.argtypes = [
-    _HANDLE, wintypes.LPVOID, wintypes.DWORD,
-    ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID,
-]
-_KERNEL32.ReadFile.restype = wintypes.BOOL
-_KERNEL32.WriteFile.argtypes = [
-    _HANDLE, wintypes.LPCVOID, wintypes.DWORD,
-    ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID,
-]
-_KERNEL32.WriteFile.restype = wintypes.BOOL
-_KERNEL32.FlushFileBuffers.argtypes = [_HANDLE]
-_KERNEL32.FlushFileBuffers.restype = wintypes.BOOL
-_KERNEL32.SetFileInformationByHandle.argtypes = [
-    _HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
-]
-_KERNEL32.SetFileInformationByHandle.restype = wintypes.BOOL
+if os.name == "nt":
+    _NTDLL.NtCreateFile.argtypes = [
+        ctypes.POINTER(_HANDLE), wintypes.DWORD,
+        ctypes.POINTER(_ObjectAttributes), ctypes.POINTER(_IoStatusBlock),
+        ctypes.c_void_p, wintypes.ULONG, wintypes.ULONG, wintypes.ULONG,
+        wintypes.ULONG, ctypes.c_void_p, wintypes.ULONG,
+    ]
+    _NTDLL.NtCreateFile.restype = ctypes.c_long
+    _NTDLL.RtlNtStatusToDosError.argtypes = [ctypes.c_long]
+    _NTDLL.RtlNtStatusToDosError.restype = wintypes.ULONG
+    _KERNEL32.CloseHandle.argtypes = [_HANDLE]
+    _KERNEL32.CloseHandle.restype = wintypes.BOOL
+    _KERNEL32.GetFileInformationByHandle.argtypes = [
+        _HANDLE, ctypes.POINTER(_ByHandleFileInformation)
+    ]
+    _KERNEL32.GetFileInformationByHandle.restype = wintypes.BOOL
+    _KERNEL32.ReadFile.argtypes = [
+        _HANDLE, wintypes.LPVOID, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID,
+    ]
+    _KERNEL32.ReadFile.restype = wintypes.BOOL
+    _KERNEL32.WriteFile.argtypes = [
+        _HANDLE, wintypes.LPCVOID, wintypes.DWORD,
+        ctypes.POINTER(wintypes.DWORD), wintypes.LPVOID,
+    ]
+    _KERNEL32.WriteFile.restype = wintypes.BOOL
+    _KERNEL32.FlushFileBuffers.argtypes = [_HANDLE]
+    _KERNEL32.FlushFileBuffers.restype = wintypes.BOOL
+    _KERNEL32.SetFileInformationByHandle.argtypes = [
+        _HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD,
+    ]
+    _KERNEL32.SetFileInformationByHandle.restype = wintypes.BOOL
 
 
 def _win_error() -> OSError:
@@ -178,6 +180,8 @@ def _file_id(info: _ByHandleFileInformation) -> tuple[int, int]:
 
 
 def _open_parent(path: Path) -> _HANDLE:
+    if os.name != "nt":
+        raise OSError("Windows handle-relative undo is unavailable on this platform")
     absolute = Path(os.path.abspath(os.fspath(path)))
     drive, _ = os.path.splitdrive(os.fspath(absolute))
     if not re.fullmatch(r"[A-Za-z]:", drive):
