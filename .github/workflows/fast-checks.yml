@@ -38,7 +38,9 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements-dev.txt
+          cache-dependency-path: |
+            .github/workflows/fast-checks.yml
+            requirements-dev.txt
 
       - name: Install the focused static checker
         run: python -m pip install --disable-pip-version-check "$(grep -E '^ruff==' requirements-dev.txt)"
