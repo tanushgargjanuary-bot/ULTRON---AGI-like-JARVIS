@@ -103,6 +103,56 @@ def _run_regression_suite(shards: int, environment: dict) -> int:
     return failure
 
 
+
+def _run_stress_suite(environment: dict) -> subprocess.CompletedProcess:
+    """Run the deterministic stress suite in its own process.
+
+    Keeping it separate from the unittest workers preserves process isolation:
+    the stress scenarios create their own workspace, SQLite store and repair
+    catalog, while the regression modules keep their own module-level fixtures.
+    """
+    return subprocess.run(
+        [sys.executable, "scripts/stress_custom.py"],
+        cwd=ROOT,
+        env=environment,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+
+
+def _run_regression_and_stress(shards: int, environment: dict) -> tuple[int, int]:
+    """Run regression modules and deterministic stress scenarios concurrently.
+
+    Windows CI showed the two independent workloads were serial: 4m46s for the
+    slower unittest shard, followed by 4m23s for stress. They use separate
+    processes and isolated temporary state, so overlap them without reducing
+    either workload or changing its assertions.
+    """
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        regression_future = executor.submit(_run_regression_suite, shards, environment)
+        stress_future = executor.submit(_run_stress_suite, environment)
+        regression_status = regression_future.result()
+        stress_result = stress_future.result()
+
+    print("\\n=== 1,000 offline stress scenarios (parallel with regression suite) ===", flush=True)
+    if stress_result.stdout:
+        print(
+            stress_result.stdout,
+            end="" if stress_result.stdout.endswith("\\n") else "\\n",
+            flush=True,
+        )
+    if stress_result.stderr:
+        print(
+            stress_result.stderr,
+            end="" if stress_result.stderr.endswith("\\n") else "\\n",
+            file=sys.stderr,
+            flush=True,
+        )
+    return regression_status, stress_result.returncode
+
 def main(argv=None):
     """The repository check that CI runs: parse every Python file, then run the checks listed below
     (the regression suite among them) in a clean environment, and report any stray host files the
@@ -135,16 +185,21 @@ def main(argv=None):
     environment = step_environment()
     stray_before = set(_stray_host_files())
     print("\n=== Custom and ported regression suite ===", flush=True)
-    suite_status = _run_regression_suite(args.test_shards, environment)
+    suite_status, stress_status = _run_regression_and_stress(args.test_shards, environment)
     if suite_status:
         print(
             f"FAILED: Custom and ported regression suite (exit {suite_status})",
             flush=True,
         )
         return suite_status
+    if stress_status:
+        print(
+            f"FAILED: 1,000 offline stress scenarios (exit {stress_status})",
+            flush=True,
+        )
+        return stress_status
     checks = [
         ("MARK upstream provider/UI self-tests", ["-m", "providers._tests"]),
-        ("1,000 offline stress scenarios", ["scripts/stress_custom.py"]),
         ("15 targeted seeded mutations", ["scripts/check_mutations.py"]),
         # Organisation is a check, not a hope: every module in the folders this
         # project owns must have a docstring and a test that names it.
