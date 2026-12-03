@@ -559,6 +559,23 @@ class WindowsUndoBackendImportTests(_UndoBase):
             with self.assertRaises(OSError):
                 undo_windows.parent_identity(self.root / "target.txt")
 
+    def test_rename_parent_handle_uses_minimal_access(self):
+        from core import undo_windows
+
+        path = self.root / "target.txt"
+        expected = (
+            undo_windows._FILE_TRAVERSE
+            | undo_windows._FILE_READ_ATTRIBUTES
+            | undo_windows._SYNCHRONIZE
+        )
+        sentinel = object()
+        with mock.patch.object(
+            undo_windows, "_open_parent_with_access", return_value=sentinel
+        ) as opener:
+            result = undo_windows._open_parent_for_rename(path)
+        self.assertIs(result, sentinel)
+        opener.assert_called_once_with(path, expected)
+
     def test_rename_buffer_includes_full_structure_and_filename(self):
         from core import undo_windows
 
