@@ -16,7 +16,8 @@ from core.numerics import wilson_lower
 from custom_jarvis.addon_runtime import INSPECTION_TOOLS
 from custom_jarvis.skills import SKILL_BY_ID
 
-MIN_OCCURRENCES = 3
+MIN_SUCCESSFUL_REPEATS = 3
+MIN_SUCCESS_RATE = 0.8
 MAX_STEPS = 8
 
 # Only arguments that are safe and meaningful without learning user-specific values.
@@ -92,10 +93,14 @@ def find_opportunities(
         if candidate_id in seen or skill_id in SKILL_BY_ID:
             continue
         try:
-            occurrences = int(row.get("occurrences", 0))
+            attempts = int(row.get("attempts", row.get("occurrences", 0)))
+            successes = int(row.get("successes", row.get("occurrences", 0)))
         except (TypeError, ValueError, OverflowError):
             continue
-        if occurrences < MIN_OCCURRENCES:
+        if attempts < MIN_SUCCESSFUL_REPEATS or successes < MIN_SUCCESSFUL_REPEATS:
+            continue
+        success_rate = successes / max(1, attempts)
+        if success_rate < MIN_SUCCESS_RATE or successes > attempts:
             continue
         seen.add(candidate_id)
 
@@ -115,13 +120,15 @@ def find_opportunities(
             average_seconds = 0.0
         if not math.isfinite(average_seconds) or average_seconds < 0:
             average_seconds = 0.0
-        lower = wilson_lower(occurrences, occurrences)
-        priority = round(occurrences * (len(names) - 1) * lower, 3)
+        lower = wilson_lower(successes, attempts)
+        priority = round(successes * (len(names) - 1) * lower * success_rate, 3)
         candidates.append({
             "candidate_id": candidate_id,
             "skill_id": skill_id,
             "tools": list(names),
-            "occurrences": occurrences,
+            "attempts": attempts,
+            "successful_repeats": successes,
+            "success_rate": round(success_rate, 4),
             "confidence_lower_bound": round(lower, 4),
             "mean_execution_seconds": round(average_seconds, 3),
             "priority_score": priority,
@@ -144,8 +151,10 @@ def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict
     """Create a validated read-only skill pack from one unchanged candidate."""
     if not isinstance(candidate, dict) or not candidate.get("buildable"):
         raise ValueError("Only a buildable opportunity can become a meta-tool.")
-    if int(candidate.get("occurrences", 0)) < MIN_OCCURRENCES:
+    if int(candidate.get("successful_repeats", 0)) < MIN_SUCCESSFUL_REPEATS:
         raise ValueError("A meta-tool needs at least three successful observations.")
+    if float(candidate.get("success_rate", 0.0)) < MIN_SUCCESS_RATE:
+        raise ValueError("A meta-tool needs at least an 80% observed success rate.")
     names = tuple(candidate.get("tools") or ())
     if not 2 <= len(names) <= MAX_STEPS:
         raise ValueError("A meta-tool must contain 2-8 reviewed steps.")
