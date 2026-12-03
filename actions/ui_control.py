@@ -92,7 +92,7 @@ def _adapter():
 
             usable, reason = available()
             if usable:
-                _ADAPTER = AtspiAdapter()
+                _ADAPTER = AtspiAdapter(availability=(usable, reason))
                 _ADAPTER_REASON = f"AT-SPI accessibility tree via {reason}"
                 return _ADAPTER
             _ADAPTER_REASON = reason
