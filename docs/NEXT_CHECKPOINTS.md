@@ -20,7 +20,7 @@
 **Next actions**
 1. Verify PR #79's full Linux/Windows results and resolve any failures.
 2. Verify PR #81's fast, Linux, Windows and Reviewdog checks; fix all failures without weakening tests.
-3. Test the AT-SPI adapter on the owner's Omarchy desktop, using a real accessible GTK application.
+3. Run `python scripts/verify_atspi.py` on the owner's Omarchy desktop, then test the adapter with a real accessible GTK application.
 4. Continue breadth-first implementation across the remaining capability matrix; preserve permission, consent, workspace, credential and self-modification boundaries.
 5. Keep both PRs draft until evidence and review are complete. Do not merge without explicit owner approval.
 
