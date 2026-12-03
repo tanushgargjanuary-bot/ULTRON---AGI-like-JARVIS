@@ -1657,3 +1657,26 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Workspace report.** `scripts/agent_workspace.py` was read but not run: no local checkout was mounted and the container could not resolve github.com for cloning. Remote GitHub compare and PR diffs were reviewed; local working-tree state is unknown.
 
 **Next.** Verify post-merge main checks, complete the handoff documentation PR, then build the Meta-Tool Opportunity Radar as a separate feature.
+
+
+---
+## 2026-12-03 — Phase 2 Meta-Tool Opportunity Radar
+
+**Objective.** Implement Recursive Leverage Engineering: detect repeated workflows, score whether they justify a reusable meta-tool, and build the safe ones through ULTRON's existing skill-pack mechanism.
+
+**Implementation branch.** `phase2/meta-tool-opportunity-radar` (based on main after PR #77).
+
+**Changes.**
+- Added bounded local workflow-pattern storage to `KnowledgeStore`: ordered tool-name n-grams (2-8 steps), attempts, successes, successful execution time and last-seen time. No task text, arguments, paths, outputs or file contents are stored.
+- Added planner completion callback and service collector. Only the attempted prefix is recorded; each sequence succeeds only if every tool in it completed. Preview-only plans are excluded.
+- Added `meta_tool_opportunities` (read-only) and `build_meta_tool` (approval-gated) tools.
+- The radar requires at least three successful repeats, three attempts and 80% observed success rate; reports Wilson lower bound and a non-ROI priority heuristic.
+- The builder installs only validated JSON skill packs composed of read-only tools with reviewed static argument templates. It does not generate or execute source code.
+- Added unit and service integration tests for privacy, storage, success/failure accounting, thresholds, duplicate suppression, pack validation and approval denial.
+- Added `docs/META_TOOL_RADAR.md` and updated architecture, skill guide, README, index and changelog.
+
+**Verification.** Pending. No claim of passing tests is made until exact-head fast, Linux, Windows and Reviewdog checks finish. Generated `docs/MAP.md` must be refreshed by the repository's map workflow. Independent review is required by the AES manifest.
+
+**Environment limitation.** `scripts/agent_workspace.py` was not run because this session has no mounted Git checkout and the container cannot resolve GitHub. Remote branch/file/commit evidence is available; local working-tree state is unknown.
+
+**Next.** Complete fast and full CI, refresh the map, obtain independent review, then merge only if all required checks pass.
