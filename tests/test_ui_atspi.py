@@ -1,0 +1,244 @@
+"""The Linux AT-SPI adapter is optional, semantic and safe by default."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from types import SimpleNamespace
+from unittest import mock
+
+from core import ui_atspi
+from core.ui_action import Session, UiError
+
+
+class FakeState:
+    def __init__(self, states):
+        self.states = set(states)
+
+    def contains(self, state):
+        return state in self.states
+
+
+class FakeAction:
+    def __init__(self, names):
+        self.names = list(names)
+        self.calls = []
+
+    @property
+    def nActions(self):
+        return len(self.names)
+
+    def getName(self, index):
+        return self.names[index]
+
+    def doAction(self, index):
+        self.calls.append(index)
+        return True
+
+
+class FakeText:
+    def __init__(self, value):
+        self.value = value
+
+    def getText(self, start, end):
+        return self.value
+
+
+class FakeEditableText:
+    def __init__(self):
+        self.value = ""
+
+    def setTextContents(self, value):
+        self.value = value
+        return True
+
+
+class FakeComponent:
+    def getExtents(self, _coordinate):
+        return SimpleNamespace(x=10, y=20, width=100, height=30)
+
+
+class FakeAccessible:
+    def __init__(self, role, name="", *, children=(), states=(),
+                 actions=(), text="", editable=False, protected=False):
+        self.role = role
+        self.name = name
+        self.children = list(children)
+        self.states = set(states)
+        if protected:
+            self.states.add("protected")
+        self.action = FakeAction(actions)
+        self.text = FakeText(text)
+        self.editable = FakeEditableText() if editable else None
+
+    def getRoleName(self):
+        return self.role
+
+    def getName(self):
+        return self.name
+
+    def getState(self):
+        return FakeState(self.states)
+
+    def getChildCount(self):
+        return len(self.children)
+
+    def getChildAtIndex(self, index):
+        return self.children[index]
+
+    def queryAction(self):
+        if not self.action.names:
+            raise NotImplementedError
+        return self.action
+
+    def queryText(self):
+        if not self.text.value:
+            raise NotImplementedError
+        return self.text
+
+    def queryEditableText(self):
+        if self.editable is None:
+            raise NotImplementedError
+        return self.editable
+
+    def queryComponent(self):
+        return FakeComponent()
+
+
+class FakeRegistry:
+    desktop = None
+
+    @classmethod
+    def getDesktop(cls, _index):
+        return cls.desktop
+
+
+def fake_module():
+    return SimpleNamespace(
+        Registry=FakeRegistry,
+        STATE_ENABLED="enabled",
+        STATE_VISIBLE="visible",
+        STATE_SHOWING="showing",
+        STATE_ACTIVE="active",
+        STATE_PROTECTED="protected",
+        DESKTOP_COORDS=0,
+    )
+
+
+def desktop_tree():
+    save = FakeAccessible("push button", "Save", states={"enabled", "visible", "showing"},
+                          actions=("click",))
+    entry = FakeAccessible("entry", "Search", states={"enabled", "visible", "showing"},
+                           text="initial", editable=True)
+    secret = FakeAccessible("password text", "Password", states={"enabled", "visible", "showing"},
+                             text="must-not-leak", actions=("click",))
+    frame = FakeAccessible("frame", "Notes", children=(save, entry, secret),
+                           states={"enabled", "visible", "showing", "active"})
+    application = FakeAccessible("application", "notes", children=(frame,))
+    desktop = FakeAccessible("desktop", "Desktop", children=(application,))
+    FakeRegistry.desktop = desktop
+    return desktop, frame, save, entry, secret
+
+
+class AvailabilityTests(unittest.TestCase):
+    def test_non_linux_platform_is_not_available(self):
+        with mock.patch.object(ui_atspi.platform, "system", return_value="Windows"):
+            usable, reason = ui_atspi.available()
+        self.assertFalse(usable)
+        self.assertIn("Windows", reason)
+
+    def test_missing_binding_is_not_advertised(self):
+        with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
+             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None):
+            usable, reason = ui_atspi.available()
+        self.assertFalse(usable)
+        self.assertIn("pyatspi", reason)
+
+    def test_binding_is_available_only_on_linux(self):
+        with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
+             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
+            self.assertEqual(ui_atspi.available(), (True, "pyatspi"))
+
+
+class SnapshotAndActionTests(unittest.TestCase):
+    def setUp(self):
+        self.module = fake_module()
+        self.tree = desktop_tree()
+        self.adapter = ui_atspi.AtspiAdapter()
+        self.modules = mock.patch.dict(sys.modules, {"pyatspi": self.module})
+        self.platform = mock.patch.object(ui_atspi.platform, "system", return_value="Linux")
+        self.binding = mock.patch.object(ui_atspi.importlib.util, "find_spec",
+                                         return_value=object())
+        self.modules.start()
+        self.platform.start()
+        self.binding.start()
+
+    def tearDown(self):
+        self.binding.stop()
+        self.platform.stop()
+        self.modules.stop()
+
+    def test_snapshot_builds_the_active_window_tree(self):
+        root = self.adapter.snapshot()
+        self.assertEqual(root.name, "Notes")
+        self.assertEqual([child.name for child in root.children], ["Save", "Search", "Password"])
+        self.assertEqual(root.bounds, (10, 20, 110, 50))
+
+    def test_app_filter_matches_the_application_name(self):
+        self.assertEqual(self.adapter.snapshot("notes").name, "Notes")
+
+    def test_password_values_are_redacted_and_not_actionable(self):
+        root = self.adapter.snapshot()
+        password = root.children[2]
+        self.assertTrue(password.sensitive)
+        self.assertEqual(password.value, "")
+        self.assertEqual(password.actions, ())
+
+    def test_semantic_click_uses_the_exposed_action(self):
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Save", "click")
+        self.assertTrue(result.ok)
+        self.assertEqual(self.tree[2].action.calls, [0])
+
+    def test_text_entry_uses_editable_text_interface(self):
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Search", "set_value", "ultron")
+        self.assertTrue(result.ok)
+        self.assertEqual(self.tree[3].editable.value, "ultron")
+
+    def test_missing_semantic_action_is_refused(self):
+        canvas = FakeAccessible("canvas", "Canvas", states={"enabled", "visible", "showing"})
+        self.tree[1].children.append(canvas)
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Canvas", "click")
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error.code, "UNSUPPORTED_ACTION")
+
+    def test_stale_native_object_is_refused(self):
+        entry = SimpleNamespace(node_id="missing", ref="@abc123:e1", role="button", name="Save")
+        with self.assertRaises(UiError) as caught:
+            self.adapter.perform(entry, "click")
+        self.assertEqual(caught.exception.code, "STALE_REF")
+
+    def test_probe_reports_live_visibility_and_enabled_state(self):
+        session = Session(self.adapter)
+        snapshot = session.observe()
+        entry = snapshot.find("Save")
+        self.assertEqual(self.adapter.probe(entry), (True, True))
+
+
+class RoleMappingTests(unittest.TestCase):
+    def test_common_atspi_roles_normalise_to_shared_roles(self):
+        from core.ui_tree import Node
+
+        self.assertEqual(Node("push button").normalised_role(), "button")
+        self.assertEqual(Node("entry").normalised_role(), "text_field")
+        self.assertEqual(Node("password text").normalised_role(), "password_field")
+        self.assertEqual(Node("frame").normalised_role(), "window")
+
+
+if __name__ == "__main__":
+    unittest.main()
