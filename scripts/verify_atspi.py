@@ -16,8 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from core.ui_atspi import AtspiAdapter, available
-from core.ui_tree import Node
+from core.ui_atspi import AtspiAdapter, available  # noqa: E402
+from core.ui_tree import Node  # noqa: E402
 
 
 def _walk(node: Node) -> Iterator[Node]:
