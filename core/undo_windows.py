@@ -321,7 +321,10 @@ def fingerprint_path(path: Path) -> tuple[int, str]:
 
 
 def snapshot_file(path: Path, max_bytes: int) -> tuple[bool, bytes | None]:
-    parent = _open_parent(path)
+    try:
+        parent = _open_parent(path)
+    except FileNotFoundError:
+        return True, None
     target = None
     try:
         target, _identity, size = _open_target(parent, path.name, share=_SHARE_ALL)
