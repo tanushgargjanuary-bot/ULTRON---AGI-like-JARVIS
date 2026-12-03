@@ -145,7 +145,6 @@ class CustomService:
             self.metacog,
             knowledge=self.store,
             pack_directory=self.packs_dir,
-            available_tools=known,
             on_change=self._note_change,
         )
         # Skill packs are data-only recipes. They cannot add tools or write files.
