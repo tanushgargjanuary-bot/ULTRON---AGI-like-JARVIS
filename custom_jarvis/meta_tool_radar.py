@@ -48,6 +48,95 @@ def _contains(candidate: tuple[str, ...], existing: tuple[str, ...]) -> bool:
     )
 
 
+def _skill_sequences(skills) -> list[tuple[str, ...]]:
+    sequences = []
+    for skill in skills:
+        calls = getattr(skill, "calls", ())
+        sequence = tuple(
+            str(call[0]) for call in calls
+            if isinstance(call, (tuple, list)) and len(call) >= 1
+        )
+        if sequence:
+            sequences.append(sequence)
+    return sequences
+
+
+def _candidate_names(row: dict[str, Any]) -> tuple[str, ...] | None:
+    raw_tools = row.get("tools")
+    if not isinstance(raw_tools, list) or not 2 <= len(raw_tools) <= MAX_STEPS:
+        return None
+    names = tuple(str(name) for name in raw_tools)
+    if any(
+        not name or name not in INSPECTION_TOOLS or name in SELF_REFERENTIAL
+        for name in names
+    ):
+        return None
+    return names
+
+
+def _candidate_counts(row: dict[str, Any]) -> tuple[int, int, float] | None:
+    attempts = int(row.get("attempts", row.get("occurrences", 0)))
+    successes = int(row.get("successes", row.get("occurrences", 0)))
+    if attempts < MIN_SUCCESSFUL_REPEATS or successes < MIN_SUCCESSFUL_REPEATS:
+        return None
+    if successes > attempts:
+        return None
+    success_rate = successes / attempts
+    if success_rate < MIN_SUCCESS_RATE:
+        return None
+    return attempts, successes, success_rate
+
+
+def _candidate_blockers(names: tuple[str, ...], known: set[str]) -> list[str]:
+    blockers = []
+    if len(set(names)) != len(names):
+        blockers.append(
+            "A tool repeats; its different arguments were not stored, so a safe recipe cannot be inferred."
+        )
+    for name in names:
+        if name not in known:
+            blockers.append(f"Tool '{name}' is not available in this build.")
+        if name not in SAFE_ARGUMENTS:
+            blockers.append(f"Tool '{name}' has no reviewed default argument template.")
+    return blockers
+
+
+def _candidate_from_row(row, known, existing_sequences, seen):
+    if not isinstance(row, dict):
+        return None
+    names = _candidate_names(row)
+    if names is None or any(_contains(names, sequence) for sequence in existing_sequences):
+        return None
+    candidate_id, skill_id = _identity(names)
+    if candidate_id in seen or skill_id in SKILL_BY_ID:
+        return None
+    counts = _candidate_counts(row)
+    if counts is None:
+        return None
+    attempts, successes, success_rate = counts
+    seen.add(candidate_id)
+    blockers = _candidate_blockers(names, known)
+    average_seconds = float(row.get("average_seconds", 0.0))
+    if not math.isfinite(average_seconds) or average_seconds < 0:
+        average_seconds = 0.0
+    lower = wilson_lower(successes, attempts)
+    priority = round(successes * (len(names) - 1) * lower * success_rate, 3)
+    return {
+        "candidate_id": candidate_id,
+        "skill_id": skill_id,
+        "tools": list(names),
+        "attempts": attempts,
+        "successful_repeats": successes,
+        "success_rate": round(success_rate, 4),
+        "confidence_lower_bound": round(lower, 4),
+        "mean_execution_seconds": round(average_seconds, 3),
+        "priority_score": priority,
+        "risk_tier": "read_only",
+        "buildable": not blockers,
+        "blockers": blockers,
+    }
+
+
 def find_opportunities(
     patterns: Iterable[dict[str, Any]],
     available_tools: Iterable[str],
@@ -63,80 +152,13 @@ def find_opportunities(
     """
     known = {str(name) for name in (available_tools or ())}
     current_skills = list(SKILL_BY_ID.values() if skills is None else skills)
-    existing_sequences = []
-    for skill in current_skills:
-        calls = getattr(skill, "calls", ())
-        sequence = tuple(
-            str(call[0]) for call in calls
-            if isinstance(call, (tuple, list)) and len(call) >= 1
-        )
-        if sequence:
-            existing_sequences.append(sequence)
-
+    existing_sequences = _skill_sequences(current_skills)
     candidates = []
     seen = set()
     for row in patterns or ():
-        if not isinstance(row, dict):
-            continue
-        raw_tools = row.get("tools")
-        if not isinstance(raw_tools, list) or not 2 <= len(raw_tools) <= MAX_STEPS:
-            continue
-        names = tuple(str(name) for name in raw_tools)
-        if any(
-            not name or name not in INSPECTION_TOOLS or name in SELF_REFERENTIAL
-            for name in names
-        ):
-            continue
-        if any(_contains(names, sequence) for sequence in existing_sequences):
-            continue
-        candidate_id, skill_id = _identity(names)
-        if candidate_id in seen or skill_id in SKILL_BY_ID:
-            continue
-        try:
-            attempts = int(row.get("attempts", row.get("occurrences", 0)))
-            successes = int(row.get("successes", row.get("occurrences", 0)))
-        except (TypeError, ValueError, OverflowError):
-            continue
-        if attempts < MIN_SUCCESSFUL_REPEATS or successes < MIN_SUCCESSFUL_REPEATS:
-            continue
-        success_rate = successes / max(1, attempts)
-        if success_rate < MIN_SUCCESS_RATE or successes > attempts:
-            continue
-        seen.add(candidate_id)
-
-        blockers = []
-        if len(set(names)) != len(names):
-            blockers.append(
-                "A tool repeats; its different arguments were not stored, so a safe recipe cannot be inferred."
-            )
-        for name in names:
-            if name not in known:
-                blockers.append(f"Tool '{name}' is not available in this build.")
-            if name not in SAFE_ARGUMENTS:
-                blockers.append(f"Tool '{name}' has no reviewed default argument template.")
-        try:
-            average_seconds = float(row.get("average_seconds", 0.0))
-        except (TypeError, ValueError, OverflowError):
-            average_seconds = 0.0
-        if not math.isfinite(average_seconds) or average_seconds < 0:
-            average_seconds = 0.0
-        lower = wilson_lower(successes, attempts)
-        priority = round(successes * (len(names) - 1) * lower * success_rate, 3)
-        candidates.append({
-            "candidate_id": candidate_id,
-            "skill_id": skill_id,
-            "tools": list(names),
-            "attempts": attempts,
-            "successful_repeats": successes,
-            "success_rate": round(success_rate, 4),
-            "confidence_lower_bound": round(lower, 4),
-            "mean_execution_seconds": round(average_seconds, 3),
-            "priority_score": priority,
-            "risk_tier": "read_only",
-            "buildable": not blockers,
-            "blockers": blockers,
-        })
-
+        candidate = _candidate_from_row(row, known, existing_sequences, seen)
+        if candidate is not None:
+            candidates.append(candidate)
     candidates.sort(
         key=lambda row: (
             not row["buildable"],
@@ -148,8 +170,7 @@ def find_opportunities(
     return candidates[:max(1, min(int(limit or 10), 20))]
 
 
-def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict:
-    """Create a validated read-only skill pack from one unchanged candidate."""
+def _validated_candidate(candidate: dict[str, Any]) -> tuple[tuple[str, ...], str]:
     if not isinstance(candidate, dict) or not candidate.get("buildable"):
         raise ValueError("Only a buildable opportunity can become a meta-tool.")
     if candidate.get("blockers"):
@@ -176,20 +197,28 @@ def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict
         raise ValueError("A skill with this identity already exists.")
     if len(set(names)) != len(names):
         raise ValueError("Repeated tools need reviewed argument templates before building.")
+    return names, skill_id
 
+
+def _pack_steps(names: tuple[str, ...]) -> list[dict[str, Any]]:
     steps = []
     for name in names:
         if name not in INSPECTION_TOOLS or name not in SAFE_ARGUMENTS:
             raise ValueError(f"Tool '{name}' is not covered by a safe argument template.")
         steps.append({"tool": name, "args": dict(SAFE_ARGUMENTS[name])})
+    return steps
 
+
+def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict:
+    """Create a validated read-only skill pack from one unchanged candidate."""
+    names, skill_id = _validated_candidate(candidate)
     pack = {
         "id": skill_id,
         "title": ("Auto: " + " + ".join(name.replace("_", " ") for name in names))[:80],
         "purpose": (
             "A read-only recipe for a tool sequence with at least three successful occurrences."
         ),
-        "steps": steps,
+        "steps": _pack_steps(names),
     }
     from custom_jarvis import skillpacks
 
