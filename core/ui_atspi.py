@@ -121,15 +121,18 @@ class AtspiAdapter:
 
     name = "linux-atspi"
 
-    def __init__(self, max_depth: int = 6, retain: bool = True) -> None:
+    def __init__(self, max_depth: int = 6, retain: bool = True,
+                 availability: tuple[bool, str] | None = None) -> None:
         self.max_depth = max(1, int(max_depth))
         self.retain = retain
+        self._availability = availability
         self._controls: dict[str, Any] = {}
         self._snapshot_id = ""
 
     def capabilities(self) -> set[str]:
-        # The selector constructs this adapter only after available() succeeds.
-        return {"atspi"}
+        if self._availability is None:
+            self._availability = available()
+        return {"atspi"} if self._availability[0] else set()
 
     def set_snapshot_id(self, snapshot_id: str) -> None:
         self._snapshot_id = str(snapshot_id or "")
