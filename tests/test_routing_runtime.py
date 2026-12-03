@@ -2,10 +2,9 @@
 
 import asyncio
 import ast
-import sys
 import unittest
 from unittest import mock
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from pathlib import Path
 
 from core.routing import Fallback, Provider, Purpose, Refusal, Route, RoutingTable
@@ -116,10 +115,8 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(missing_row["usage_units"]["prompt_breakdown_available"], 0)
 
     def test_gemini_live_records_priced_usage_and_announces_the_cap(self):
-        # Importing sounddevice initialises PortAudio. The usage callback does not
-        # use audio hardware, so keep this host integration test headless.
-        with mock.patch.dict(sys.modules, {"sounddevice": ModuleType("sounddevice")}):
-            from main import JarvisLive
+        # The main module must import without initializing PortAudio.
+        from main import JarvisLive
 
         ledger_calls = []
         cost_calls = []
