@@ -13,7 +13,7 @@ The radar extends ULTRON's existing planner, local KnowledgeStore and skill-pack
 
 ## How observations are collected
 
-After a planner run, the service records the attempted prefix of tool steps. A contiguous sequence counts as successful only when every step in that sequence completed. Failed sequences increment attempts but not successes.
+During execution, the planner records each actual tool invocation in order, including failed calls and retries. Preview-only plans and steps restored from checkpoints are not recorded. The service stores only registered tool names, each invocation's success flag and elapsed seconds. A contiguous sequence counts as successful only when every invocation in that sequence succeeded; failed sequences increment attempts but not successes.
 
 For each plan, ULTRON stores unique contiguous sequences of 2-8 tool names. Repeated identical sequences within one plan count once. The store is local in `<state>/knowledge.sqlite3`, bounded to 500 patterns.
 
