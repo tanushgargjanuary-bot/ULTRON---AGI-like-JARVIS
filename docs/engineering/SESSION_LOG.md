@@ -1668,3 +1668,10 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Checked.** The first fast gate caught trailing whitespace in the matrix; fixed it and restored document spacing. Fresh fast, Linux and Windows checks are pending on the latest branch head. No local checkout was available, so no local tests were run.
 
 **Left.** Verify latest CI, then continue with the next high-leverage capability slice. The 37-claim functional baseline is not complete. Owner-machine sensor and desktop proof remains separate.
+
+
+## 2026-12-04 — PR #79 hosted verification completed
+
+**Evidence.** PR #79 head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78` passed fast gates, Reviewdog, CodeFactor, and the full Linux/Windows workflow. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate remained 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Linux optional instruments reported 17 passed, 2 non-blocking environment failures (no display and no PulseAudio), 15 skipped. Windows reported 24 passed, 0 failed, 12 skipped.
+
+**Interpretation.** The new battery and root-volume telemetry passed hosted regression on both operating systems. This does not prove owner-machine sensors or desktop hardware. PR #79 remains a draft pending owner review and explicit approval.
