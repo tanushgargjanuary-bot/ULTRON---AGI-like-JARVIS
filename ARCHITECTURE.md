@@ -92,7 +92,7 @@ Every arrow is a file you can open. Nothing happens "inside the model".
 
 ## Meta-tool opportunity radar
 
-The planner reports completed tool-step outcomes to the local `KnowledgeStore`. The store keeps only bounded contiguous tool-name sequences, attempt/success counters, elapsed seconds and a last-seen timestamp. It never stores the task goal, tool arguments, paths, output, file contents or user message.
+The planner reports completed tool-step outcomes to the local `KnowledgeStore`. The store keeps only bounded contiguous tool-name sequences, attempt/success counters, elapsed seconds and a last-seen timestamp. Only registered tool names are retained; unknown model-generated names are discarded. It never stores the task goal, tool arguments, paths, output, file contents or user message.
 
 `meta_tool_opportunities` ranks repeated read-only sequences not already covered by a skill. A candidate needs at least three successful observations, at least three attempts and an 80% observed success rate. Its Wilson lower bound exposes sample uncertainty; its priority score is a heuristic, not a measured time-saving or ROI estimate.
 
