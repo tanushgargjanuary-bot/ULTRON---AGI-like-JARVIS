@@ -158,7 +158,7 @@ edit the module docstring instead and run it again.
 | `tech_platforms.py` | 91 | tech_platforms — the technical world outside GitHub, in one tool. | test_web_platforms |
 | `voicestudio_bridge.py` | 58 | voicestudio.py — bridge to VoiceStudio. | test_plugins_bundle, test_provider_schema, test_suite_safety |
 
-## `actions/` — 33 modules, 17,393 lines
+## `actions/` — 33 modules, 17,423 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -262,7 +262,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 138 modules, 38,184 lines
+## `tests/` — 138 modules, 38,241 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
