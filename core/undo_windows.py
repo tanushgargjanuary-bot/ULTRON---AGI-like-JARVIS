@@ -146,7 +146,8 @@ def _nt_error(status: int) -> OSError:
 def _open_relative(root: _HANDLE | None, name: str, access: int,
                    share: int, disposition: int, options: int) -> _HANDLE:
     buffer = ctypes.create_unicode_buffer(name)
-    text = _UnicodeString(len(name) * 2, (len(name) + 1) * 2, buffer)
+    text = _UnicodeString(len(name) * 2, (len(name) + 1) * 2,
+                          ctypes.cast(buffer, wintypes.LPWSTR))
     attributes = _ObjectAttributes(
         ctypes.sizeof(_ObjectAttributes), root, ctypes.pointer(text),
         _OBJ_CASE_INSENSITIVE, None, None,
