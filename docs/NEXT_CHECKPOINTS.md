@@ -105,3 +105,77 @@ Re-read the branch list, PRs, ruleset and protection before using this snapshot.
 - PR #60's Linux suite and fast gate passed; Windows suite was still running at the latest check. Merge only after Windows succeeds.
 - PR #41 is 48 commits behind current main. Its old CI passed, but it needs a fresh rebase and current Linux/Windows/fast plus fresh-install matrix before integration. Its dependency changes broaden major ceilings; preserve the measured PyQt6 <6.12 limit.
 - PR #59 remains blocked by undo path/symlink identity risk and CodeFactor/static-analysis findings. Do not merge as-is.
+
+
+## 2026-12-02 — quota/cost integration checkpoint
+
+- PR #66 (feat/persistent-quota-ledger) is based on current main and contains merge commit b8c3401c145409d16beaaca035ebffe7818a3a8f; compare reports 53 ahead / 0 behind main. It remains open pending required CI.
+- PR #67 (feat/model-cost-meter) now contains PR #66 as an ancestor and the complete cost-meter implementation plus threshold-event fixes. Head: 9e7a313d164c36d354dd538b189ddde81d3647b8. Compare against PR #66 base: 48 ahead / 0 behind. GitHub reports mergeable; this is not a merge approval.
+- PR #68's direct threshold-jump, 1–100% custom threshold persistence, and routed/Gemini Live warning-delivery fixes are integrated into PR #67. PR #68 is a redundant integration candidate; keep it open until its disposition is explicitly recorded.
+- No Actions runs are attached to PR #67 head for pull_request, push, or workflow_dispatch. No local tests were run in the remote-only environment. Fast, Linux and Windows checks remain mandatory.
+- docs/MAP.md has not been regenerated on the combined tree. Do not edit its generated rows by hand; run python scripts/map.py --write in a real checkout and verify the fast gate.
+- PR #63 remains draft. Its path-based identity checks still have a TOCTOU window before unlink() / os.replace(); do not merge until operations are directory-handle-relative or the implementation fails closed on unsupported platforms, with adversarial race tests.
+
+### Next agent actions
+1. Check out feat/model-cost-meter; run focused cost/routing/quota tests, then the fast gate and full Linux/Windows matrix.
+2. Regenerate docs/MAP.md using the repository script; verify generated output and no unrelated drift.
+3. Review PR #67 diff against current main and required status checks. Merge only after required checks pass.
+4. Resolve PR #68 as superseded after confirming PR #67 contains all its intended code and tests.
+5. Continue PR #63 security remediation separately; do not weaken race tests.
+## 2026-12-02 — follow-up integration audit
+
+- PR #67 now targets main and contains the quota-ledger and cost-meter implementation. Current head after zero-cap correction and documentation updates is being refreshed; read the live PR before acting.
+- Cost-meter audit found and fixed a zero-cap defect: daily_cap=0 now means a zero-spend cap, and the first positive priced request emits threshold and 100% events. A positive cap below the six-decimal currency precision now disables pricing rather than silently rounding to zero.
+- Added regression cases for zero-cap warnings and sub-micro precision rejection. These tests are committed but have not been executed locally. The fast CI workflow is the first verification source.
+- Usage/cost guide now documents zero-cap and precision behavior. docs/INDEX.md now links the guide. ARCHITECTURE.md documents quota_ledger.json and cost_ledger.json bounds.
+- The fast workflow was triggered for the previous head 6ab4c9f; check whether that run is still relevant or has been superseded by subsequent documentation commits. Trigger/obtain a fast run on the final head.
+- Regenerate docs/MAP.md with scripts/map.py --write in a real checkout. Do not hand-edit generated rows.
+- PR #63 remains draft: path-based lstat/identity checks followed by path-based unlink/replace still have a TOCTOU window. Keep blocked pending directory-handle-relative operations or fail-closed platform handling plus race-injection tests.
+- Branch protection read via API returned 403 to the connected integration. Required checks are documented in docs/TEST_AUTOMATION.md; re-read them from an authorized GitHub UI/session before promotion.
+
+### Immediate next actions
+1. Run focused cost/quota/routing tests and scripts/fast_verify.py on the final PR #67 head.
+2. Inspect the fast workflow result and retrieve the generated map from its output if stale; commit only generator-produced output.
+3. Run full Linux and Windows verify workflows on the combined PR tree.
+4. Re-review all changed files and required status checks. Merge only when all required checks pass.
+5. Continue undo security work separately; no owner-machine hardware proof can be substituted by hosted CI.
+
+
+## 2026-12-02 — fast-gate coverage update
+
+The fast offline gate now runs `tests/test_routing.py` and `tests/test_cost_accounting.py` in addition to its existing syntax, policy, README, dispatch and stress checks. This closes a coverage gap found during the accounting audit: the previous fast gate did not execute the new quota/cost regression suites. The zero-cap regression now also asserts warnings remain one-time across a second request. The current head must receive a fresh fast run after the final documentation update. Full Linux/Windows verification remains mandatory.
+
+
+## Verified fast gate — 2026-12-02
+
+- Fast workflow: [run 46935600580](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46935600580), PASS on head `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`.
+- Result: 8/8 groups passed; 378 Python files parsed; 25.26 seconds; 0 provider/model requests. The groups include quota/routing and cost-accounting tests.
+- Generated module/test map validation passed after committing generator-produced `docs/MAP.md` (commit `78238ef`).
+- This is fast offline evidence only. Full Linux/Windows verification has not yet been confirmed for the combined PR. No local tests were run.
+
+
+## Fast-gate scope extension — 2026-12-02
+
+Added `tests/test_routing_runtime.py` to the fast offline gate, alongside `test_routing.py` and `test_cost_accounting.py`, so the cost-warning callback and routed-runtime integration are exercised on branch updates. `docs/TEST_AUTOMATION.md` now reflects all three suites. Run the fast gate on the final head after this change; run 46935600580 passed the previous fast-gate scope on 78238ef, but does not validate the newly added runtime suite.
+
+
+## 2026-12-02 — runtime fast-gate correction
+
+The first attempt to run all of `test_routing_runtime.py` in the fast gate failed for three understood reasons: (1) a stale test double still returned the singular `warning` field; it now returns the production `warnings` list, (2) the fast workflow lacked the `httpx` dependency needed by the OpenAI-compatible usage test; `httpx>=0.27,<1` is now installed, and (3) the Gemini Live host integration test imports main.py and therefore needs the full PyQt6/UI dependency set. The fast gate now runs only the two isolated runtime tests (cost-warning callback and OpenAI usage opt-in); the Gemini Live host integration remains in the full Linux/Windows suite and is not skipped there.
+
+Run the final fast gate after these corrections. Previous fast run 46935600580 passed its then-current scope; run 46936123401 exposed the test-environment/fixture issues and failed. Do not report the failed run as a production-code failure; retain it as evidence of the missing test setup and stale fixture.
+
+
+## 2026-12-02 — corrected runtime gate and platform CI status
+
+- The corrected runtime fast-gate selection passes: quota/routing tests, cost-warning callback test, OpenAI usage opt-in test, and cost accounting tests all passed on the 55f827 head. The full fast run also passed syntax, policy, README, dispatch and seeded stress checks; its only failure was the stale generated map.
+- docs/MAP.md has now been regenerated from the actual `scripts/map.py --write` output captured from that runner and committed as `0aea244d`.
+- The full Linux/Windows verify workflow was triggered on PR #67 but both jobs were cancelled during dependency installation with runner logs saying `Operation cancelled by user`; no platform test suite ran. A queued rerun is pending; inspect live Actions before acting.
+- Do not treat the previous fast run 46935600580 as final because it predates the runtime suite change. Trigger a fresh fast gate on the map-corrected final head.
+- CodeFactor reported one minor issue with no line annotation exposed. Kilo Code Review returned `action_required`; inspect those review results in GitHub before promotion.
+- PR #63 remains blocked by the undo TOCTOU issue. No merge.
+
+
+## Current continuation point — 2026-12-02
+
+Latest code/documentation head: `a66ee950d68a34061d01b20b06458a473b2aaa9d`. The generated map is committed from the runner output. The corrected fast gate's targeted runtime tests and accounting suites passed on the immediately preceding source tree; a final fast run on this head is still required. Full Linux/Windows workflows have been started but were cancelled during dependency installation, and the available rerun remains queued. CodeFactor reports one minor issue; Kilo Code Review could not start due insufficient credits. Reviewdog reports two broad-exception findings in warning/accounting failure-isolation paths. No merge is authorized by this checkpoint.

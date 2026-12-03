@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-__all__ = ["replace_with_retry"]
+__all__ = ["replace_with_retry", "quarantine_corrupt_file"]
 
 
 def replace_with_retry(source: Path, target: Path, attempts: int = 4) -> None:
@@ -30,3 +30,13 @@ def replace_with_retry(source: Path, target: Path, attempts: int = 4) -> None:
             if attempt == attempts - 1:
                 raise
             time.sleep(0.05 * (attempt + 1))
+
+
+def quarantine_corrupt_file(path: Path) -> tuple[Path | None, OSError | None]:
+    """Move a corrupt store aside without hiding a quarantine failure."""
+    backup = path.with_name(f"{path.name}.broken-{time.time_ns()}")
+    try:
+        os.replace(path, backup)
+    except OSError as error:
+        return None, error
+    return backup, None

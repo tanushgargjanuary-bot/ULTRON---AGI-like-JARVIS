@@ -2,7 +2,10 @@
 
 import asyncio
 import ast
+import sys
 import unittest
+from unittest import mock
+from types import ModuleType, SimpleNamespace
 from pathlib import Path
 
 from core.routing import Fallback, Provider, Purpose, Refusal, Route, RoutingTable
@@ -37,6 +40,19 @@ class _QuotaLLM(FakeLLM):
         yield  # pragma: no cover — turns this into an async generator
 
 
+class _UsageLLM(FakeLLM):
+    """Yields provider usage metadata after its answer."""
+
+    async def chat(self, messages, tools=None, **kwargs):
+        self.tries += 1
+        yield {"text": f"from {self.model}"}
+        yield {"usage": {
+            "prompt_tokens": 11,
+            "completion_tokens": 7,
+            "total_tokens": 18,
+        }}
+
+
 class _MidStreamLLM(FakeLLM):
     """Produces one event, then dies — the mid-answer case."""
 
@@ -52,6 +68,144 @@ class _FakeSTT:
 
 
 class RoutingRuntimeTests(unittest.TestCase):
+    def test_gemini_live_usage_is_recorded_without_inventing_missing_breakdowns(self):
+        from core.routing import QuotaLedger
+        from core.usage_accounting import gemini_live_usage_vector
+
+        ledger = QuotaLedger(today=lambda: "2026-12-01")
+        usage = SimpleNamespace(
+            prompt_token_count=20,
+            tool_use_prompt_token_count=3,
+            response_token_count=7,
+            thoughts_token_count=2,
+            total_token_count=30,
+            prompt_tokens_details=[
+                SimpleNamespace(modality="TEXT", token_count=16),
+                SimpleNamespace(modality="AUDIO", token_count=2),
+            ],
+            response_tokens_details=[SimpleNamespace(modality="AUDIO", token_count=7)],
+        )
+        vector = gemini_live_usage_vector(usage)
+        self.assertIsNotNone(vector)
+        ledger.record("gemini_live", **vector)
+        row = ledger.snapshot()["gemini_live"]
+        self.assertEqual(row["used_requests"], 1)
+        self.assertEqual(row["used_tokens"], 30)
+        self.assertEqual(row["used_input_tokens"], 23)
+        self.assertEqual(row["used_output_tokens"], 9)
+        self.assertEqual(row["usage_units"]["thoughts_tokens"], 2)
+        self.assertEqual(row["usage_units"]["prompt_text_tokens"], 16)
+        self.assertEqual(row["usage_units"]["prompt_audio_tokens"], 2)
+        self.assertEqual(row["usage_units"]["response_audio_tokens"], 7)
+        self.assertEqual(row["usage_units"]["unclassified_prompt_tokens"], 2)
+
+        missing = SimpleNamespace(
+            prompt_token_count=10,
+            response_token_count=4,
+            thoughts_token_count=0,
+            total_token_count=14,
+            prompt_tokens_details=None,
+        )
+        missing_vector = gemini_live_usage_vector(missing)
+        missing_ledger = QuotaLedger(today=lambda: "2026-12-01")
+        missing_ledger.record("gemini_live", **missing_vector)
+        missing_row = missing_ledger.snapshot()["gemini_live"]
+        self.assertEqual(missing_row["used_requests"], 1)
+        self.assertEqual(missing_row["used_tokens"], 14)
+        self.assertNotIn("unclassified_prompt_tokens", missing_row["usage_units"])
+        self.assertEqual(missing_row["usage_units"]["prompt_breakdown_available"], 0)
+
+    def test_gemini_live_records_priced_usage_and_announces_the_cap(self):
+        # Importing sounddevice initialises PortAudio. The usage callback does not
+        # use audio hardware, so keep this host integration test headless.
+        with mock.patch.dict(sys.modules, {"sounddevice": ModuleType("sounddevice")}):
+            from main import JarvisLive
+
+        ledger_calls = []
+        cost_calls = []
+        spoken = []
+        logs = []
+
+        class Ledger:
+            def record(self, *args, **kwargs):
+                ledger_calls.append((args, kwargs))
+
+        class Meter:
+            def record(self, *args):
+                cost_calls.append(args)
+                return {"warnings": [
+                    {
+                        "threshold_percent": 80,
+                        "currency": "USD",
+                        "spent_micros": 8000,
+                        "cap_micros": 10000,
+                    },
+                    {
+                        "threshold_percent": 100,
+                        "currency": "USD",
+                        "spent_micros": 12000,
+                        "cap_micros": 10000,
+                    },
+                ]}
+
+        host = SimpleNamespace(
+            _get_quota_ledger=lambda: Ledger(),
+            _get_cost_meter=lambda: Meter(),
+            _live_model="gemini-live-test",
+            ui=SimpleNamespace(write_log=logs.append),
+            plugin_say=spoken.append,
+            _announce_cost_warning=lambda warning: JarvisLive._announce_cost_warning(host, warning),
+        )
+        usage = SimpleNamespace(
+            prompt_token_count=20,
+            tool_use_prompt_token_count=0,
+            response_token_count=5,
+            thoughts_token_count=0,
+            total_token_count=25,
+            prompt_tokens_details=None,
+        )
+        asyncio.run(JarvisLive._record_gemini_usage(host, usage))
+        self.assertEqual(len(ledger_calls), 1)
+        self.assertEqual(cost_calls, [("Gemini", "gemini-live-test", 20, 5)])
+        self.assertEqual(len(spoken), 2)
+        self.assertIn("80%", logs[0])
+        self.assertIn("100%", logs[1])
+
+    def test_routed_runtime_announces_every_cost_threshold_event(self):
+        runtime, _logs, _ = self.build()
+        warnings = []
+
+        class Meter:
+            def record(self, *args):
+                return {"warnings": [
+                    {"threshold_percent": 80},
+                    {"threshold_percent": 100},
+                ]}
+
+        runtime.table.cost_meter = Meter()
+        runtime._on_cost_warning = warnings.append
+        runtime._clients["groq"] = _UsageLLM("llama-70b")
+
+        events = asyncio.run(_collect(runtime))
+
+        self.assertEqual(events, [{"text": "from llama-70b"}])
+        self.assertEqual([item["threshold_percent"] for item in warnings], [80, 100])
+
+    def test_openai_usage_reporting_is_opt_in_for_compatible_endpoints(self):
+        from providers.llm_openai import OpenAICompatLLM
+
+        default = OpenAICompatLLM({"base_url": "http://localhost:11434/v1", "model": "m"})
+        opted_in = OpenAICompatLLM({
+            "base_url": "http://localhost:11434/v1",
+            "model": "m",
+            "include_usage": True,
+        })
+        self.assertNotIn("stream_options", default._body([], None, True, None))
+        self.assertEqual(
+            opted_in._body([], None, True, None)["stream_options"],
+            {"include_usage": True},
+        )
+
     def test_purposes_map_to_real_engine_slots(self):
         settings = {
             "pipeline": {"llm": "provider@chat"},
@@ -220,6 +374,41 @@ class RoutingRuntimeTests(unittest.TestCase):
         self.assertEqual(snapshot["groq"]["used_requests"], 0)
         self.assertEqual(snapshot["ollama"]["used_requests"], 1)
         self.assertTrue(any("Groq" in line and "quota" in line for line in logs))
+
+    def test_cost_warning_callback_receives_threshold_crossing(self):
+        runtime, _logs, _ = self.build()
+        warnings = []
+
+        class Meter:
+            def record(self, provider, model, input_tokens, output_tokens):
+                return {"warnings": [{
+                    "threshold_percent": 80,
+                    "currency": "USD",
+                    "spent_micros": 8000,
+                    "cap_micros": 10000,
+                }]}
+
+        runtime.table.cost_meter = Meter()
+        runtime._on_cost_warning = warnings.append
+        runtime._clients["groq"] = _UsageLLM("llama-70b")
+        asyncio.run(_collect(runtime))
+        self.assertEqual(len(warnings), 1)
+        self.assertEqual(warnings[0]["threshold_percent"], 80)
+
+    def test_usage_events_update_token_vectors_without_reaching_the_pipeline(self):
+        runtime, _logs, _ = self.build()
+        runtime._clients["groq"] = _UsageLLM("llama-70b")
+        events = asyncio.run(_collect(runtime))
+        self.assertEqual(events, [{"text": "from llama-70b"}])
+        usage = runtime.table.ledger.snapshot()["groq"]
+        self.assertEqual(usage["used_requests"], 1)
+        self.assertEqual(usage["used_tokens"], 18)
+        self.assertEqual(usage["used_input_tokens"], 11)
+        self.assertEqual(usage["used_output_tokens"], 7)
+        self.assertEqual(
+            usage["usage_units"],
+            {"prompt_tokens": 11, "completion_tokens": 7, "reported_total_tokens": 18},
+        )
 
     def test_chat_does_not_switch_after_words_were_produced(self):
         runtime, logs, _ = self.build()

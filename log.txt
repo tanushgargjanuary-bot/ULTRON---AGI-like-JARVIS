@@ -3927,3 +3927,27 @@ Evidence: pytest tests/test_routing_runtime.py tests/test_routing.py -q = 52 pas
 Next: unchanged - merge PR #20 only when the three required checks are green.
 CI run 43084080659 failed on both OS jobs for one test only: the save_memory call-site test grepped a fixed 1,200-char window that the rename's comments had grown past. The test now reads the whole branch up to the next dispatch entry (tests/test_suite_safety.py). Local evidence: pytest tests/test_suite_safety.py -q = 69 passed, 6 subtests passed.
 The same gate run also flagged 31 pre-existing duplicate-import findings in tests/test_suite_safety.py (each merged section re-imported its stdlib/core names; ruff E4,E7,E9,F on that file is now clean, 69 tests still pass).
+
+
+2026-12-02 integration checkpoint: PR #66 quota ledger was reconciled with current main (merge commit b8c3401; 53 ahead, 0 behind). PR #67 cost meter now includes PR #66 as an ancestor and PR #68's fixes for multiple threshold events in one request plus custom threshold persistence (head 9e7a313; 48 ahead, 0 behind base). GitHub reports PR #67 mergeable, but no Actions runs are attached for pull_request, push or workflow_dispatch; no local tests were run. Required fast/Linux/Windows checks and generated docs/MAP.md regeneration remain outstanding. PR #63 undo security remains draft due path-based TOCTOU risk.
+
+
+2026-12-02 accounting audit: found that CostMeter accepted daily_cap=0 but skipped warning logic because it tested cap truthiness. Fixed zero to mean zero-spend cap (first positive priced request emits configured warning and 100% cap); null remains disabled. Positive caps below six-decimal storage precision now fail closed instead of rounding to zero. Added regression tests for both cases. Indexed docs/USAGE_AND_COST.md and documented quota_ledger.json/cost_ledger.json bounds in ARCHITECTURE.md. Local tests not run; hosted fast gate must be checked on the final head. Full Linux/Windows verification and generated module-map refresh remain pending. PR #63 undo TOCTOU remains blocked.
+
+
+2026-12-02 fast-gate coverage improvement: scripts/fast_verify.py now runs tests/test_routing.py and tests/test_cost_accounting.py. This fixes the gap where accounting regression tests were not part of the fast preflight. docs/TEST_AUTOMATION.md updated. Awaiting a completed fast run on the final branch head; no test result claimed yet.
+
+
+2026-12-02 fast branch gate PASS: run 46935600580 on 78238ef1dfe31ad2fe288d9f916dfc2544ef3493; 8/8 groups, 378 Python files parsed, 25.26 seconds, 0 provider/model requests. Quota/routing tests, cost-accounting tests, dispatch, stress, syntax/lint and generated module map all passed. Full Linux/Windows verification still pending.
+
+
+2026-12-02 fast-gate coverage extension: added tests/test_routing_runtime.py alongside test_routing.py and test_cost_accounting.py so routed warning delivery is checked on every branch update. docs/TEST_AUTOMATION.md updated. Previous fast run 46935600580 passed on 78238ef before this last extension; rerun on final head required.
+
+
+2026-12-02 runtime fast-gate fix: full test_routing_runtime.py could not run in the lightweight lane because one test imports main.py (PyQt6 required) and another requires httpx. A third test fixture still returned legacy singular `warning`; fixed to return `warnings`. Fast gate now runs isolated warning-callback and OpenAI usage-opt-in tests; httpx added to the runner. Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 is a failed initial fast-gate attempt, not a passing result; rerun the corrected head.
+
+
+2026-12-02 latest CI: fast regression groups passed, including quota/routing, routed warning callback, OpenAI usage opt-in and cost accounting; syntax, policy, README, dispatch and stress also passed. The run failed only because docs/MAP.md was stale; regenerated it from actual runner output and committed 0aea244d. Full Linux/Windows jobs were cancelled during dependency installation with `Operation cancelled by user`; no platform test result. CodeFactor: one minor issue; Kilo Code Review: action_required. Final fast run still required after map update.
+
+
+2026-12-02 continuation: latest integration head a66ee950d68a34061d01b20b06458a473b2aaa9d. Generated docs/MAP.md is committed from runner output. Accounting and targeted runtime tests passed in the prior fast run; rerun on this exact head pending. Linux/Windows jobs cancelled during dependency install, no platform result. CodeFactor minor issue; Kilo review insufficient credits; Reviewdog two broad-exception findings. No merge.

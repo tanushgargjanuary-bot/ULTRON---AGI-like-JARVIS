@@ -793,6 +793,8 @@ class JarvisLive:
         # loop to avoid asking Gemini for a session this install cannot open.
         self._pipeline_error = ""
         self._routing_runtime = None
+        self._quota_ledger = None
+        self._pending_gemini_usage = None
         # The delay the next failure waits, in seconds. Reset on a successful
         # connect, so one bad minute does not slow every later reconnect.
         self._conn_backoff = _RECONNECT_BASE
@@ -2191,6 +2193,8 @@ class JarvisLive:
         print("[JARVIS] 👂 Recv started")
         out_buf, in_buf = [], []
 
+        # A reconnect must not carry partial usage from an interrupted turn.
+        self._pending_gemini_usage = None
         try:
             while True:
                 async for response in self.session.receive():
@@ -2199,6 +2203,19 @@ class JarvisLive:
                     # the branches below — a tool call, a transcript or a bare
                     # keepalive all count.
                     self._clear_stall()
+
+                    usage_metadata = getattr(response, "usage_metadata", None)
+                    if usage_metadata is not None and any(
+                        getattr(usage_metadata, field, None)
+                        for field in (
+                            "prompt_token_count",
+                            "tool_use_prompt_token_count",
+                            "response_token_count",
+                            "thoughts_token_count",
+                            "total_token_count",
+                        )
+                    ):
+                        self._pending_gemini_usage = usage_metadata
 
                     # ── Session resumption ───────────────────────────────────
                     # The server sends this periodically. `resumable` goes false
@@ -2253,6 +2270,11 @@ class JarvisLive:
                                 self._last_user_speech = time.monotonic()
 
                         if sc.turn_complete:
+                            final_usage = self._pending_gemini_usage
+                            self._pending_gemini_usage = None
+                            if final_usage is not None:
+                                await self._record_gemini_usage(final_usage)
+
                             if self._turn_done_event:
                                 self._turn_done_event.set()
 
@@ -2786,6 +2808,92 @@ class JarvisLive:
         self._local_fallback_until = 0.0
         self._local_scan_after = time.monotonic() + 60.0
 
+    def _get_quota_ledger(self):
+        """Return the shared local usage ledger; storage failure must not disable routing."""
+        if self._quota_ledger is not None:
+            return self._quota_ledger
+        from core.routing import QuotaLedger
+        try:
+            from core.paths import state_dir
+            quota_path = state_dir() / "quota_ledger.json"
+        except OSError as error:
+            quota_path = None
+            writer = getattr(getattr(self, "ui", None), "write_log", None)
+            if writer:
+                writer(
+                    "SYS: Quota persistence unavailable; continuing in memory "
+                    f"({type(error).__name__})."
+                )
+        self._quota_ledger = QuotaLedger(path=quota_path)
+        return self._quota_ledger
+
+    def _get_cost_meter(self):
+        """Load owner-supplied pricing; absent/invalid rates never imply free usage."""
+        meter = getattr(self, "_cost_meter", None)
+        if meter is not None:
+            return meter
+        try:
+            from core.cost_accounting import CostMeter
+            from core.paths import state_dir
+            from memory.config_manager import CONFIG_DIR
+
+            meter = CostMeter(
+                CONFIG_DIR / "model_pricing.json",
+                state_dir() / "cost_ledger.json",
+            )
+            self._cost_meter = meter
+            return meter
+        except OSError as error:
+            self.ui.write_log(
+                "SYS: Cost persistence unavailable; estimates disabled "
+                f"({type(error).__name__})."
+            )
+            return None
+
+    def _announce_cost_warning(self, warning: dict) -> None:
+        """Log and speak a one-time daily spend threshold warning."""
+        from decimal import Decimal
+
+        currency = str(warning.get("currency") or "")
+        spent = Decimal(int(warning.get("spent_micros", 0))) / Decimal(1_000_000)
+        cap = Decimal(int(warning.get("cap_micros", 0))) / Decimal(1_000_000)
+        threshold = int(warning.get("threshold_percent", 0))
+        message = (
+            f"Daily estimated AI spend has reached {threshold}% of the configured "
+            f"cap: {currency} {spent:.2f} of {currency} {cap:.2f}."
+        )
+        self.ui.write_log(f"SYS: {message}")
+        # Both Live and pipeline engines implement send_client_content; the
+        # shared session path turns this notice into spoken output.
+        self.plugin_say(message)
+
+    async def _record_gemini_usage(self, usage) -> None:
+        """Persist a final Gemini Live usage vector without conversation content."""
+        from core.usage_accounting import gemini_live_usage_vector
+
+        vector = gemini_live_usage_vector(usage)
+        if vector is None:
+            return
+        try:
+            ledger = self._get_quota_ledger()
+            await asyncio.to_thread(ledger.record, "gemini_live", **vector)
+            meter = self._get_cost_meter()
+            model = str(getattr(self, "_live_model", "") or "")
+            if meter is not None and model:
+                estimate = await asyncio.to_thread(
+                    meter.record, "Gemini", model,
+                    vector["input_tokens"], vector["output_tokens"],
+                )
+                for warning in estimate.get("warnings", []):
+                    self._announce_cost_warning(warning)
+        except Exception as error:
+            writer = getattr(getattr(self, "ui", None), "write_log", None)
+            if writer:
+                writer(
+                    "SYS: Gemini usage could not be persisted "
+                    f"({type(error).__name__})."
+                )
+
     def _resolve_engine_caps(self):
         """What the chosen engine can do — or None for Gemini Live.
 
@@ -2837,7 +2945,10 @@ class JarvisLive:
             # Register every fully configured LLM service as an explicit route.
             # No price or privacy property is guessed: hosted services are
             # treated as paid fallbacks, and no fallback is installed silently.
-            route_table = RoutingTable()
+            route_table = RoutingTable(
+                ledger=self._get_quota_ledger(),
+                cost_meter=self._get_cost_meter(),
+            )
             route_clients = {}
             route_ids = {}
             for pid, saved in configured_creds.items():
@@ -2954,6 +3065,7 @@ class JarvisLive:
             llm = RoutedLLM(
                 route_table, route_clients, route_ids,
                 log=self.ui.write_log, persist=persist_conversation_provider,
+                on_cost_warning=self._announce_cost_warning,
             )
             self._routing_runtime = llm
 
@@ -3047,6 +3159,7 @@ class JarvisLive:
         Live branch is unchanged from what it has always been, down to the
         client being rebuilt on every reconnect.
         """
+        self._live_model = str(live_model or "")
         if self._engine_caps is None:
             client = genai.Client(
                 api_key=_get_api_key(),

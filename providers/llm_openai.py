@@ -429,6 +429,7 @@ class OpenAICompatLLM:
         self.model = _text(cfg.get("model"))
         self.key = _text(cfg.get("api_key"))
         self.timeout = _number(cfg.get("timeout"), 60.0)
+        self.include_usage = cfg.get("include_usage") is True
 
         # A budget on a model running on your own hardware, unless the user
         # chose one themselves.
@@ -496,6 +497,8 @@ class OpenAICompatLLM:
             body["tool_choice"] = "auto"
         if temperature is not None:
             body["temperature"] = temperature
+        if stream and self.include_usage:
+            body["stream_options"] = {"include_usage": True}
         if "minimax" in self.base:
             # MiniMax's M2 models put their thinking inline as <think>…</think>
             # unless asked not to. The pipeline filters that out of speech, but
@@ -551,7 +554,8 @@ class OpenAICompatLLM:
                                   headers=self._headers(), json=body)
                 if r.status_code >= 400:
                     raise RuntimeError(f"{r.status_code} {_terse(r.text)}")
-                msg = ((r.json().get("choices") or [{}])[0].get("message") or {})
+                data = r.json()
+                msg = ((data.get("choices") or [{}])[0].get("message") or {})
                 if msg.get("content"):
                     yield {"text": msg["content"]}
                 if msg.get("tool_calls"):
@@ -559,6 +563,8 @@ class OpenAICompatLLM:
                     buf.feed([{"index": i, **tc}
                               for i, tc in enumerate(msg["tool_calls"])])
                     yield {"tool_calls": buf.drain()}
+                if isinstance(data.get("usage"), dict):
+                    yield {"usage": data["usage"]}
                 return
 
             buf = _ToolCallBuffer()
@@ -574,7 +580,11 @@ class OpenAICompatLLM:
                     if payload == "[DONE]":
                         break
                     try:
-                        delta = ((json.loads(payload).get("choices") or [{}])[0]
+                        frame = json.loads(payload)
+                        usage = frame.get("usage")
+                        if isinstance(usage, dict):
+                            yield {"usage": usage}
+                        delta = ((frame.get("choices") or [{}])[0]
                                  .get("delta") or {})
                     except Exception as error:
                         # One malformed frame must not end the answer. Servers
@@ -788,6 +798,9 @@ PROVIDER = {
               hint="Filled in from the server — press REFRESH if it is empty"),
         Field("api_key", "API key", kind="secret", required=False,
               hint="Local servers usually need none"),
+        Field("include_usage", "Include token usage", kind="bool",
+              default=False, required=False, advanced=True,
+              hint="Enable only if this endpoint supports OpenAI stream_options"),
         # Filled in by TEST, not asked. The user is the wrong person to ask
         # whether a model is multimodal — see OpenAICompatLLM.can_see. Kept as a
         # field so the answer is stored and so somebody who knows better can

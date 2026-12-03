@@ -1593,3 +1593,43 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Current main.** `08f748de66c38976c463dbeb4c8bb89e5a661bc7`.
 
 **Not verified.** No owner-machine microphone, camera, UI, desktop-control, provider-credential, real routing/failover, install, or recovery smoke test was performed. Hosted CI is not hardware proof. No claim of end-to-end completion is made.
+
+
+---
+## 2026-12-02 — quota ledger + cost meter integration
+
+**Work completed.** Reconciled PR #66 with current main using merge commit b8c3401 (53 ahead, 0 behind). Integrated the cost meter on feat/model-cost-meter with merge commit 9e7a313, using the reconciled PR #66 commit as its second parent. Ported PR #68's fix so a single request crossing both configured warning and 100% cap thresholds emits both events; custom warning thresholds from 1–100 survive restart. Added/retained regression coverage in cost accounting, routed runtime, and Gemini Live tests. Updated PR #67 description and this handoff.
+
+**Verification.** GitHub compare reports PR #67 is 48 commits ahead and 0 behind its PR #66 base; GitHub reports it mergeable. No Actions runs are attached to the head for pull_request, push, or workflow_dispatch. No local tests were run. The generated module map was not regenerated. Required fast, Linux and Windows checks remain outstanding; PR #67 is not approved for merge.
+
+**Security hold.** PR #63 still has a filesystem TOCTOU gap: checking path components and inode identities does not make subsequent path-based unlink() / os.replace() atomic with respect to an attacker swapping a directory entry. Keep draft until dirfd-relative operations or a fail-closed platform strategy and adversarial race tests close the gap.
+
+
+---
+## 2026-12-02 — zero-cap accounting correction and integration audit
+
+**Audit finding.** Cost pricing accepted a daily cap of zero, but warning evaluation used a truthiness check, silently treating zero as disabled even though only null is documented as disabling warnings. Positive caps smaller than one stored micro-unit could also round down to zero.
+
+**Changed.** Zero now means a zero-spend cap: the first positive priced request emits the configured warning and 100% cap event. A positive cap below the six-decimal currency precision fails closed by disabling the invalid pricing configuration. Added regression tests for both cases. Updated docs/USAGE_AND_COST.md, docs/INDEX.md and ARCHITECTURE.md with the configuration and storage contract.
+
+**Verification.** Changes are committed on feat/model-cost-meter. No local test run was possible in this remote-only session. A fast-gate run was triggered for the earlier head 6ab4c9f; subsequent documentation commits require a fresh run on the final head. No Linux/Windows result is claimed. docs/MAP.md still needs the repository generator.
+
+**Security hold.** PR #63 remains draft. Path-based identity checks followed by path-based unlink/replace do not close the concurrent directory-entry swap race. Keep blocked until a platform-safe directory-handle-relative implementation or fail-closed fallback is backed by deterministic race tests.
+
+
+**Fast-gate improvement.** The original fast branch gate did not execute the new quota or cost-accounting tests. Added `test_routing.py` and `test_cost_accounting.py` to `scripts/fast_verify.py`, and updated `docs/TEST_AUTOMATION.md`. The zero-cap test now verifies the warning is emitted only once across subsequent requests. These tests are still awaiting execution on the final head.
+
+
+**Fast gate evidence.** Run 46935600580 passed on commit `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, zero provider/model requests. The quota/routing and cost-accounting regression suites passed. The generated module map check passed after committing the exact output produced by `scripts/map.py --write` in the runner. Full Linux/Windows verification remains outstanding.
+
+
+**Runtime regression coverage.** Added `tests/test_routing_runtime.py` to the fast offline gate. The quota/routing, routed-runtime warning delivery, and cost-accounting regression suites now run in the fast preflight. Updated `docs/TEST_AUTOMATION.md`. The prior fast run 46935600580 passed on 78238ef before this final coverage extension; a fresh run is required for the current head.
+
+
+**Runtime fast-gate correction.** The first run of the full routing-runtime test file failed because its warning fake used the old singular response shape, `httpx` was absent from the fast runner, and a Gemini Live host test imports `main.py` (which correctly refuses to start without PyQt6). Fixed the fake to return `warnings`, added httpx to the fast workflow, and narrowed fast runtime execution to the isolated warning-callback and OpenAI usage-opt-in tests. The UI-dependent Gemini Live integration test remains in full-suite coverage. Run 46936123401 failed on this initial attempt; the final corrected head still needs a fresh fast run.
+
+
+**Latest CI review.** The isolated routed warning callback and OpenAI usage-opt-in tests passed, as did quota/routing and cost accounting tests, on the 55f827 head. The full fast job failed only at generated-map validation; docs/MAP.md has been regenerated from the exact `scripts/map.py --write` output in the runner and committed as `0aea244d`. Full Linux/Windows jobs were started but cancelled during dependency installation (`Operation cancelled by user`); no platform suite result is claimed. A queued rerun and a fresh fast gate are still needed. CodeFactor reports one minor issue; Kilo Code Review is action_required.
+
+
+**Continuation point.** Latest branch head before this handoff refresh is a66ee950d68a34061d01b20b06458a473b2aaa9d. Generated map is up to date from runner output. Accounting and targeted runtime tests passed in the prior fast run; a final fast run on this exact head is required. Linux/Windows jobs were cancelled during dependency installation; no platform result. CodeFactor has one minor issue, Kilo review is blocked by insufficient credits, and Reviewdog reports two broad-exception findings. No merge.

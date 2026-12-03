@@ -1,3 +1,49 @@
+## Continuation point — 2026-12-02
+
+Combined accounting PR #67 remains unmerged. Generated module map is up to date. Prior fast run passed the accounting and targeted runtime tests; a final-head fast run is pending. Full Linux/Windows jobs were cancelled during dependency installation, so no platform pass is claimed. CodeFactor reports one minor issue, Kilo review is unavailable due insufficient credits, and Reviewdog reports two broad-exception findings. Do not promote until the remaining review and required verification are resolved.
+
+---
+
+## Latest platform verification status — 2026-12-02
+
+The full Linux and Windows workflows were triggered for PR #67, but both jobs were cancelled during dependency installation (`Operation cancelled by user`). Neither platform test suite ran. A queued rerun was requested; check live Actions for completion. Do not claim Linux or Windows pass from this run.
+
+The corrected runtime regression tests passed in the fast gate, including cost-warning callback and OpenAI usage opt-in. The fast job failed only because docs/MAP.md was stale; the map was regenerated from the actual runner output and committed as `0aea244d`. A fresh fast run is required on the map-corrected head. CodeFactor reports one minor issue and Kilo Code Review requires action; inspect both before merge.
+
+---
+
+## Runtime gate correction — 2026-12-02
+
+The first attempt to run all routing-runtime tests in the lightweight fast lane failed: one host integration test imports `main.py` and requires PyQt6, the OpenAI-compatible provider test needed httpx, and one warning fake used the old response field. The fixture and dependency are fixed; the fast gate now runs the two isolated runtime tests. The Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 failed on the initial setup; a fresh run on the corrected head is required.
+
+---
+
+## Fast-gate scope extension — 2026-12-02
+
+The fast preflight now runs `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. Run 46935600580 passed before the routed-runtime suite was added; it is not evidence for the final scope. A fresh run on the final PR head is required.
+
+---
+
+## Fast verification — PASS, 2026-12-02
+
+[Run 46935600580](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46935600580) passed on `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, zero provider/model requests. The accounting-specific regression suites and generated module map check passed. This does not replace the full Linux/Windows verification or owner-machine sensor/provider checks.
+
+---
+
+## Accounting regression gate — 2026-12-02
+
+The fast branch preflight now includes quota/routing accounting and owner-priced cost-accounting regression suites. The first run after this change was cancelled by a newer branch update before completion; a fresh run on the final head is required. No full Linux/Windows result is confirmed for PR #67.
+
+---
+
+## Latest integration verification — 2026-12-02
+
+The combined quota/cost integration is tracked by [PR #67](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/67), targeting main. The accounting branch includes persistent quota usage, owner-supplied model rates, warning event delivery, and a zero-cap correction. A fast gate was observed in progress on an earlier PR head; verify the final head and current run before treating it as evidence. No full Linux or Windows run has been confirmed for the combined tree. No local tests were executed in the remote-only session. The generated module map still requires generator verification.
+
+PR #63 remains draft and blocked by a filesystem TOCTOU race in file undo. Hosted CI cannot replace owner-machine microphone, speaker, camera, display, provider-credential, or real billing checks.
+
+---
+
 # GATEKEEPERS — what is actually between us and a working Ultron
 
 ## Latest hosted verification snapshot — 2026-11-10

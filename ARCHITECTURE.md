@@ -81,6 +81,8 @@ Every arrow is a file you can open. Nothing happens "inside the model".
 | `<state>/skills/*.json` | skill packs Ultron wrote | 8 steps each |
 | `<state>/reminders.json` | what was shown, and when | one entry per card |
 | `<state>/web_cache.json` | ETags and bodies for the four platforms | 400 entries |
+| `<state>/quota_ledger.json` | Daily provider-group request/token usage; transient cooldowns are not persisted | 100 groups / 1 MiB |
+| `<state>/cost_ledger.json` | Daily estimated spend and per-model token/cost aggregates; no prompts or credentials | 366 days / 100 models / 1 MiB |
 | `<state>/github_watch.json` | the repositories and languages being watched | 10 + 5 |
 | `memory/long_term.json` | what the **user** approved | approval-gated |
 | `<state>/ship_log.json` | the last 100 shipping attempts, with the stage that refused | 100 |

@@ -7,7 +7,11 @@ move onto this machine, and a switch only works against providers the user
 actually configured.
 """
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 from core import routing
 from core.routing import (
@@ -73,6 +77,123 @@ class QuotaTests(unittest.TestCase):
 
     def test_an_unconfigured_group_is_available(self):
         self.assertTrue(self.ledger.available("never-seen"))
+
+    def test_daily_usage_and_limits_survive_restart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            first = QuotaLedger(
+                clock=lambda: 1000.0,
+                today=lambda: "2026-11-05",
+                path=path,
+            )
+            first.configure("groq", requests_per_day=3, tokens_per_day=900)
+            first.record("groq", requests=2, tokens=250, input_tokens=150, output_tokens=100,
+                         units={"prompt_tokens": 150, "completion_tokens": 100})
+
+            restored = QuotaLedger(
+                clock=lambda: 2000.0,
+                today=lambda: "2026-11-05",
+                path=path,
+            )
+            usage = restored.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], 2)
+            self.assertEqual(usage["used_tokens"], 250)
+            self.assertEqual(usage["used_input_tokens"], 150)
+            self.assertEqual(usage["used_output_tokens"], 100)
+            self.assertEqual(usage["usage_units"], {"prompt_tokens": 150, "completion_tokens": 100})
+            self.assertEqual(usage["requests_per_day"], 3)
+            self.assertEqual(usage["tokens_per_day"], 900)
+
+    def test_new_day_resets_persisted_usage_but_keeps_limits(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            first = QuotaLedger(today=lambda: "2026-11-05", path=path)
+            first.configure("groq", requests_per_day=3, tokens_per_day=900)
+            first.record("groq", requests=2, tokens=250)
+
+            next_day = QuotaLedger(today=lambda: "2026-11-06", path=path)
+            usage = next_day.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], 0)
+            self.assertEqual(usage["used_tokens"], 0)
+            self.assertEqual(usage["used_input_tokens"], 0)
+            self.assertEqual(usage["used_output_tokens"], 0)
+            self.assertEqual(usage["requests_per_day"], 3)
+            self.assertEqual(usage["tokens_per_day"], 900)
+
+    def test_monotonic_retry_cooldown_is_not_persisted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            first = QuotaLedger(clock=lambda: 100.0, path=path)
+            first.block_for("groq", 60)
+            restored = QuotaLedger(clock=lambda: 100.0, path=path)
+            self.assertTrue(restored.available("groq"))
+
+    def test_corrupt_ledger_is_preserved_and_does_not_crash_startup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            path.write_text("{not json", encoding="utf-8")
+            ledger = QuotaLedger(path=path)
+            self.assertEqual(ledger.snapshot(), {})
+            backups = list(Path(folder).glob("quota_ledger.json.broken-*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), "{not json")
+
+    def test_provider_counters_are_bounded_before_persistence(self):
+        maximum = 1_000_000_000_000
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            ledger = QuotaLedger(path=path)
+            ledger.configure("groq", requests_per_day=maximum * 10)
+            ledger.record(
+                "groq", requests=maximum * 10, tokens=maximum * 10,
+                input_tokens=maximum * 10, output_tokens=maximum * 10,
+                units={"prompt_tokens": maximum * 10},
+            )
+            usage = ledger.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], maximum)
+            self.assertEqual(usage["used_tokens"], maximum)
+            self.assertEqual(usage["used_input_tokens"], maximum)
+            self.assertEqual(usage["used_output_tokens"], maximum)
+            self.assertEqual(usage["usage_units"]["prompt_tokens"], maximum)
+            self.assertEqual(usage["requests_per_day"], maximum)
+
+    def test_persisted_provider_counters_are_bounded_on_load(self):
+        maximum = 1_000_000_000_000
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            path.write_text(json.dumps({
+                "version": 1,
+                "groups": {
+                    "groq": {
+                        "day": "2026-11-05",
+                        "used_requests": maximum * 10,
+                        "used_tokens": maximum * 10,
+                        "used_input_tokens": maximum * 10,
+                        "used_output_tokens": maximum * 10,
+                        "usage_units": {"prompt_tokens": maximum * 10},
+                        "requests_per_day": maximum * 10,
+                        "tokens_per_day": None,
+                    }
+                },
+            }), encoding="utf-8")
+            ledger = QuotaLedger(today=lambda: "2026-11-05", path=path)
+            usage = ledger.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], maximum)
+            self.assertEqual(usage["used_tokens"], maximum)
+            self.assertEqual(usage["used_input_tokens"], maximum)
+            self.assertEqual(usage["used_output_tokens"], maximum)
+            self.assertEqual(usage["usage_units"]["prompt_tokens"], maximum)
+            self.assertEqual(usage["requests_per_day"], maximum)
+
+    def test_disk_failure_does_not_break_usage_accounting(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "quota_ledger.json"
+            ledger = QuotaLedger(path=path)
+            with patch("core.routing.replace_with_retry", side_effect=PermissionError):
+                ledger.record("groq", requests=1, tokens=10)
+            usage = ledger.snapshot()["groq"]
+            self.assertEqual(usage["used_requests"], 1)
+            self.assertEqual(usage["used_tokens"], 10)
 
 
 class RoutingTableTests(unittest.TestCase):
@@ -177,12 +298,39 @@ class RoutingTableTests(unittest.TestCase):
         value.record_limit(Route("Groq", "m"), 60)
         self.assertEqual(value.choose(Purpose.CONVERSATION).provider, "Google AI Studio")
 
-    def test_describe_mentions_each_purpose(self):
+    def test_cost_meter_receives_only_reported_token_usage(self):
         value = self.build()
-        value.set_route(Purpose.CONVERSATION, "Groq", "m")
+        route = Route("Groq", "llama-70b")
+        calls = []
+
+        class Meter:
+            def record(self, *args):
+                calls.append(args)
+                return {"priced": True}
+
+        value.cost_meter = Meter()
+        result = value.record_use(route, requests=1)
+        self.assertIsNone(result)
+        self.assertEqual(calls, [])
+        result = value.record_use(
+            route, requests=0, tokens=30, input_tokens=20, output_tokens=10
+        )
+        self.assertEqual(result, {"priced": True})
+        value.record_use(route, requests=0, tokens=0, units={"reported_total_tokens": 0})
+        self.assertEqual(calls, [
+            ("Groq", "llama-70b", 20, 10),
+            ("Groq", "llama-70b", 0, 0),
+        ])
+
+    def test_describe_mentions_each_purpose_and_raw_usage_vector(self):
+        value = self.build()
+        route = value.set_route(Purpose.CONVERSATION, "Groq", "m")
+        value.record_use(route, requests=1, tokens=30,
+                         input_tokens=20, output_tokens=10)
         text = routing.describe(value)
         self.assertIn("conversation", text)
         self.assertIn("critic", text)
+        self.assertIn("30 tokens (20 in / 10 out)", text)
 
 
 class SwitchParsingTests(unittest.TestCase):
