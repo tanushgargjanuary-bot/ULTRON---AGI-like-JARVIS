@@ -1,50 +1,16 @@
-## Continuation point — 2026-12-02
-
-Combined accounting PR #67 remains unmerged. Generated module map is up to date. Prior fast run passed the accounting and targeted runtime tests; a final-head fast run is pending. Full Linux/Windows jobs were cancelled during dependency installation, so no platform pass is claimed. CodeFactor reports one minor issue, Kilo review is unavailable due insufficient credits, and Reviewdog reports two broad-exception findings. Do not promote until the remaining review and required verification are resolved.
-
----
-
-## Latest platform verification status — 2026-12-02
-
-The full Linux and Windows workflows were triggered for PR #67, but both jobs were cancelled during dependency installation (`Operation cancelled by user`). Neither platform test suite ran. A queued rerun was requested; check live Actions for completion. Do not claim Linux or Windows pass from this run.
-
-The corrected runtime regression tests passed in the fast gate, including cost-warning callback and OpenAI usage opt-in. The fast job failed only because docs/MAP.md was stale; the map was regenerated from the actual runner output and committed as `0aea244d`. A fresh fast run is required on the map-corrected head. CodeFactor reports one minor issue and Kilo Code Review requires action; inspect both before merge.
-
----
-
-## Runtime gate correction — 2026-12-02
-
-The first attempt to run all routing-runtime tests in the lightweight fast lane failed: one host integration test imports `main.py` and requires PyQt6, the OpenAI-compatible provider test needed httpx, and one warning fake used the old response field. The fixture and dependency are fixed; the fast gate now runs the two isolated runtime tests. The Gemini Live host integration remains in the full Linux/Windows suite. Run 46936123401 failed on the initial setup; a fresh run on the corrected head is required.
-
----
-
-## Fast-gate scope extension — 2026-12-02
-
-The fast preflight now runs `test_routing.py`, `test_routing_runtime.py`, and `test_cost_accounting.py`. Run 46935600580 passed before the routed-runtime suite was added; it is not evidence for the final scope. A fresh run on the final PR head is required.
-
----
-
-## Fast verification — PASS, 2026-12-02
-
-[Run 46935600580](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/46935600580) passed on `78238ef1dfe31ad2fe288d9f916dfc2544ef3493`: 8/8 groups, 378 Python files parsed, 25.26 seconds, zero provider/model requests. The accounting-specific regression suites and generated module map check passed. This does not replace the full Linux/Windows verification or owner-machine sensor/provider checks.
-
----
-
-## Accounting regression gate — 2026-12-02
-
-The fast branch preflight now includes quota/routing accounting and owner-priced cost-accounting regression suites. The first run after this change was cancelled by a newer branch update before completion; a fresh run on the final head is required. No full Linux/Windows result is confirmed for PR #67.
-
----
-
-## Latest integration verification — 2026-12-02
-
-The combined quota/cost integration is tracked by [PR #67](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/67), targeting main. The accounting branch includes persistent quota usage, owner-supplied model rates, warning event delivery, and a zero-cap correction. A fast gate was observed in progress on an earlier PR head; verify the final head and current run before treating it as evidence. No full Linux or Windows run has been confirmed for the combined tree. No local tests were executed in the remote-only session. The generated module map still requires generator verification.
-
-PR #63 remains draft and blocked by a filesystem TOCTOU race in file undo. Hosted CI cannot replace owner-machine microphone, speaker, camera, display, provider-credential, or real billing checks.
-
----
-
 # GATEKEEPERS — what is actually between us and a working Ultron
+
+## Current hosted verification — 2026-12-03
+
+PR #76 is the active CI optimization. Its earlier full verification run [47126894640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47126894640) passed on head `231f7eeb5c9505733fda11bf04fbcf6581777641`: 3,162 tests on Linux and Windows, 1,000 deterministic stress scenarios and 15 seeded mutation checks on each platform. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL. No hosted proof-gate failures were reported.
+
+The Windows verifier took about 370 seconds, down from the previous approximately 607-second serial baseline (about 39% faster). The stress suite overlapped the two isolated regression shards. This measurement is from the earlier PR head, before the final output-formatting correction.
+
+The literal `\\n` output defect was fixed and a regression assertion was added. Fast run [47134156786](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134156786) passed on the updated head: 10/10 checks, 383 Python files parsed, 1,000 stress scenarios, generated map current and changed-line Ruff passed. **The final-head full Linux/Windows run and Reviewdog remain required before merge.**
+
+Hosted PARTIAL verdicts are not passes. They include owner hardware, account credentials, optional packages and platform-specific limitations. Issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6) remains the owner-PC proof handoff.
+
+---
 
 ## Latest hosted verification snapshot — 2026-11-10
 

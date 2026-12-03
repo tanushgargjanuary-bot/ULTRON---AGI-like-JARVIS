@@ -1633,3 +1633,15 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Continuation point.** Latest branch head before this handoff refresh is a66ee950d68a34061d01b20b06458a473b2aaa9d. Generated map is up to date from runner output. Accounting and targeted runtime tests passed in the prior fast run; a final fast run on this exact head is required. Linux/Windows jobs were cancelled during dependency installation; no platform result. CodeFactor has one minor issue, Kilo review is blocked by insufficient credits, and Reviewdog reports two broad-exception findings. No merge.
+
+
+---
+## 2026-12-03 — PR #76: overlap Windows regression and stress verification
+
+**Changed.** The Windows verifier now runs the module-isolated regression shards and unchanged 1,000-scenario stress suite concurrently in separate processes. Both exit statuses remain authoritative. Added a barrier-based concurrency test and a test that preserves both failure statuses. A subsequent full run exposed literal `\\n` output; corrected the Python newline escapes and added a regression assertion that rejects literal backslash-n output. Regenerated `docs/MAP.md` from the exact output of the fast-check runner.
+
+**Evidence.** Full run [47126894640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47126894640) passed on the earlier PR head: Linux and Windows each passed 3,162 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate: 24 PROVEN / 13 PARTIAL; Windows: 28 PROVEN / 9 PARTIAL. Windows verifier wall time was approximately 370s versus the previous approximately 607s serial baseline, a measured reduction of about 39%. Fast run [47134156786](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134156786) passed after the formatting fix and map regeneration: 10/10 checks, 383 Python files parsed, 1,000 stress scenarios, map current and Ruff passed.
+
+**Not yet verified.** The final PR head still needs full Linux/Windows verification and Reviewdog after the output fix and this documentation update. Do not merge until those checks pass. Hosted CI does not close owner-machine hardware/provider checks.
+
+**Next.** Complete exact-head required checks, merge PR #76 if green, verify the merge commit, then update the live handoff.
