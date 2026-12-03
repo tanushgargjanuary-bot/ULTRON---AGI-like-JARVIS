@@ -177,8 +177,18 @@ class AtspiAdapter:
             if wanted:
                 raise RuntimeError(f"no accessible window matches '{app}'")
             raise RuntimeError("no visible accessible application window was found")
-        candidates.sort(key=lambda row: row[0], reverse=True)
-        return candidates[0][1]
+        active = [window for is_active, window in candidates if is_active]
+        if len(active) == 1:
+            return active[0]
+        from core.ui_action import ui_error
+        if len(active) > 1:
+            raise ui_error("AMBIGUOUS_TARGET", "multiple accessible windows report themselves active")
+        if len(candidates) == 1:
+            return candidates[0][1]
+        raise ui_error(
+            "AMBIGUOUS_TARGET",
+            f"{len(candidates)} visible windows have no active marker; specify an application",
+        )
 
     def snapshot(self, app: str = "", root_ref: str | None = None,
                  max_depth: int | None = None) -> Node:
