@@ -12,6 +12,12 @@ Fast push [47134899971](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-li
 
 Hosted PARTIAL and SKIPPED verdicts are not passes. Real owner-machine audio, camera, display, desktop control, provider credentials and live model routing remain unverified. Issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6) tracks the target-PC proof handoff.
 
+## Phase 2 — Meta-Tool Opportunity Radar (PR #78)
+
+On tested PR head `1aa624e2ade16bcb54ec95ad479981718f292ff0`, full run [47166709810](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709810) passed on Linux and Windows: 3,189 tests per platform, 1,000 stress scenarios, 15 targeted seeded mutations and migration checks. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL. Linux optional instrument report: 17 passed, 2 hosted-environment failures (no display and no PulseAudio), 15 skipped. Windows native capability report: 24 passed, 0 failed, 12 skipped.
+
+The radar and builder are covered by unit/service tests. They store local tool names, outcomes and durations only; the builder installs validated read-only JSON skill packs after approval. The actual owner HUD approval interaction has not been exercised on the target PC. CodeRabbit's initial independent review found four issues; all were fixed and review threads resolved. A fresh final-head review request was rate-limited, so latest-head independent review remains open before merge.
+
 
 ---
 
