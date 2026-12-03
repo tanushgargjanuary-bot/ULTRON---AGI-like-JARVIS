@@ -333,7 +333,7 @@ class MetaToolOpportunityRadar(Base):
             pack=candidate["proposed_pack"],
         )
         self.assertFalse(result["success"])
-        target = self.base / "state" / "skills" / (candidate["skill_id"] + ".json")
+        target = self.service.packs_dir / "skills" / (candidate["skill_id"] + ".json")
         self.assertFalse(target.exists())
 
     def test_altered_pack_is_rejected_even_when_approval_is_granted(self):
