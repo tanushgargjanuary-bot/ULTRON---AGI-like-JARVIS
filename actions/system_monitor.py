@@ -122,7 +122,8 @@ def _get_battery_status() -> tuple[float | None, bool | None]:
         if battery is None:
             return None, None
         percent = round(float(battery.percent), 1)
-        plugged = bool(battery.power_plugged)
+        plugged = (None if battery.power_plugged is None
+                   else bool(battery.power_plugged))
         return percent, plugged
     except Exception:
         return None, None
