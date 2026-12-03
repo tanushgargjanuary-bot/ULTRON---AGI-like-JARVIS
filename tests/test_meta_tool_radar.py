@@ -25,7 +25,9 @@ class WorkflowPatternStorage(unittest.TestCase):
             self.store.observe_workflow(names, [0.2, 0.3])
         rows = self.store.workflow_patterns()
         row = next(item for item in rows if item["tools"] == names)
-        self.assertEqual(row["occurrences"], 3)
+        self.assertEqual(row["attempts"], 3)
+        self.assertEqual(row["successes"], 3)
+        self.assertEqual(row["success_rate"], 1.0)
         self.assertEqual(row["average_seconds"], 0.5)
         self.assertFalse({"goal", "arguments", "output", "path"} & set(row))
 
@@ -38,11 +40,19 @@ class WorkflowPatternStorage(unittest.TestCase):
         rows = self.store.workflow_patterns()
         pair = next(item for item in rows
                     if item["tools"] == ["background_status", "vision_capability_status"])
-        self.assertEqual(pair["occurrences"], 1)
+        self.assertEqual(pair["attempts"], 1)
 
     def test_invalid_tool_names_are_not_stored(self):
         self.assertEqual(self.store.observe_workflow(["../secret", "valid_tool"]), 0)
         self.assertEqual(self.store.workflow_patterns(), [])
+
+    def test_failed_step_is_counted_as_an_attempt_not_a_success(self):
+        self.store.observe_workflow(
+            ["background_status", "vision_capability_status"], [0.1, 0.2], [True, False]
+        )
+        row = self.store.workflow_patterns()[0]
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
 
     def test_forget_removes_workflow_patterns(self):
         self.store.observe_workflow(["background_status", "vision_capability_status"])
@@ -57,7 +67,8 @@ class OpportunityDetection(unittest.TestCase):
     def row(self, tools, occurrences=3):
         return {
             "tools": tools,
-            "occurrences": occurrences,
+            "attempts": occurrences,
+            "successes": occurrences,
             "average_seconds": 0.75,
         }
 
