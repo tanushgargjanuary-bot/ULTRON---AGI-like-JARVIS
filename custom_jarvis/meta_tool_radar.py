@@ -152,6 +152,8 @@ def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict
     """Create a validated read-only skill pack from one unchanged candidate."""
     if not isinstance(candidate, dict) or not candidate.get("buildable"):
         raise ValueError("Only a buildable opportunity can become a meta-tool.")
+    if candidate.get("blockers"):
+        raise ValueError("A candidate with unresolved blockers cannot be built.")
     try:
         attempts = int(candidate.get("attempts", 0))
         successes = int(candidate.get("successful_repeats", 0))
