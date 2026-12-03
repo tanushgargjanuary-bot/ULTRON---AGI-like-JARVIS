@@ -151,6 +151,9 @@ def _assert_no_symlink_components(path: Path) -> None:
 
 
 def _identity(path: Path) -> tuple[int, int, int]:
+    if os.name == "nt":
+        from core.undo_windows import capture_path_identity
+        return capture_path_identity(path)[1]
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         raise OSError(f"refusing non-regular or symlink target: {path}")
@@ -158,6 +161,9 @@ def _identity(path: Path) -> tuple[int, int, int]:
 
 
 def _parent_identity(path: Path) -> tuple[int, int]:
+    if os.name == "nt":
+        from core.undo_windows import parent_identity
+        return parent_identity(path)
     parent = path.parent
     _assert_no_symlink_components(parent)
     info = parent.stat()
@@ -168,6 +174,9 @@ def _parent_identity(path: Path) -> tuple[int, int]:
 def file_fingerprint(path: Path) -> tuple[int, str]:
     """Return `(size, sha256_hex)` for an existing file without loading it all at once."""
     target = Path(path)
+    if os.name == "nt":
+        from core.undo_windows import fingerprint_path
+        return fingerprint_path(target)
     digest = hashlib.sha256()
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     fd = os.open(target, flags)
@@ -189,6 +198,9 @@ def snapshot_file(
     larger than `max_bytes` so an undo snapshot should not be held in RAM.
     """
     target = Path(path)
+    if os.name == "nt":
+        from core.undo_windows import snapshot_file as snapshot_windows_file
+        return snapshot_windows_file(target, max_bytes)
     try:
         _assert_no_symlink_components(target)
         try:
