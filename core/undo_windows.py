@@ -275,13 +275,13 @@ def _delete_handle(handle: _HANDLE) -> None:
 
 def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     encoded = name.encode("utf-16-le")
-    size = max(ctypes.sizeof(_RenameInfo), _RenameInfoEx.FileName.offset + len(encoded))
+    size = max(ctypes.sizeof(_RenameInfo), _RenameInfo.FileName.offset + len(encoded))
     buffer = ctypes.create_string_buffer(size)
-    info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfoEx)).contents
+    info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfo)).contents
     info.Flags = _FILE_RENAME_REPLACE
     info.RootDirectory = parent
     info.FileNameLength = len(encoded)
-    ctypes.memmove(ctypes.addressof(buffer) + _RenameInfoEx.FileName.offset,
+    ctypes.memmove(ctypes.addressof(buffer) + _RenameInfo.FileName.offset,
                    encoded, len(encoded))
     if not _KERNEL32.SetFileInformationByHandle(
         source, _FILE_RENAME_INFO, ctypes.cast(buffer, wintypes.LPVOID), size
