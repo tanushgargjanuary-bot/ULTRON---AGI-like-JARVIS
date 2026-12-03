@@ -1673,3 +1673,6 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Owner diagnostic.** Added `python scripts/verify_atspi.py`. It checks binding/session availability, snapshots the active accessible window, and reports only aggregate role/control counts. It does not perform actions or print names/text values. The owner can run it after the PR is reviewed and the optional Linux binding/session service is installed.
+
+
+**Proof integration.** Updated `scripts/proof_gate.py` so `sees_screen` checks an actual AT-SPI accessibility-tree snapshot on Linux, while retaining Windows UI Automation on Windows. Added tests for Linux AT-SPI success and missing-session skip. This does not make screen pixels or owner-machine interaction proven on a headless runner.
