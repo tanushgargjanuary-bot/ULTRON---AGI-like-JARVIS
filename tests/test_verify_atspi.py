@@ -44,12 +44,13 @@ class VerifyAtspiTests(unittest.TestCase):
     def test_tree_failure_is_not_reported_as_success(self):
         with mock.patch.object(verify_atspi, "available", return_value=(True, "pyatspi")):
             with mock.patch.object(verify_atspi.AtspiAdapter, "snapshot",
-                                   side_effect=RuntimeError("no accessible window")):
+                                   side_effect=RuntimeError("Private Window Title must not leak")):
                 output = io.StringIO()
                 with mock.patch("sys.stdout", output):
                     code = verify_atspi.main([])
         self.assertEqual(code, 3)
         self.assertIn("TREE CHECK FAILED", output.getvalue())
+        self.assertNotIn("Private Window Title", output.getvalue())
 
 
 if __name__ == "__main__":
