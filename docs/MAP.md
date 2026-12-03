@@ -216,7 +216,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 37 modules, 11,590 lines
+## `scripts/` — 37 modules, 11,609 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -242,7 +242,7 @@ edit the module docstring instead and run it again.
 | `make_banner.py` | 116 | scripts/make_banner.py — draw the animated picture at the top of the readme. | — |
 | `map.py` | 193 | scripts/map.py — write the module map from the code, not from memory. | test_ast_guardian_bypasses, test_map_claims, test_mental, test_pr_readiness, test_suite_providers |
 | `migrate_legacy.py` | 290 | scripts/migrate_legacy.py — carry a previous install's data into Ultron. | test_migrate_legacy |
-| `pr_readiness.py` | 237 | Audit one PR's promotion readiness; never merge or guess. | test_pr_readiness |
+| `pr_readiness.py` | 256 | Audit one PR's promotion readiness; never merge or guess. | test_pr_readiness |
 | `profile_turn.py` | 254 | scripts/profile_turn.py — where the Python actually goes in one exchange. | — |
 | `proof_gate.py` | 2,414 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
 | `readme_demo.py` | 72 | Deterministic, offline README tour recorded with asciinema. | — |
@@ -258,7 +258,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 136 modules, 37,347 lines
+## `tests/` — 136 modules, 37,370 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -346,7 +346,7 @@ edit the module docstring instead and run it again.
 | `test_plan_state.py` | 260 | A plan must survive a restart. These tests kill the process and start it again. | — |
 | `test_plugins_bundle.py` | 262 | Tests for the twelve shipped plugins, run through the real plugin loader. | — |
 | `test_policy.py` | 301 | Offline tests for risk-tiered consent (core/policy.py + core/custom_gate.py). | — |
-| `test_pr_readiness.py` | 145 | Regression tests for the PR readiness coordinator. | — |
+| `test_pr_readiness.py` | 168 | Regression tests for the PR readiness coordinator. | — |
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
