@@ -1,7 +1,7 @@
 ## Current continuation point — 2026-12-04
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`  
-**Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`  
+**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
+**Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
 **Current work:** [PR #79 — breadth-first capability baseline](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79), draft, branch `bfjc/capability-audit-baseline`. Re-read its live head before acting.
 
 - The audit found 598 paths, including 33 action modules, 100 core paths, 38 custom-JARVIS paths, 18 plugins, 13 providers, 36 native paths, 39 scripts and 140 test paths.
