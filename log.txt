@@ -1,3 +1,25 @@
+=== 2026-12-04 — breadth-first capability baseline and machine status slice ===
+
+DONE
+  - Audited the recursive main tree at eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b: 598 paths, including 33 action modules, 100 core paths, 38 custom-JARVIS paths, 18 plugins, 13 providers, 36 native paths, 39 scripts and 140 test paths.
+  - Added docs/CAPABILITY_MATRIX.md with the 37 proof-gate claims, existing subsystem map, documented OS-level gaps, and a breadth-first completion definition.
+  - Extended the existing read-only system_status result with battery percentage, charging state, root-volume usage and free GiB. Unavailable readings return null.
+  - Updated the model-facing system_status description and added tests for normal readings, unavailable readings and description coverage.
+  - Opened PR #79 as a draft. It remains separate from PR #78; neither was merged.
+
+CHECKS
+  - The first fast gate failed only because docs/CAPABILITY_MATRIX.md had trailing whitespace. The whitespace was removed and the document spacing restored.
+  - Fresh fast, Linux and Windows checks are pending on the latest branch head.
+  - No local checkout or local test execution was available in this session.
+
+NOT VERIFIED
+  - Owner-machine battery reporting and real desktop interaction.
+  - Full hosted verification for the latest commit.
+  - Any claim that the breadth-first functional baseline is complete.
+
+NEXT
+  - Resolve the current CI results, then continue with the next highest-value missing capability. UI Automation event subscriptions and power/session events are candidates; inspect lifecycle and Windows-only proof before implementing.
+
 === 2026-12-01 — PR #59 merged up to main a second time (b1929db) ===
 
 DONE
