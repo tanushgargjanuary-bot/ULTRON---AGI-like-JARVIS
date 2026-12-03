@@ -12,6 +12,7 @@ from __future__ import annotations
 import sys
 import unittest
 from unittest import mock
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -188,11 +189,11 @@ class HonestyTests(ToolTestCase):
         # is about.
         tool._ADAPTER = None
         tool._ADAPTER_REASON = "no bridge on this machine"
-        with mock.patch("core.ui_windows.available",
+        with patch("core.ui_windows.available",
                         return_value=(False, "no bridge on this machine")):
-            with mock.patch("core.ui_atspi.available",
+            with patch("core.ui_atspi.available",
                             return_value=(False, "no bridge on this machine")):
-                with mock.patch.object(tool, "_BROWSER_PAGE", None):
+                with patch.object(tool, "_BROWSER_PAGE", None):
                     result = self.call(action="act", target="Save")
         self.assertTrue(result.startswith("status=ask"))
         self.assertIn("cannot read", result)
@@ -239,9 +240,9 @@ class PlatformAdapterSelectionTests(unittest.TestCase):
 
     def test_linux_selects_atspi_when_the_binding_is_available(self):
         fake = FakeAdapter(caps=("atspi",))
-        with mock.patch.object(tool.platform, "system", return_value="Linux"):
-            with mock.patch("core.ui_atspi.available", return_value=(True, "pyatspi")):
-                with mock.patch("core.ui_atspi.AtspiAdapter", return_value=fake):
+        with patch.object(tool.platform, "system", return_value="Linux"):
+            with patch("core.ui_atspi.available", return_value=(True, "pyatspi")):
+                with patch("core.ui_atspi.AtspiAdapter", return_value=fake):
                     self.assertIs(tool._adapter(), fake)
         self.assertIn("AT-SPI", tool._ADAPTER_REASON)
 
@@ -253,16 +254,16 @@ class PlatformAdapterSelectionTests(unittest.TestCase):
 
     def test_windows_still_selects_the_ui_automation_adapter(self):
         fake = FakeAdapter(caps=("uia", "keyboard"))
-        with mock.patch.object(tool.platform, "system", return_value="Windows"):
-            with mock.patch("core.ui_windows.available", return_value=(True, "uiautomation")):
-                with mock.patch("core.ui_windows.WindowsAdapter", return_value=fake):
+        with patch.object(tool.platform, "system", return_value="Windows"):
+            with patch("core.ui_windows.available", return_value=(True, "uiautomation")):
+                with patch("core.ui_windows.WindowsAdapter", return_value=fake):
                     self.assertIs(tool._adapter(), fake)
         self.assertIn("UI Automation", tool._ADAPTER_REASON)
 
     def test_attached_browser_dom_takes_precedence_over_native_ui(self):
         fake = FakeAdapter(caps=("dom", "keyboard"))
-        with mock.patch.object(tool, "_BROWSER_PAGE", object()):
-            with mock.patch("core.ui_browser.BrowserAdapter", return_value=fake):
+        with patch.object(tool, "_BROWSER_PAGE", object()):
+            with patch("core.ui_browser.BrowserAdapter", return_value=fake):
                 self.assertIs(tool._adapter(), fake)
         self.assertEqual(tool._ADAPTER_REASON, "browser DOM")
 
@@ -271,7 +272,7 @@ class PlatformAdapterSelectionTests(unittest.TestCase):
         browser = FakeAdapter(caps=("dom", "keyboard"))
         tool._ADAPTER = native
         tool._ADAPTER_REASON = "native"
-        with mock.patch("core.ui_browser.BrowserAdapter", return_value=browser):
+        with patch("core.ui_browser.BrowserAdapter", return_value=browser):
             tool.set_browser_page(object())
             self.assertIs(tool._adapter(), browser)
 
