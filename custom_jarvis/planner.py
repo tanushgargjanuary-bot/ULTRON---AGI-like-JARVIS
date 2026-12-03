@@ -108,6 +108,10 @@ class Plan:
     current_step_index: int = 0
     is_completed: bool = False
     success: bool = False
+    # Per-invocation telemetry; deliberately omitted from checkpoint serialization.
+    workflow_observations: List[Dict[str, Any]] = field(
+        default_factory=list, repr=False, compare=False
+    )
 
     def get_current_step(self) -> Optional[PlanStep]:
         """The step the plan is on, or None when it is past the end."""
@@ -632,6 +636,13 @@ class AutonomousPlanner:
             finally:
                 if hasattr(self.tool_registry, "on_approval"):
                     self.tool_registry.on_approval = previous_approval_observer
+            plan.workflow_observations.append(
+                {
+                    "tool_name": step.tool_name,
+                    "execution_time": tool_res.execution_time,
+                    "success": bool(tool_res.success),
+                }
+            )
             step.execution_time = tool_res.execution_time
             step.verification = tool_res.metadata.get(
                 "verification", "executed_unverified" if tool_res.success else "failed"
