@@ -212,8 +212,19 @@ class CustomService:
             return
         attempted = []
         for step in steps:
-            if (step.status in (StepStatus.COMPLETED, StepStatus.FAILED)
-                    and step.tool_name in self._known_tool_names):
+            attempts = getattr(step, "attempts", 0)
+            if attempts == 0 and step.status == StepStatus.COMPLETED:
+                continue
+            if (
+                attempts > 0
+                and step.status in (
+                    StepStatus.COMPLETED,
+                    StepStatus.FAILED,
+                    StepStatus.SKIPPED,
+                    StepStatus.RETRYING,
+                )
+                and step.tool_name in self._known_tool_names
+            ):
                 attempted.append(step)
             else:
                 break
