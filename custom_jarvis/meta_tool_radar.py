@@ -1,6 +1,6 @@
 """Find repeated tool workflows that can become safe, reusable meta-tool skills.
 
-The radar mines only completed successful planner runs. It stores ordered tool names
+The radar mines attempted planner runs and per-step outcomes. It stores ordered tool names
 and elapsed seconds, never task goals, arguments, paths, outputs or file contents.
 It can build only a JSON skill pack from reviewed static argument templates. Packs
 remain read-only and the install action stays behind the existing approval gate.
@@ -57,7 +57,7 @@ def find_opportunities(
 ) -> list[dict[str, Any]]:
     """Return repeated sequences not already covered by a skill.
 
-    Three completed occurrences are the discovery floor, not a claim of high
+    Three successful occurrences are the discovery floor, not a claim of high
     reliability. The Wilson lower bound is included to show how uncertain a
     small sample remains. The priority score is a ranking heuristic, not ROI.
     """
@@ -140,7 +140,7 @@ def find_opportunities(
     candidates.sort(
         key=lambda row: (
             -row["priority_score"],
-            -row["occurrences"],
+            -row["successful_repeats"],
             row["tools"],
         )
     )
@@ -176,8 +176,7 @@ def make_pack(candidate: dict[str, Any], available_tools: Iterable[str]) -> dict
         "id": skill_id,
         "title": ("Auto: " + " + ".join(name.replace("_", " ") for name in names))[:80],
         "purpose": (
-            "A read-only recipe for a tool sequence observed in at least three "
-            "completed successful tasks."
+            "A read-only recipe for a tool sequence with at least three successful occurrences."
         ),
         "steps": steps,
     }
