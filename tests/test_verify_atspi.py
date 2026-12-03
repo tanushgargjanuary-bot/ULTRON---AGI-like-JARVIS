@@ -1,3 +1,5 @@
+"""Privacy and availability tests for the read-only AT-SPI diagnostic."""
+
 import io
 import unittest
 from unittest.mock import patch
