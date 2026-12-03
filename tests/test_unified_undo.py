@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 import zipfile
@@ -477,11 +478,21 @@ class ReminderMonitorAndPluginsUndoTests(_UndoBase):
 
 class HandleRelativeUndoRaceTests(_UndoBase):
     def _replace_parent_after_check(self, parent: Path, moved: Path, target_name: str):
+        state = {"swapped": False}
+
         def swap(_target, _operation):
-            parent.rename(moved)
+            try:
+                parent.rename(moved)
+            except OSError:
+                if os.name != "nt":
+                    raise
+                state["blocked"] = True
+                return
+            state["swapped"] = True
             parent.mkdir()
             (parent / target_name).write_text("outside sentinel", encoding="utf-8")
-        return swap
+
+        return swap, state
 
     def test_parent_swap_before_unlink_cannot_redirect_outside(self):
         parent = self.root / "parent"
@@ -493,13 +504,21 @@ class HandleRelativeUndoRaceTests(_UndoBase):
         self.assertTrue(undoable)
         self.assertTrue(undo.push_file_write_undo("create target", target, before))
 
-        hook = self._replace_parent_after_check(parent, moved, target.name)
+        outside = self.root / "outside"
+        outside.mkdir()
+        outside_target = outside / target.name
+        outside_target.write_text("keep outside", encoding="utf-8")
+        hook, state = self._replace_parent_after_check(parent, moved, target.name)
         with mock.patch.object(undo, "_before_destructive", side_effect=hook):
             result = undo.undo_command()
 
         self.assertTrue(result.startswith("Undone:"))
-        self.assertFalse((moved / target.name).exists())
-        self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+        self.assertEqual(outside_target.read_text(encoding="utf-8"), "keep outside")
+        if state["swapped"]:
+            self.assertFalse((moved / target.name).exists())
+            self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+        else:
+            self.assertFalse(target.exists())
 
     def test_parent_swap_before_replace_cannot_redirect_outside(self):
         parent = self.root / "parent"
@@ -512,13 +531,21 @@ class HandleRelativeUndoRaceTests(_UndoBase):
         target.write_text("tool output", encoding="utf-8")
         self.assertTrue(undo.push_file_write_undo("edit target", target, before))
 
-        hook = self._replace_parent_after_check(parent, moved, target.name)
+        outside = self.root / "outside"
+        outside.mkdir()
+        outside_target = outside / target.name
+        outside_target.write_text("keep outside", encoding="utf-8")
+        hook, state = self._replace_parent_after_check(parent, moved, target.name)
         with mock.patch.object(undo, "_before_destructive", side_effect=hook):
             result = undo.undo_command()
 
         self.assertTrue(result.startswith("Undone:"))
-        self.assertEqual((moved / target.name).read_text(encoding="utf-8"), "before")
-        self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+        self.assertEqual(outside_target.read_text(encoding="utf-8"), "keep outside")
+        if state["swapped"]:
+            self.assertEqual((moved / target.name).read_text(encoding="utf-8"), "before")
+            self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
+        else:
+            self.assertEqual(target.read_text(encoding="utf-8"), "before")
 
 
 if __name__ == "__main__":
