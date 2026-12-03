@@ -155,9 +155,23 @@ class AvailabilityTests(unittest.TestCase):
         self.assertIn("pyatspi", reason)
 
     def test_binding_is_available_only_on_linux(self):
-        with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
-             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
-            self.assertEqual(ui_atspi.available(), (True, "pyatspi"))
+        desktop_tree()
+        module = fake_module()
+        with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"):
+            with mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
+                with mock.patch.dict(sys.modules, {"pyatspi": module}):
+                    self.assertEqual(ui_atspi.available(), (True, "pyatspi"))
+
+    def test_missing_session_bus_is_not_advertised(self):
+        module = fake_module()
+        module.Registry.getDesktop = mock.Mock(side_effect=RuntimeError("no session bus"))
+        with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"):
+            with mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
+                with mock.patch.dict(sys.modules, {"pyatspi": module}):
+                    usable, reason = ui_atspi.available()
+        self.assertFalse(usable)
+        self.assertIn("session is unavailable", reason)
+
 
 
 class SnapshotAndActionTests(unittest.TestCase):
