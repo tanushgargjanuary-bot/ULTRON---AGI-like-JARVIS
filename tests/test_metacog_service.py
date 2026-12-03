@@ -26,6 +26,9 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
+        checkpoint = patch.object(plan_state, "FOLDER", self.base / "plan-state")
+        checkpoint.start()
+        self.addCleanup(checkpoint.stop)
         checkpoint_patch = patch.object(plan_state, "FOLDER", self.base / "plan-state")
         checkpoint_patch.start()
         self.addCleanup(checkpoint_patch.stop)
@@ -356,64 +359,50 @@ class MetaToolOpportunityRadar(Base):
 
     def test_unknown_model_generated_tool_names_are_not_stored(self):
         from types import SimpleNamespace
-        from custom_jarvis.planner import StepStatus
 
-        plan = SimpleNamespace(steps=[
-            SimpleNamespace(
-                tool_name="background_status",
-                status=StepStatus.COMPLETED,
-                attempts=1,
-                execution_time=0.1,
-            ),
-            SimpleNamespace(
-                tool_name="private_secret_like_tool",
-                status=StepStatus.FAILED,
-                attempts=1,
-                execution_time=0.1,
-            ),
+        plan = SimpleNamespace(workflow_observations=[
+            {"tool_name": "background_status", "execution_time": 0.1, "success": True},
+            {"tool_name": "private_secret_like_tool", "execution_time": 0.1, "success": False},
+            {"tool_name": "vision_capability_status", "execution_time": 0.1, "success": True},
         ])
         self.service._record_workflow_pattern(plan)
         self.assertEqual(self.service.store.workflow_patterns(), [])
 
-    def test_restored_steps_are_not_counted_as_new_observations(self):
-        plan = type("PlanStub", (), {})()
-        plan.steps = [
-            PlanStep(1, "restored", "ship_status", {}, status=StepStatus.COMPLETED),
-            PlanStep(2, "restored", "background_status", {}, status=StepStatus.COMPLETED),
-            PlanStep(3, "new", "background_status", {}, status=StepStatus.COMPLETED, attempts=1),
-            PlanStep(4, "new", "vision_capability_status", {}, status=StepStatus.COMPLETED, attempts=1),
-        ]
-        self.service._record_workflow_pattern(plan)
-        rows = self.service.store.workflow_patterns()
-        self.assertEqual([row["tools"] for row in rows],
-                         [["background_status", "vision_capability_status"]])
-        self.assertEqual(rows[0]["attempts"], 1)
+    def test_restored_completed_steps_are_not_counted_as_new_observations(self):
+        from types import SimpleNamespace
 
-    def test_attempted_skipped_step_is_recorded_as_a_failure(self):
-        plan = type("PlanStub", (), {})()
-        plan.steps = [
-            PlanStep(1, "completed", "background_status", {},
-                     status=StepStatus.COMPLETED, attempts=1),
-            PlanStep(2, "failed then skipped", "vision_capability_status", {},
-                     status=StepStatus.SKIPPED, attempts=1),
-        ]
-        self.service._record_workflow_pattern(plan)
-        row = self.service.store.workflow_patterns()[0]
-        self.assertEqual(row["tools"],
-                         ["background_status", "vision_capability_status"])
-        self.assertEqual(row["attempts"], 1)
-        self.assertEqual(row["successes"], 0)
-
-    def test_unattempted_skipped_step_is_not_recorded(self):
-        plan = type("PlanStub", (), {})()
-        plan.steps = [
-            PlanStep(1, "completed", "background_status", {},
-                     status=StepStatus.COMPLETED, attempts=1),
-            PlanStep(2, "never attempted", "vision_capability_status", {},
-                     status=StepStatus.SKIPPED),
-        ]
+        plan = SimpleNamespace(
+            steps=[
+                SimpleNamespace(tool_name="background_status", status="completed"),
+                SimpleNamespace(tool_name="vision_capability_status", status="completed"),
+            ],
+            workflow_observations=[
+                {"tool_name": "ship_status", "execution_time": 0.1, "success": True},
+            ],
+        )
         self.service._record_workflow_pattern(plan)
         self.assertEqual(self.service.store.workflow_patterns(), [])
+
+    def test_attempted_skipped_step_is_recorded_as_a_failure(self):
+        from types import SimpleNamespace
+
+        plan = SimpleNamespace(
+            steps=[
+                SimpleNamespace(tool_name="background_status", status="completed"),
+                SimpleNamespace(tool_name="vision_capability_status", status="skipped"),
+            ],
+            workflow_observations=[
+                {"tool_name": "background_status", "execution_time": 0.1, "success": True},
+                {"tool_name": "vision_capability_status", "execution_time": 0.2, "success": False},
+            ],
+        )
+        self.service._record_workflow_pattern(plan)
+        row = next(
+            item for item in self.service.store.workflow_patterns()
+            if item["tools"] == ["background_status", "vision_capability_status"]
+        )
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
 
     def test_preview_plans_do_not_create_learning_patterns(self):
         steps = [
