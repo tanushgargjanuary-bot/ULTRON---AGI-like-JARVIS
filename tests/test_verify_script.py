@@ -19,6 +19,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path, PureWindowsPath
 from unittest import mock
@@ -144,6 +145,44 @@ class ItDoesOnlyItsJob(unittest.TestCase):
     def test_it_never_rewrites_the_front_page(self):
         source = (ROOT / "scripts" / "verify.py").read_text(encoding="utf-8")
         self.assertNotIn("readme.md", source)
+
+
+class ParallelVerification(unittest.TestCase):
+    def test_regression_and_stress_start_concurrently(self):
+        barrier = threading.Barrier(2)
+        stress_result = subprocess.CompletedProcess(
+            args=["stress"], returncode=0, stdout='{"scenarios_passed": 1000}\\n', stderr=""
+        )
+
+        def regression(*_args):
+            barrier.wait(timeout=5)
+            return 0
+
+        def stress(*_args):
+            barrier.wait(timeout=5)
+            return stress_result
+
+        with mock.patch.object(verify, "_run_regression_suite", side_effect=regression), \\
+                mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
+            self.assertEqual(verify._run_regression_and_stress(2, {}), (0, 0))
+
+    def test_both_failure_statuses_are_preserved(self):
+        barrier = threading.Barrier(2)
+        stress_result = subprocess.CompletedProcess(
+            args=["stress"], returncode=5, stdout="", stderr="stress failed"
+        )
+
+        def regression(*_args):
+            barrier.wait(timeout=5)
+            return 4
+
+        def stress(*_args):
+            barrier.wait(timeout=5)
+            return stress_result
+
+        with mock.patch.object(verify, "_run_regression_suite", side_effect=regression), \\
+                mock.patch.object(verify, "_run_stress_suite", side_effect=stress):
+            self.assertEqual(verify._run_regression_and_stress(2, {}), (4, 5))
 
 
 class ANativeCrashLeavesAnAccount(unittest.TestCase):
