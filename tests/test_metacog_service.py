@@ -316,6 +316,8 @@ class MetaToolOpportunityRadar(Base):
         self.assertTrue(data["installed"])
         self.assertFalse(data["code_generated"])
         self.assertTrue(data["read_only"])
+        self.assertEqual(data["scope"], "local_state_only")
+        self.assertFalse(data["shipped_to_github"])
         listed = self.service.perform("list_skills", {})
         self.assertTrue(any(row["id"] == data["id"] for row in listed))
 
