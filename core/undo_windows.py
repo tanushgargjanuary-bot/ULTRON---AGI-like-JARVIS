@@ -40,6 +40,7 @@ _DELETE = 0x10000
 _SYNCHRONIZE = 0x100000
 _FILE_DISPOSITION_INFO = 4
 _FILE_RENAME_INFO = 3
+_FILE_RENAME_INFO_EX = 22
 _FILE_RENAME_REPLACE = 0x1
 _FILE_RENAME_POSIX = 0x2
 _OBJ_CASE_INSENSITIVE = 0x40
@@ -278,16 +279,16 @@ def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     size = max(ctypes.sizeof(_RenameInfo), _RenameInfo.FileName.offset + len(encoded))
     buffer = ctypes.create_string_buffer(size)
     info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfo)).contents
-    info.Flags = _FILE_RENAME_REPLACE
+    info.Flags = _FILE_RENAME_REPLACE | _FILE_RENAME_POSIX
     info.RootDirectory = parent
     info.FileNameLength = len(encoded)
     ctypes.memmove(ctypes.addressof(buffer) + _RenameInfo.FileName.offset,
                    encoded, len(encoded))
     if not _KERNEL32.SetFileInformationByHandle(
-        source, _FILE_RENAME_INFO, ctypes.cast(buffer, wintypes.LPVOID), size
+        source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
     ):
         error = _win_error()
-        raise OSError(error.errno, f"SetFileInformationByHandle(FileRenameInfo) failed: {error}") from error
+        raise OSError(error.errno, f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}") from error
 
 
 def parent_identity(path: Path) -> tuple[int, int]:
