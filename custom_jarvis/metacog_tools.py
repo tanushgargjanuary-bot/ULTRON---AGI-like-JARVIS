@@ -31,7 +31,15 @@ def _json(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, default=str)[:8000]
 
 
-def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = None) -> None:
+def register_metacog_tools(
+    registry: ToolRegistry,
+    ledger: Optional[Ledger] = None,
+    *,
+    knowledge=None,
+    pack_directory=None,
+    available_tools=None,
+    on_change=None,
+) -> None:
     """Attach the metacognitive tools. Idempotent: a second call does nothing."""
     if registry.get("calibration_report"):
         return
@@ -239,3 +247,137 @@ def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = No
         except (TypeError, ValueError) as error:
             return ToolResult(False, output="", error=str(error))
         return ToolResult(True, output=_json(result), data=result)
+
+    @register(
+        "meta_tool_opportunities",
+        "Use it when repeated multi-step work may be worth turning into a reusable meta-tool. "
+        "Reads local aggregate tool-name patterns only; it never reads task text, arguments or outputs.",
+        {"limit": {"type": "integer"}},
+        [],
+    )
+    def meta_tool_opportunities(limit: int = 10) -> ToolResult:
+        if knowledge is None:
+            return ToolResult(False, error="Workflow-pattern storage is not connected.")
+        from custom_jarvis.meta_tool_radar import find_opportunities, make_pack
+        from custom_jarvis.skills import SKILL_BY_ID
+
+        patterns = knowledge.workflow_patterns(limit=500)
+        candidates = find_opportunities(
+            patterns,
+            available_tools or (),
+            skills=tuple(SKILL_BY_ID.values()),
+            limit=max(1, min(int(limit or 10), 20)),
+        )
+        for candidate in candidates:
+            if candidate["buildable"]:
+                try:
+                    candidate["proposed_pack"] = make_pack(
+                        candidate, available_tools or ()
+                    )
+                except (TypeError, ValueError) as error:
+                    candidate["buildable"] = False
+                    candidate["blockers"] = [str(error)]
+        data = {
+            "patterns_observed": len(patterns),
+            "minimum_successful_repeats": 3,
+            "candidates": candidates,
+            "privacy": (
+                "Local only. Stores tool names and durations; no goals, arguments, "
+                "paths, outputs, file contents or user messages."
+            ),
+        }
+        return ToolResult(True, output=_json(data), data=data)
+
+    @register(
+        "build_meta_tool",
+        "Use it when the owner has reviewed a buildable radar candidate and its exact proposed pack. "
+        "Installs a read-only JSON skill recipe only; the full pack is shown for approval before saving.",
+        {
+            "candidate_id": {"type": "string"},
+            "pack": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "purpose": {"type": "string"},
+                    "steps": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "tool": {"type": "string"},
+                                "args": {
+                                    "type": "object",
+                                    "additionalProperties": {"type": "string"},
+                                },
+                            },
+                            "required": ["tool", "args"],
+                        },
+                    },
+                },
+                "required": ["id", "title", "purpose", "steps"],
+            },
+        },
+        ["candidate_id", "pack"],
+    )
+    def build_meta_tool(candidate_id: str, pack: Dict[str, Any]) -> ToolResult:
+        if knowledge is None or pack_directory is None:
+            return ToolResult(False, error="The local skill-pack store is not connected.")
+        from custom_jarvis import skillpacks
+        from custom_jarvis.meta_tool_radar import find_opportunities, make_pack
+        from custom_jarvis.skills import SKILL_BY_ID
+
+        patterns = knowledge.workflow_patterns(limit=500)
+        candidates = find_opportunities(
+            patterns,
+            available_tools or (),
+            skills=tuple(SKILL_BY_ID.values()),
+            limit=500,
+        )
+        candidate = next(
+            (row for row in candidates if row["candidate_id"] == str(candidate_id)),
+            None,
+        )
+        if candidate is None:
+            return ToolResult(
+                False,
+                error="That candidate is stale or no longer qualifies. Refresh the opportunity report.",
+            )
+        if not candidate["buildable"]:
+            return ToolResult(
+                False,
+                error="This sequence has no reviewed safe argument template: "
+                      + "; ".join(candidate["blockers"]),
+            )
+        try:
+            expected_pack = make_pack(candidate, available_tools or ())
+        except (TypeError, ValueError) as error:
+            return ToolResult(False, error=str(error))
+        if not isinstance(pack, dict) or pack != expected_pack:
+            return ToolResult(
+                False,
+                error="The proposed pack changed. Refresh the opportunity report and approve its exact pack.",
+            )
+        installed = skillpacks.install(
+            expected_pack, pack_directory, available_tools or ()
+        )
+        if not installed["ok"]:
+            return ToolResult(False, output=installed["note"], error=installed["note"],
+                              data=installed)
+        notification_error = None
+        if on_change is not None:
+            try:
+                on_change(f"added meta-tool skill pack '{installed['id']}'")
+            except Exception as error:
+                notification_error = str(error)[:300]
+        data = {
+            "installed": True,
+            "id": installed["id"],
+            "steps": len(expected_pack["steps"]),
+            "observed_successful_repeats": candidate["occurrences"],
+            "confidence_lower_bound": candidate["confidence_lower_bound"],
+            "code_generated": False,
+            "read_only": True,
+            "notification_error": notification_error,
+        }
+        return ToolResult(True, output=_json(data), data=data)
