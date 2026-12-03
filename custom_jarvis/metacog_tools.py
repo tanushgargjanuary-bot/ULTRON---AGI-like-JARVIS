@@ -377,7 +377,7 @@ def register_metacog_tools(
         if on_change is not None:
             try:
                 on_change(f"added meta-tool skill pack '{installed['id']}'")
-            except Exception as error:
+            except (OSError, ValueError, RuntimeError) as error:
                 notification_error = str(error)[:300]
         data = {
             "installed": True,
