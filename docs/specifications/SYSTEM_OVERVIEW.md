@@ -1,23 +1,30 @@
 ## Current continuation point — 2026-12-04
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
+**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`  
 **Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
-**Current work:** [PR #79 — breadth-first capability baseline](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79), draft, branch `bfjc/capability-audit-baseline`. Re-read its live head before acting.
 
-- The audit found 598 paths, including 33 action modules, 100 core paths, 38 custom-JARVIS paths, 18 plugins, 13 providers, 36 native paths, 39 scripts and 140 test paths.
-- `scripts/proof_gate.py` defines 37 end-to-end product claims. The latest published proof snapshot is PR #76: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. These are historical results, not a fresh proof run for this branch.
-- PR #79 adds `docs/CAPABILITY_MATRIX.md`, covering existing capability families, proof claims, documented gaps, and the breadth-first completion definition.
-- First functional slice in PR #79: the existing read-only `system_status` tool now reports battery charge, charging state, root-volume usage and free GiB where available. Unsupported readings return `null`. The model-facing description and regression tests were updated.
-- The first fast-gate run failed on trailing whitespace in the new matrix. That was fixed. A fresh fast gate and full Linux/Windows verification are pending for the current branch head; do not call the slice verified until they pass.
-- PR #78 (meta-tool opportunity radar) remains open and unmerged. Its explicit owner-approval gate still applies.
-- Owner-machine audio, camera, live-provider, display and interactive desktop checks remain open under [issue #6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6). Hosted PARTIAL/SKIPPED results are not passes.
-- No local checkout was mounted in this session; no local tests or owner-machine checks were run.
+### Active breadth-first work
+
+- [PR #79 — capability matrix and system telemetry](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79) is a draft. It audits 37 proof-gate claims and adds battery/charging and root-volume status to the read-only `system_status` tool.
+- PR #79 full CI passed on head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: fast gates, Reviewdog, CodeFactor, Linux and Windows. Linux and Windows each passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate: 24 PROVEN / 13 PARTIAL; Windows: 28 PROVEN / 9 PARTIAL.
+- Linux optional instruments: 17 passed, 2 failed, 15 skipped. The two non-blocking failures were no-display screen capture and no-PulseAudio audio initialization. Windows optional instruments: 24 passed, 0 failed, 12 skipped.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a separate draft based on `main`. It adds a semantic native Linux UI adapter; latest CI is pending.
+- [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks native Linux AT-SPI support.
+- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Its explicit owner-approval gate still applies.
+
+### Evidence boundaries
+
+- PR #79's hosted checks passed on the recorded head. Its historical proof results still contain PARTIALs; they are not owner-machine proof.
+- PR #81 has mocked AT-SPI tests but no owner-machine Omarchy/Wayland proof yet.
+- Hosted PARTIAL/SKIPPED results are not passes. Owner-machine audio, camera, live providers, display and interactive desktop checks remain open under [issue #6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
+- No local checkout was mounted in this session. No local tests or owner-machine checks were run.
 
 **Next actions**
-1. Verify the latest PR #79 fast, Linux, Windows and Reviewdog results; fix every failure without weakening tests.
-2. Continue the next highest-value missing capability. Current candidates: UI Automation event subscriptions and power/session events. Inspect lifecycle, unsubscribe behavior and Windows-only proof before implementation.
-3. Keep building the remaining capabilities in basic, end-to-end slices. Harden after the functional baseline is evidenced.
-4. Preserve the existing permission, consent, workspace, credential and self-modification boundaries from day one.
+1. Review PR #79's completed evidence; keep it draft until owner review and explicit merge approval.
+2. Verify PR #81's latest fast, Linux, Windows and Reviewdog checks; fix all failures without weakening tests.
+3. Test the AT-SPI adapter on the owner's Omarchy desktop with a real accessible GTK application.
+4. Continue breadth-first implementation across the remaining capability matrix; preserve permission, consent, workspace, credential and self-modification boundaries.
+5. Do not merge either PR without explicit owner approval.
 
 ---
 
