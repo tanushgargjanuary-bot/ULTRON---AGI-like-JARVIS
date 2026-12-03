@@ -245,6 +245,19 @@ class SnapshotAndActionTests(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertEqual(checkbox.action.calls, [0])
 
+    def test_toggle_refuses_when_checked_state_cannot_be_read(self):
+        checkbox = FakeAccessible("check box", "Enabled",
+                                  states={"enabled", "visible", "showing"},
+                                  actions=("uncheck", "check"))
+        self.tree[1].children.append(checkbox)
+        self.module.STATE_CHECKED = None
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Enabled", "toggle")
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error.code, "UNSUPPORTED_ACTION")
+        self.assertEqual(checkbox.action.calls, [])
+
     def test_missing_semantic_action_is_refused(self):
         canvas = FakeAccessible("canvas", "Canvas", states={"enabled", "visible", "showing"})
         self.tree[1].children.append(canvas)
