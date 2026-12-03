@@ -286,7 +286,8 @@ def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     if not _KERNEL32.SetFileInformationByHandle(
         source, _FILE_RENAME_INFO_EX, ctypes.cast(buffer, wintypes.LPVOID), size
     ):
-        raise _win_error()
+        error = _win_error()
+        raise OSError(error.errno, f"SetFileInformationByHandle(FileRenameInfoEx) failed: {error}") from error
 
 
 def parent_identity(path: Path) -> tuple[int, int]:
