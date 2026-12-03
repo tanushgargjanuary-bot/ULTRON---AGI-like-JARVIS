@@ -22,7 +22,7 @@ class WorkflowPatternStorage(unittest.TestCase):
     def test_records_unique_contiguous_sequences_without_task_data(self):
         names = ["background_status", "vision_capability_status"]
         for _ in range(3):
-            self.store.observe_workflow(names, [0.2, 0.3])
+            self.store.observe_workflow(names, [0.2, 0.3], [True, True])
         rows = self.store.workflow_patterns()
         row = next(item for item in rows if item["tools"] == names)
         self.assertEqual(row["attempts"], 3)
@@ -30,6 +30,15 @@ class WorkflowPatternStorage(unittest.TestCase):
         self.assertEqual(row["success_rate"], 1.0)
         self.assertEqual(row["average_seconds"], 0.5)
         self.assertFalse({"goal", "arguments", "output", "path"} & set(row))
+
+    def test_missing_success_vector_fails_closed(self):
+        names = ["background_status", "vision_capability_status"]
+        self.store.observe_workflow(names, [0.2, 0.3])
+        row = next(item for item in self.store.workflow_patterns()
+                   if item["tools"] == names)
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
+        self.assertEqual(row["success_rate"], 0.0)
 
     def test_invalid_name_breaks_sequence_instead_of_bridging_it(self):
         self.store.observe_workflow(
