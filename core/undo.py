@@ -207,6 +207,10 @@ def snapshot_file(
 
 
 
+def _before_destructive(target: Path, operation: str) -> None:
+    """Test seam called after identity validation and immediately before mutation."""
+
+
 def _open_parent_fd(target: Path) -> int:
     """Open each directory component without following a symlink."""
     if os.name == "nt":
@@ -268,6 +272,7 @@ def _undo_file_write_posix(target: Path, parent_before: tuple[int, int],
             if _fingerprint_at(parent_fd, target.name, target_identity) != expected_after:
                 return f"'{target.name}' changed after it was written; left untouched."
         if before is None:
+            _before_destructive(target, "unlink")
             os.unlink(target.name, dir_fd=parent_fd)
             return f"Removed '{target.name}'."
         temporary_name = f".{target.name}.undo-{secrets.token_hex(8)}"
@@ -279,6 +284,7 @@ def _undo_file_write_posix(target: Path, parent_before: tuple[int, int],
             os.fsync(stream.fileno())
         if _identity_at(parent_fd, target.name) != target_identity:
             return f"'{target.name}' changed during restore; left untouched."
+        _before_destructive(target, "replace")
         os.replace(temporary_name, target.name, src_dir_fd=parent_fd,
                    dst_dir_fd=parent_fd)
         temporary_name = None
