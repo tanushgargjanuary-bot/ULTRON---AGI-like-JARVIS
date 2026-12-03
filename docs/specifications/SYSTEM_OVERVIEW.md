@@ -18,7 +18,7 @@
 
 Implemented on `phase2/meta-tool-opportunity-radar`:
 
-- `KnowledgeStore` stores bounded contiguous tool-name patterns with attempt/success counts and execution time. No goals, arguments, paths, outputs, file contents or user messages are stored.
+- `KnowledgeStore` stores bounded contiguous tool-name patterns with attempt/success counts and execution time. Only registered tool names are stored; unknown model-generated names are discarded. No goals, arguments, paths, outputs, file contents or user messages are stored.
 - The planner reports only actually attempted step prefixes; each pattern records success only when every tool in that sequence completed.
 - `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and a heuristic priority score, not claimed ROI.
 - `build_meta_tool` validates the exact candidate and JSON recipe, then installs only reviewed read-only skill packs after the existing approval gate. No Python source generation or execution.
