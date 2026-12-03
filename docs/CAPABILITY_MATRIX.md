@@ -20,7 +20,7 @@ At the audited baseline, the recursive Git tree contains 598 paths: 33 action mo
 
 ## End-to-end product claims
 
-`scripts/proof_gate.py` defines 37 product claims. This is the authoritative end-to-end claim inventory. The latest published full proof snapshot in the handoff is from PR #76: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Those figures are historical evidence for the recorded commit, not fresh results for this audit baseline. PR #78 is open and unmerged; its code is not part of this `main` audit.
+`scripts/proof_gate.py` defines 37 product claims. This is the authoritative end-to-end claim inventory. The latest full hosted proof run for the feature code in PR #79 is head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. A docs-only follow-up head is undergoing a fresh rerun. PR #78 remains open and unmerged; its code is not part of this `main` audit.
 
 | Area | Proof-gate claims | Existing implementation surfaces | Audit status |
 |---|---|---|---|
@@ -36,6 +36,30 @@ At the audited baseline, the recursive Git tree contains 598 paths: 33 action mo
 | Identity and learning | `persona`, `philosophy`, `curriculum`, `mental` | `core/identity.py`, `core/philosophy.py`, `actions/philosophy.py`, `actions/curriculum.py`, `core/mental/`, `curriculum/` | Present; verify syllabus provenance and in-session execution |
 | GitHub and delivery | `github`, `shipping`, `self_update` | `core/github.py`, `plugins/github_tool.py`, `actions/github_repo_scout.py`, `custom_jarvis/ship.py`, `custom_jarvis/selfupdate.py` | Present; permissions, secrets and rollback remain gated |
 | Performance and interface | `budgets`, `console` | `core/cost_accounting.py`, `core/usage_accounting.py`, `core/paths.py`, UI/launcher modules | Present; fresh performance measurements required |
+
+## Current partial proof claims — PR #79 hosted snapshot
+
+The proof gate marks these claims PARTIAL on the hosted environments. This is an evidence status, not proof that every listed capability is absent or broken. The gate's reason categories are environment-dependent.
+
+| Claim | Linux | Windows | Requirement still not proven |
+|---|---|---|---|
+| `voice_in` | PARTIAL | PARTIAL | Voice-first assistant; owner microphone and real speech path |
+| `voice_out` | PARTIAL | PARTIAL | Voice-first assistant; owner speaker/audio path |
+| `brain` | PARTIAL | PARTIAL | Named-model policy |
+| `acts` | PARTIAL | PARTIAL | End-to-end computer action |
+| `sees_camera` | PARTIAL | PARTIAL | Risk-based camera consent and real camera path |
+| `browser` | PARTIAL | PARTIAL | End-to-end browser automation |
+| `provider_switch` | PARTIAL | PARTIAL | Provider selection without hardcoded provider assumptions |
+| `budgets` | PARTIAL | PARTIAL | Performance/resource budget evidence |
+| `ui` | PARTIAL | PARTIAL | Interface sizing/adjustability |
+| `sees_screen` | PARTIAL | PROVEN | Linux screen-tree/vision path |
+| `focus_safe` | PARTIAL | PROVEN | Linux background operation must not disturb foreground work |
+| `console` | PARTIAL | PROVEN | Linux background operation |
+| `whatsapp` | PARTIAL | PROVEN | Linux messaging verification path |
+
+Linux proof gate reason summary: Windows 4, audio/display 3, keys 3, packages 2, owner voice 1. Windows summary: keys 3, packages 3, unclassified 2, owner voice 1. These categories describe why hosted evidence is incomplete; they do not automatically identify a code defect.
+
+**Priority:** close named-model/provider policy and cross-platform browser/action routes in code; close microphone, speaker, camera and interactive desktop proof on the owner's machine; measure performance/UI behavior rather than declaring it complete from imports.
 
 ## Existing subsystems outside the proof-gate claims
 
