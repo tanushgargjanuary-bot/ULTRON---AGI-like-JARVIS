@@ -559,6 +559,28 @@ class WindowsUndoBackendImportTests(_UndoBase):
             with self.assertRaises(OSError):
                 undo_windows.parent_identity(self.root / "target.txt")
 
+    def test_rename_buffer_includes_full_structure_and_filename(self):
+        from core import undo_windows
+
+        calls = []
+        fake_kernel32 = SimpleNamespace(
+            SetFileInformationByHandle=lambda *args: calls.append(args) or True
+        )
+        with mock.patch.object(undo_windows, "_KERNEL32", fake_kernel32):
+            undo_windows._rename_relative(
+                undo_windows._HANDLE(1234),
+                undo_windows._HANDLE(5678),
+                "restored.txt",
+            )
+
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][1], undo_windows._FILE_RENAME_INFO_EX)
+        self.assertEqual(
+            calls[0][3],
+            undo_windows.ctypes.sizeof(undo_windows._RenameInfo)
+            + len("restored.txt".encode("utf-16-le")),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
