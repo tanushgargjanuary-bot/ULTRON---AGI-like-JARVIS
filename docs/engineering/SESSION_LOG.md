@@ -1675,3 +1675,8 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Evidence.** PR #79 head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78` passed fast gates, Reviewdog, CodeFactor, and the full Linux/Windows workflow. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate remained 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Linux optional instruments reported 17 passed, 2 non-blocking environment failures (no display and no PulseAudio), 15 skipped. Windows reported 24 passed, 0 failed, 12 skipped.
 
 **Interpretation.** The new battery and root-volume telemetry passed hosted regression on both operating systems. This does not prove owner-machine sensors or desktop hardware. PR #79 remains a draft pending owner review and explicit approval.
+
+
+## 2026-12-04 — PR #79 docs follow-up verified
+
+The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed fast gates, Reviewdog, CodeFactor, and full Linux/Windows workflows. The proof matrix and handoff now reflect the exact PARTIAL reasons from the recorded Linux/Windows proof logs.
