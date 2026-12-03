@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Breadth-first baseline and machine status slice, 2026-12-04
+
+**What changed.** Added an evidence-led capability matrix covering all 37 end-to-end claims and the existing subsystems. Extended the read-only `system_status` tool with battery charge/charging state and root-volume usage/free space. Updated the tool description so JARVIS knows these fields exist. Added tests for reported values, unavailable readings, and tool-description coverage.
+
+**Checked.** The first fast-gate run caught trailing whitespace in the new matrix; it was fixed. A fresh full Linux/Windows verification and fast-gate run are pending for the latest branch head. No local test command was run in this session.
+
+**Effect.** Users can ask about battery and storage as part of the existing system-status request. Desktop systems or unsupported platforms report unavailable battery data as `null`.
+
+**Not checked.** Owner-machine battery reporting, live desktop behavior, and final hosted CI for the latest commit.
+
+**To get it back.** Revert the feature commits on the branch.
+
 ### Routing wiring proof for issue #3, 2026-12-01
 
 **What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.
