@@ -25,7 +25,7 @@ Implemented on `phase2/meta-tool-opportunity-radar`:
 - Variable-argument tools, write-capable tools and sequences without reviewed static templates are not auto-built; they return blockers.
 - Unit and service integration tests cover storage, privacy, candidate thresholds, duplicate suppression, recipe validation, approval denial and preview exclusion.
 
-**Guide:** [docs/META_TOOL_RADAR.md](META_TOOL_RADAR.md)
+**Guide:** [docs/META_TOOL_RADAR.md](../META_TOOL_RADAR.md)
 
 **Verification state:** CI has not yet been accepted for this branch. Do not merge until fast gate, Reviewdog, full Linux/Windows verification, generated module map and an independent review all pass. The local `scripts/agent_workspace.py` report cannot be run in this session because no checkout is mounted and the container cannot resolve GitHub; remote GitHub diffs are the available evidence.
 
