@@ -289,6 +289,8 @@ class MetaToolOpportunityRadar(Base):
                 all(step.status.value == "completed" for step in result.plan.steps),
                 result.final_message,
             )
+            self.assertEqual(len(result.plan.workflow_observations), 2)
+            self.assertNotIn("workflow_observations", result.plan.to_dict())
 
     def _candidate(self):
         report = self.tool("meta_tool_opportunities")
