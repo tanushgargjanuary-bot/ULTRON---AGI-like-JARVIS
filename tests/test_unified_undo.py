@@ -499,9 +499,9 @@ class HandleRelativeUndoRaceTests(_UndoBase):
         moved = self.root / "parent-original"
         parent.mkdir()
         target = parent / "target.txt"
-        target.write_text("tool output", encoding="utf-8")
         undoable, before = undo.snapshot_file(target)
         self.assertTrue(undoable)
+        target.write_text("tool output", encoding="utf-8")
         self.assertTrue(undo.push_file_write_undo("create target", target, before))
 
         outside = self.root / "outside"
@@ -546,6 +546,16 @@ class HandleRelativeUndoRaceTests(_UndoBase):
             self.assertEqual(target.read_text(encoding="utf-8"), "outside sentinel")
         else:
             self.assertEqual(target.read_text(encoding="utf-8"), "before")
+
+
+class WindowsUndoBackendImportTests(_UndoBase):
+    def test_windows_backend_is_importable_and_fails_closed_off_windows(self):
+        from core import undo_windows
+
+        self.assertTrue(callable(undo_windows.undo_file_write))
+        if os.name != "nt":
+            with self.assertRaises(OSError):
+                undo_windows.parent_identity(self.root / "target.txt")
 
 
 if __name__ == "__main__":
