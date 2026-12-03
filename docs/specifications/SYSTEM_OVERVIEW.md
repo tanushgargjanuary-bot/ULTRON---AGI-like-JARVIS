@@ -1,28 +1,41 @@
 ## Current continuation point — 2026-12-03
 
 **Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
-**Code merge commit:** `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (PR #76)
-**PR #76:** merged with a reversible merge commit.
-**Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
+**Main baseline:** `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b` (PR #77 documentation closeout merged)
+**Phase:** 2 — Recursive Leverage Engineering (RLE)
+**Active branch:** `phase2/meta-tool-opportunity-radar`
+**Status:** implementation and regression tests committed on the branch; exact-head verification and independent review are pending.
 
-- PRs #73, #74, #75 and #76 are merged. PR #63 is closed as superseded; issue #71 is closed.
-- PR #76 runs the full regression suite and unchanged 1,000-scenario stress suite concurrently in separate processes. No tests or assertions were removed or weakened.
-- Final PR-head verification [47134907854](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907854) passed on `808e17a169953788d2ddcb0ed9be71a37eaac7ab`: Linux and Windows each passed 3,162 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL.
-- Windows `scripts/verify.py` completed in 401.8 seconds versus the approximately 607-second serial baseline: about 205 seconds saved (33.8%). The two regression shards took 294.170 and 348.342 seconds. The stress suite passed all 1,000 scenarios.
-- Fast push gate [47134899971](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134899971), PR fast gate [47134907881](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907881), and Reviewdog [47134908234](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134908234) passed.
-- Post-merge fast gate [47136874673](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874673) passed. Archive workflow [47136874691](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874691) passed. Post-merge full Linux/Windows run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was pending at this snapshot.
-- Linux optional instrument report: 17 passed, 2 failed, 15 skipped. The two non-blocking failures were screen capture without a display and PortAudio initialization without a PulseAudio server. The skipped checks include unavailable camera, Playwright, real model behaviour and Windows-only UI.
-- Windows capability report: 24 passed, 0 failed, 12 skipped. Skips include unavailable microphone/speaker/camera, Playwright, volume and brightness devices.
-- Hosted PARTIAL and SKIPPED results are not passes. Owner-machine audio, camera, live providers, credentials, desktop control and real display checks remain open under issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
-- Notion workspace authorization remains tracked by issue [#2](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/2).
-- The PR #76 coordination claim was released on issue #7. The feature branch remains because branch deletion requires separate owner approval.
-- The local `scripts/agent_workspace.py` report was not run: this session had no mounted Git checkout, and the container could not resolve github.com for a clone. Remote GitHub compare and PR diffs were reviewed instead; local working-tree state is therefore unknown.
+### Phase 1 closeout
+
+- PR #76 merged at `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44`; PR #77 merged at the main baseline above.
+- Post-merge main run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) passed Linux and Windows. Each platform passed 3,162 tests and 1,000 stress scenarios; both migration checks and proof gates passed.
+- Main's Windows verifier took about 487 seconds versus the ~607-second serial baseline (~19.8% faster on that runner execution).
+- Hosted PARTIAL/SKIPPED results do not close owner-machine proof. Real audio, camera, display/UI, desktop control, credentials and live provider checks remain open under issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
+- Notion workspace authorization remains tracked under issue [#2](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/2).
+
+### Phase 2 — Meta-Tool Opportunity Radar
+
+Implemented on `phase2/meta-tool-opportunity-radar`:
+
+- `KnowledgeStore` stores bounded contiguous tool-name patterns with attempt/success counts and execution time. No goals, arguments, paths, outputs, file contents or user messages are stored.
+- The planner reports only actually attempted step prefixes; each pattern records success only when every tool in that sequence completed.
+- `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and a heuristic priority score, not claimed ROI.
+- `build_meta_tool` validates the exact candidate and JSON recipe, then installs only reviewed read-only skill packs after the existing approval gate. No Python source generation or execution.
+- Variable-argument tools, write-capable tools and sequences without reviewed static templates are not auto-built; they return blockers.
+- Unit and service integration tests cover storage, privacy, candidate thresholds, duplicate suppression, recipe validation, approval denial and preview exclusion.
+
+**Guide:** [docs/META_TOOL_RADAR.md](META_TOOL_RADAR.md)
+
+**Verification state:** CI has not yet been accepted for this branch. Do not merge until fast gate, Reviewdog, full Linux/Windows verification, generated module map and an independent review all pass. The local `scripts/agent_workspace.py` report cannot be run in this session because no checkout is mounted and the container cannot resolve GitHub; remote GitHub diffs are the available evidence.
 
 **Next actions**
-1. Confirm the final result of post-merge run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710).
-2. Complete this documentation PR and verify its merge commit.
-3. Build the requested Meta-Tool Opportunity Radar as a separate feature: detect high-value automation candidates, score expected leverage and risk, and generate an approval-ready build plan.
-4. Continue owner-machine proof under issue #6; keep all hosted PARTIAL results explicitly open until tested on the target PC.
+1. Run and inspect fast gate and Reviewdog on the current branch head.
+2. Run full Linux and Windows verification; address every regression without weakening tests.
+3. Regenerate `docs/MAP.md` from the repository's map workflow.
+4. Obtain an independent review and resolve all findings.
+5. Merge Phase 2 only after exact-head required checks and review pass.
+6. Continue owner-machine proof under issue #6 separately.
 
 ---
 
