@@ -260,6 +260,15 @@ class PlatformAdapterSelectionTests(unittest.TestCase):
                 self.assertIs(tool._adapter(), fake)
         self.assertEqual(tool._ADAPTER_REASON, "browser DOM")
 
+    def test_changing_browser_page_invalidates_a_cached_native_adapter(self):
+        native = FakeAdapter(caps=("uia", "keyboard"))
+        browser = FakeAdapter(caps=("dom", "keyboard"))
+        tool._ADAPTER = native
+        tool._ADAPTER_REASON = "native"
+        with mock.patch("core.ui_browser.BrowserAdapter", return_value=browser):
+            tool.set_browser_page(object())
+            self.assertIs(tool._adapter(), browser)
+
 
 
 if __name__ == "__main__":
