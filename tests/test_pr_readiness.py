@@ -127,6 +127,29 @@ class PullRequestReadinessTests(unittest.TestCase):
         self.assertIn("push and PR runs separate", workflow)
         self.assertNotIn("github.event.action != 'synchronize'", workflow)
 
+    def test_newest_attempt_wins_independent_of_api_order(self):
+        older = {
+            "name": pr_readiness.REQUIRED_CHECKS[0], "state": "SUCCESS",
+            "bucket": "pass", "completedAt": "2026-12-03T10:00:00Z",
+        }
+        newer = {
+            "name": pr_readiness.REQUIRED_CHECKS[0], "state": "FAILURE",
+            "bucket": "fail", "completedAt": "2026-12-03T11:00:00Z",
+        }
+        finding = pr_readiness._check_result(
+            pr_readiness.REQUIRED_CHECKS[0], [newer, older]
+        )
+        self.assertEqual(finding.status, "BLOCK")
+
+    def test_stale_failed_additional_check_does_not_block_after_new_success(self):
+        checks = [
+            {"name": "CodeFactor", "state": "FAILURE", "bucket": "fail",
+             "completedAt": "2026-12-03T10:00:00Z"},
+            {"name": "CodeFactor", "state": "SUCCESS", "bucket": "pass",
+             "completedAt": "2026-12-03T11:00:00Z"},
+        ]
+        self.assertEqual(pr_readiness._additional_check_findings(checks), [])
+
     def test_rerun_targets_only_failed_actions_runs_once_per_run_id(self):
         report = {"checks": [
             {"bucket": "pass", "link": "https://github.com/o/r/actions/runs/1"},
