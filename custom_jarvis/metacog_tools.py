@@ -287,6 +287,7 @@ def register_metacog_tools(
         data = {
             "patterns_observed": len(patterns),
             "minimum_successful_repeats": 3,
+            "minimum_success_rate": 0.8,
             "candidates": candidates,
             "privacy": (
                 "Local only. Stores tool names and durations; no goals, arguments, "
@@ -382,7 +383,7 @@ def register_metacog_tools(
             "installed": True,
             "id": installed["id"],
             "steps": len(expected_pack["steps"]),
-            "observed_successful_repeats": candidate["occurrences"],
+            "observed_successful_repeats": candidate["successful_repeats"],
             "confidence_lower_bound": candidate["confidence_lower_bound"],
             "code_generated": False,
             "read_only": True,
