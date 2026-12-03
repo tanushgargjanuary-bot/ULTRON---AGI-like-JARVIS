@@ -58,6 +58,7 @@ The existing `docs/CAPABILITIES.md` is a candidate menu, not a commitment. It id
 
 | Candidate | Current documented state | BFJC treatment |
 |---|---|---|
+| Native Linux UI accessibility (AT-SPI2) | No adapter in audited `main`; native UI selection only has Windows UI Automation and injected browser DOM | High-value gap for Omarchy; implementation tracked in draft PR #81 and issue #80; hosted and owner-machine proof required |
 | Windows UI Automation event subscriptions | Not listed as built; would reduce polling and support wait-for-state workflows | High-value candidate after lifecycle/unsubscribe design and Windows integration test |
 | Windows power/session events | Not listed as built | High-value candidate; privacy-positive lock/unlock awareness |
 | Windows Media Session (SMTC) | Not listed as built; media control currently has weaker key-based paths | Candidate after confirming Windows-only scope and media session ownership |
