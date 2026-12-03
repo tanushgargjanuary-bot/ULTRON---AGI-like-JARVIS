@@ -602,14 +602,17 @@ class WindowsUndoBackendImportTests(_UndoBase):
             ),
         )
 
-    def test_rename_invalid_parameter_uses_handle_relative_legacy_fallback(self):
+    def test_rename_invalid_parameter_retries_without_posix_flag(self):
         from core import undo_windows
 
         calls = []
         outcomes = iter((False, True))
 
         def set_file_information(*args):
-            calls.append(args)
+            info = ctypes.cast(
+                args[2], ctypes.POINTER(undo_windows._RenameInfo)
+            ).contents
+            calls.append((args[1], int(info.Flags), int(info.RootDirectory or 0)))
             return next(outcomes)
 
         error = OSError(22, "invalid parameter")
@@ -626,15 +629,15 @@ class WindowsUndoBackendImportTests(_UndoBase):
                 "restored.txt",
             )
 
-        self.assertEqual([call[1] for call in calls], [
-            undo_windows._FILE_RENAME_INFO_EX,
-            undo_windows._FILE_RENAME_INFO,
+        self.assertEqual(calls, [
+            (undo_windows._FILE_RENAME_INFO_EX,
+             undo_windows._FILE_RENAME_REPLACE | undo_windows._FILE_RENAME_POSIX,
+             5678),
+            (undo_windows._FILE_RENAME_INFO_EX,
+             undo_windows._FILE_RENAME_REPLACE,
+             5678),
         ])
-        info = undo_windows.ctypes.cast(
-            calls[1][2], undo_windows.ctypes.POINTER(undo_windows._RenameInfo)
-        ).contents
-        self.assertEqual(info.Flags, undo_windows._FILE_RENAME_REPLACE)
-        self.assertEqual(int(info.RootDirectory or 0), 5678)
+
 
 
 if __name__ == "__main__":
