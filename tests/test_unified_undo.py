@@ -587,7 +587,7 @@ class WindowsUndoBackendImportTests(_UndoBase):
                 args[2], undo_windows.ctypes.POINTER(undo_windows._RenameInfoEx)
             ).contents
             calls.append({
-                "source": int(args[0] or 0),
+                "source": int(getattr(args[0], "value", args[0]) or 0),
                 "status_block": args[1],
                 "class": args[4],
                 "flags": int(info.Flags),
