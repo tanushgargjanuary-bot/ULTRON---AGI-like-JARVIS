@@ -594,8 +594,11 @@ class WindowsUndoBackendImportTests(_UndoBase):
         self.assertEqual(calls[0][1], undo_windows._FILE_RENAME_INFO_EX)
         self.assertEqual(
             calls[0][3],
-            undo_windows.ctypes.sizeof(undo_windows._RenameInfo)
-            + len("restored.txt".encode("utf-16-le")),
+            max(
+                undo_windows.ctypes.sizeof(undo_windows._RenameInfo),
+                undo_windows._RenameInfo.FileName.offset
+                + len("restored.txt".encode("utf-16-le")),
+            ),
         )
 
 
