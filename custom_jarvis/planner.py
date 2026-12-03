@@ -202,6 +202,7 @@ class AutonomousPlanner:
             None
         )
         self.on_checkpoint: Optional[Callable[[Dict[str, Any]], None]] = None
+        self.on_plan_completed: Optional[Callable[[Plan], None]] = None
 
     def _record_post_mortem(self, plan: Plan) -> None:
         """Store a privacy-minimal lesson only after a terminal execution failure."""
@@ -358,6 +359,11 @@ class AutonomousPlanner:
             result = self._execute(
                 goal, intent_override, force_plan, plan_only, prepared_steps
             )
+            if not plan_only and self.on_plan_completed is not None:
+                try:
+                    self.on_plan_completed(result.plan)
+                except Exception:
+                    logger.exception("Could not record completed plan pattern")
             return result
         finally:
             if self.governor:
