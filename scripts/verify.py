@@ -186,18 +186,18 @@ def main(argv=None):
     stray_before = set(_stray_host_files())
     print("\n=== Custom and ported regression suite ===", flush=True)
     suite_status, stress_status = _run_regression_and_stress(args.test_shards, environment)
-    if suite_status:
-        print(
-            f"FAILED: Custom and ported regression suite (exit {suite_status})",
-            flush=True,
-        )
-        return suite_status
-    if stress_status:
-        print(
-            f"FAILED: 1,000 offline stress scenarios (exit {stress_status})",
-            flush=True,
-        )
-        return stress_status
+    if suite_status or stress_status:
+        if suite_status:
+            print(
+                f"FAILED: Custom and ported regression suite (exit {suite_status})",
+                flush=True,
+            )
+        if stress_status:
+            print(
+                f"FAILED: 1,000 offline stress scenarios (exit {stress_status})",
+                flush=True,
+            )
+        return suite_status or stress_status
     checks = [
         ("MARK upstream provider/UI self-tests", ["-m", "providers._tests"]),
         ("15 targeted seeded mutations", ["scripts/check_mutations.py"]),
