@@ -1,8 +1,8 @@
 # Meta-Tool Opportunity Radar
 
-**Phase:** 2  
-**System name:** Recursive Leverage Engineering (RLE)  
-**Detector:** `meta_tool_opportunities`  
+**Phase:** 2
+**System name:** Recursive Leverage Engineering (RLE)
+**Detector:** `meta_tool_opportunities`
 **Builder:** `build_meta_tool`
 
 ## The idea
