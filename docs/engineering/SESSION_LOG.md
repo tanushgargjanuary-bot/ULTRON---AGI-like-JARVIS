@@ -1667,7 +1667,7 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Implementation branch.** `phase2/meta-tool-opportunity-radar` (based on main after PR #77).
 
 **Changes.**
-- Added bounded local workflow-pattern storage to `KnowledgeStore`: ordered tool-name n-grams (2-8 steps), attempts, successes, successful execution time and last-seen time. No task text, arguments, paths, outputs or file contents are stored.
+- Added bounded local workflow-pattern storage to `KnowledgeStore`: ordered tool-name n-grams (2-8 steps), attempts, successes, successful execution time and last-seen time. Only registered tool names are retained; unknown model-generated names are discarded. No task text, arguments, paths, outputs or file contents are stored.
 - Added planner completion callback and service collector. Only the attempted prefix is recorded; each sequence succeeds only if every tool in it completed. Preview-only plans are excluded.
 - Added `meta_tool_opportunities` (read-only) and `build_meta_tool` (approval-gated) tools.
 - The radar requires at least three successful repeats, three attempts and 80% observed success rate; reports Wilson lower bound and a non-ROI priority heuristic.
