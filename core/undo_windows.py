@@ -276,7 +276,9 @@ def _delete_handle(handle: _HANDLE) -> None:
 
 def _rename_relative(source: _HANDLE, parent: _HANDLE, name: str) -> None:
     encoded = name.encode("utf-16-le")
-    size = max(ctypes.sizeof(_RenameInfo), _RenameInfo.FileName.offset + len(encoded))
+    # The native contract requires sizeof(FILE_RENAME_INFO) + filename bytes;
+    # allocating only through FileName[0] is rejected with ERROR_INVALID_PARAMETER.
+    size = ctypes.sizeof(_RenameInfo) + len(encoded)
     buffer = ctypes.create_string_buffer(size)
     info = ctypes.cast(buffer, ctypes.POINTER(_RenameInfo)).contents
     info.Flags = _FILE_RENAME_REPLACE | _FILE_RENAME_POSIX
