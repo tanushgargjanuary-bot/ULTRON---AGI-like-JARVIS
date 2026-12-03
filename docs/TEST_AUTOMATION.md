@@ -93,6 +93,8 @@ First run on GitHub, 2026-11-27 (run 46031967963): green. Rust 1.100.0 on the `w
 
 
 ## PR readiness coordinator
+The fast gate runs on same-repository PR `synchronize` events as well as branch pushes. Its concurrency key is based on the source repository and branch, so a matching push/PR event pair does not create competing runs.
+
 
 For repeated promotion checks, use:
 
