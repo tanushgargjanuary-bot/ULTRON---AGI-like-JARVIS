@@ -152,7 +152,7 @@ jobs:
 
       - name: Suite and self-checks
         shell: bash
-        run: python scripts/verify.py 2>&1 | tee verification/console-suite.txt
+        run: python scripts/verify.py --test-shards 2 2>&1 | tee verification/console-suite.txt
 
       - name: Proof gate
         shell: bash
