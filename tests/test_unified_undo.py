@@ -630,8 +630,8 @@ class WindowsUndoBackendImportTests(_UndoBase):
             undo_windows._FILE_RENAME_INFO_EX,
             undo_windows._FILE_RENAME_INFO,
         ])
-        info = ctypes.cast(
-            calls[1][2], ctypes.POINTER(undo_windows._RenameInfo)
+        info = undo_windows.ctypes.cast(
+            calls[1][2], undo_windows.ctypes.POINTER(undo_windows._RenameInfo)
         ).contents
         self.assertEqual(info.Flags, undo_windows._FILE_RENAME_REPLACE)
         self.assertEqual(info.RootDirectory, undo_windows._HANDLE(5678))
