@@ -235,6 +235,20 @@ class MemoryMetricTests(unittest.TestCase):
         self.assertEqual(source, "psutil.Process RSS")
         self.assertFalse(is_peak)
 
+    def test_unix_falls_back_to_psutil_when_resource_is_unavailable(self):
+        from types import SimpleNamespace
+        psutil = SimpleNamespace(
+            Process=lambda: SimpleNamespace(
+                memory_info=lambda: SimpleNamespace(rss=4 * 1024 * 1024)
+            )
+        )
+        with mock.patch.object(self.gate.platform, "system", return_value="Linux"), \
+             mock.patch.dict(sys.modules, {"resource": None, "psutil": psutil}):
+            value, source, is_peak = self.gate._memory_usage_mb()
+        self.assertEqual(value, 4.0)
+        self.assertEqual(source, "psutil.Process RSS")
+        self.assertFalse(is_peak)
+
     def test_missing_psutil_is_an_explicit_unavailable_measurement(self):
         with unittest.mock.patch.object(self.gate.platform, "system", return_value="Windows"), \
              unittest.mock.patch.dict(sys.modules, {"psutil": None}):
