@@ -46,7 +46,7 @@ Implemented on `phase2/meta-tool-opportunity-radar`:
 - The local `scripts/agent_workspace.py` report was not run because this session has no mounted Git checkout and the container cannot resolve GitHub; remote GitHub evidence is available, local working-tree state is unknown.
 
 **Next actions**
-1. Obtain an independent review of exact head `b78c8503bae8bc3f8b44043ec3755de24f10dec1`; resolve any findings.
+1. Obtain an independent review of the final PR #78 head. Read the current head SHA from GitHub immediately before requesting/reviewing it; resolve any findings.
 2. Obtain explicit owner approval before merging PR #78.
 3. After merge, verify the main-branch fast, archive and full Linux/Windows workflows.
 4. Start Phase 3 only after Phase 2 is integrated: evaluate wiring the existing 0/1 knapsack context selector into memory prompt assembly, with deterministic relevance scoring and replay tests. Do not replace the current memory policy until evidence shows an improvement.
