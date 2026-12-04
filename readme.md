@@ -91,7 +91,7 @@ On Linux / Omarchy (preview):
 ```bash
 bash ./run.sh --skip-browsers
 ```
-The Linux launcher creates a private Python environment and runs the shared setup checks. It requires a graphical session and the system PortAudio library. See [Linux installation notes](docs/INSTALL.md#linux--omarchy-preview). Linux desktop, audio and accessibility behavior still need owner-machine proof.
+The Linux launcher creates a private Python environment and runs the shared setup checks. It requires a graphical session; PortAudio is optional until microphone/speaker use. See [Linux installation notes](docs/INSTALL.md#linux--omarchy-preview). Linux desktop, audio and accessibility behavior still need owner-machine proof.
 
 ### 3. Configure Your Provider Keys
 Configure your preferred AI provider in `config/api_keys.json` (or via the interactive HUD settings):
