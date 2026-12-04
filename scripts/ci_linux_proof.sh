@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+REPORT="${1:-verification/proof-gate.json}"
+mkdir -p "$(dirname "$REPORT")"
+export REPORT
+
+xvfb-run -a dbus-run-session -- bash -Eeuo pipefail -c '
+  set -Eeuo pipefail
+  export GTK_A11Y=1 GDK_BACKEND=x11
+  export ULTRON_CI_VIRTUAL_AUDIO=1 ULTRON_STT_MODEL=tiny
+  unset NO_AT_BRIDGE
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/ultron-runtime}"
+  mkdir -p "$XDG_RUNTIME_DIR"
+  chmod 700 "$XDG_RUNTIME_DIR"
+
+  pulseaudio --start --exit-idle-time=-1 --disable-shm=true --log-target=stderr
+  for attempt in $(seq 1 20); do
+    if pactl info >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  pactl info >/dev/null
+  pactl load-module module-null-sink sink_name=ultron_ci sink_properties=device.description=ULTRON_CI >/dev/null
+  pactl set-default-sink ultron_ci
+  pactl set-default-source ultron_ci.monitor
+  export PULSE_SINK=ultron_ci PULSE_SOURCE=ultron_ci.monitor
+
+  openbox --sm-disable >/tmp/ultron-openbox.log 2>&1 &
+  wm_pid=$!
+  /usr/bin/python3 tests/fixtures/atspi_fixture.py >/tmp/ultron-atspi-fixture.log 2>&1 &
+  fixture_pid=$!
+  cleanup() {
+    kill "$fixture_pid" "$wm_pid" >/dev/null 2>&1 || true
+  }
+  trap cleanup EXIT
+
+  ready=0
+  for attempt in $(seq 1 30); do
+    if xdotool search --onlyvisible --name "ULTRON CI Accessibility Fixture" >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
+    sleep 1
+  done
+  if [ "$ready" -ne 1 ]; then
+    cat /tmp/ultron-openbox.log /tmp/ultron-atspi-fixture.log >&2 || true
+    exit 1
+  fi
+  wmctrl -a "ULTRON CI Accessibility Fixture"
+  sleep 1
+  xprop -root _NET_ACTIVE_WINDOW
+  python scripts/verify_atspi.py --app "ULTRON CI Accessibility Fixture" --depth 6
+  python scripts/proof_gate.py --json "$REPORT"
+'
