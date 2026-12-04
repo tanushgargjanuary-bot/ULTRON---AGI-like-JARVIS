@@ -140,6 +140,7 @@ jobs:
           exit "$status"
 
       - name: Require browser claim to be PROVEN
+        shell: bash
         run: |
           python - <<'PY'
           import json
