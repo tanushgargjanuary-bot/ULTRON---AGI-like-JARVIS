@@ -8,32 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### System architecture baseline, 2026-12-04
-
-- Defined ULTRON as a modular monolith with ports-and-adapters boundaries; rejected premature microservices and cosmetic source moves.
-- Added a target system architecture covering runtime ownership, canonical tool lifecycle, trust boundaries, provider/capability contracts, persistence, reliability, native integration criteria and staged migration.
-- Added architecture fitness tests protecting provider independence and safety-kernel dependency direction.
-- This documents target contracts separately from current implementation; no production runtime refactor is claimed.
-
-
-### ULTRON prototype v0 — hosted verification reaches 81.1%, 2026-12-04
-
-**Candidate:** PR #79, head `d2e103209462b626923c019a18e9d93b934816aa`.
-
-**Verification:** Fast checks, Reviewdog and full Linux/Windows verification passed in run [47309387129](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47309387129). The standard proof gate reports Linux 27/37 and Windows 31/37 PROVEN (58/74). Dedicated Linux and Windows Chromium jobs both report browser PROVEN; consolidated hosted evidence is 60/74 (81.1%). The combined figure replaces the two standard-gate browser PARTIAL results with dedicated browser evidence; it does not represent owner-machine or total product completion.
-
-**Proof improvements:** Safe model-to-tool execution now validates a deterministic tool call, executes the scoped file action, reads it back and verifies the tool-result round trip. Provider switching now exercises the real post-transcription route handler, persistence callback, logging and unknown-provider rejection.
-
-**Governance and review:** The owner-approved root `run.sh` exception is documented and regression-tested. PR #88 is integrated into the PR #79 feature branch; 13/13 inline review threads are resolved. PRs #85 and #87 are closed as superseded after porting their changes. No merge to `main` was performed.
-
-**Remaining boundary:** Real microphone/speaker/camera, Omarchy/Wayland accessibility, visible desktop/browser behavior, UI legibility and live-provider quality still require owner-machine or configured-provider proof.
-
-
 ### Cross-platform headless Chromium proof, 2026-12-04
 
 **What changed.** Ported PR #85's dedicated Linux and Windows browser jobs into the ULTRON prototype candidate. Each job installs Playwright + Chromium, runs `proof_gate.py --only browser`, and requires a `PROVEN` JSON verdict. The browser claim now launches Chromium against a generated local fixture and checks page load, text, click, typing and screenshot.
 
 **Safety.** No live website, user profile, credentials or visible browser is used. The main Linux/Windows regression jobs retain their lean dependency sets. Browser proof is reported separately from the 37-claim full proof-gate totals.
+
+
+### Debian / Arch compatibility diagnostics, 2026-12-04
+
+**What changed.** Added read-only Debian/Ubuntu and Arch/Omarchy detection, optional package guidance for Python venv, PortAudio and AT-SPI, and a launcher fallback that discovers existing uv-managed Python 3.11–3.13 interpreters.
+
+**Safety.** The diagnostic does not source os-release, execute package managers, install dependencies, download runtimes or change system Python. The launcher only discovers existing interpreters.
+
+**Verification boundary.** Fast offline regression groups, including 37 Linux launcher/Debian–Arch tests, and the generated-map check passed on code head 12feca4 (run 47309892874). Local Debian and Omarchy simulations passed without executing fake package managers. Real host verification remains pending; this is a dependent follow-up branch, not a merged production capability.
 
 
 ### Scoped Linux / Omarchy launcher exception, 2026-12-04
