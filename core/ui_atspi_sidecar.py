@@ -201,8 +201,8 @@ class SystemPythonAtspiAdapter:
                 if not chunk:
                     break
                 pending += chunk
-                while "\\n" in pending:
-                    line, pending = pending.split("\\n", 1)
+                while "\n" in pending:
+                    line, pending = pending.split("\n", 1)
                     detail = line.strip()
                     if detail:
                         bounded = detail[:1000]
