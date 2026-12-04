@@ -3992,3 +3992,11 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - PR #78 current head a2728f390c2ab51d5816bd458ae6e9b5c5840ae0: fast + Reviewdog pass; full verify still running.
   - No owner-machine checks, no local tests, no PR merges, no issue closures.
   - Next: recheck final current-head CI; independent reviews and explicit owner approvals; owner-machine proof.
+
+
+=== 2026-12-04 — ULTRON prototype v0: Linux launcher ===
+  - Created prototype/omarchy-desktop-v0 from capability-audit candidate 917b509ff43cdeef7f8cedb9441f410e697388a2.
+  - Added run.sh: Python 3.11–3.13 selection, local .venv, non-destructive environment preservation, X11/Wayland and PortAudio checks, shared bootstrap, optional browser skip and forced setup.
+  - Updated docs/INSTALL.md and readme.md. Linux is labelled preview, not owner-proven.
+  - bash -n, help and invalid-option checks passed. Full setup/GUI not run; no local checkout or desktop available.
+  - Next: verify CI; integrate lazy audio + AT-SPI; then test a complete conversation → plan → approval → tool → evidence path.
