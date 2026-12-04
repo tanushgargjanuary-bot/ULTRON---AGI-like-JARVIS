@@ -188,6 +188,7 @@ class SystemPythonAtspiAdapter:
             self.close()
             raise
         atexit.register(self.close)
+        self._atexit_registered = True
 
     def _drain_stderr(self) -> None:
         stream = self._process.stderr
@@ -323,3 +324,6 @@ class SystemPythonAtspiAdapter:
                     logger.warning("Graceful AT-SPI worker shutdown failed: %s", exc)
                     self._abort_worker()
             self._closed = True
+            if getattr(self, "_atexit_registered", False):
+                atexit.unregister(self.close)
+                self._atexit_registered = False
