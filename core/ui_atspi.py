@@ -259,20 +259,7 @@ class AtspiAdapter:
                 except (AttributeError, TypeError, ValueError):
                     bounds = None
 
-        children = []
-        if depth > 0:
-            count = int(_safe_call(control, "getChildCount", default=0) or 0)
-            for index in range(max(0, count)):
-                if counter[0] >= MAX_WALK_NODES:
-                    break
-                child = _safe_call(control, "getChildAtIndex", index)
-                if child is None:
-                    # Failed child lookups also consume the traversal budget.
-                    counter[0] += 1
-                    continue
-                node = self._build(child, module, depth - 1, counter)
-                if node is not None:
-                    children.append(node)
+        children = self._build_children(control, module, depth, counter)
 
         node_id = str(id(control))
         actions = () if sensitive or not enabled or not visible else _actions_for(control)
@@ -284,6 +271,25 @@ class AtspiAdapter:
         if self.retain:
             self._controls[node_id] = control
         return node
+
+    def _build_children(self, control: Any, module: Any, depth: int,
+                        counter: list[int]) -> tuple[Node, ...]:
+        if depth <= 0:
+            return ()
+        count = int(_safe_call(control, "getChildCount", default=0) or 0)
+        children = []
+        for index in range(max(0, count)):
+            if counter[0] >= MAX_WALK_NODES:
+                break
+            child = _safe_call(control, "getChildAtIndex", index)
+            if child is None:
+                # Failed child lookups also consume the traversal budget.
+                counter[0] += 1
+                continue
+            node = self._build(child, module, depth - 1, counter)
+            if node is not None:
+                children.append(node)
+        return tuple(children)
 
     def perform(self, entry, action: str, value: str = "") -> None:
         from core.ui_action import ui_error
