@@ -1754,3 +1754,18 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Not proven.** Hosted checks on the latest branch head are pending. No complete dependency setup, live ULTRON launch, or owner Omarchy/Wayland hardware proof was run. Do not promote the Linux platform claim based on static launcher tests alone.
 
 **Next.** Read exact-head fast, Reviewdog and full Linux/Windows CI; fix any failures. Then run `bash ./run.sh --skip-browsers` on the owner's Omarchy machine and record the actual result.
+
+
+## 2026-12-04 — cross-platform Chromium proof integrated into prototype
+
+**Asked for.** Continue assembling the prototype and close high-value hosted proof gaps without making the main regression jobs unnecessarily heavy.
+
+**Built.** Ported the completed browser-proof work from PR #85 into PR #79. The proof gate now launches headless Chromium against a generated local fixture and verifies page load, text read, click, typing and screenshot. Added separate Linux and Windows browser jobs to the full verification workflow. Each job runs only the browser claim and explicitly rejects any verdict other than `PROVEN`.
+
+**Safety.** No live website, user profile, credentials or visible browser is used. The main Linux/Windows regression jobs keep their lean dependency sets. Dedicated browser evidence is kept separate from the 37-claim full proof-gate totals.
+
+**Tests added.** Browser claim success and failure tests; workflow-contract test requiring both OS jobs.
+
+**Not proven.** Exact-head CI is pending. A hosted headless browser does not prove interaction with the owner's visible browser profile or logged-in sessions.
+
+**Next.** Verify the exact branch head across fast checks, Reviewdog, full Linux/Windows suites and both dedicated Chromium jobs. Close PR #85 as superseded only after the combined candidate passes.
