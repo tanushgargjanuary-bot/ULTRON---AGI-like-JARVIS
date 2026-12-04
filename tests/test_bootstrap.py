@@ -85,6 +85,64 @@ class RunBatTests(unittest.TestCase):
         self.assertNotIn("rmdir /s /q \".venv\"", text)
 
 
+class RunShTests(unittest.TestCase):
+    """The one approved Linux preview launcher; it must stay narrow and auditable."""
+
+    SCRIPT = ROOT / "run.sh"
+    BASH = shutil.which("bash")
+
+    def test_it_exists_and_uses_the_shared_bootstrap(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("scripts/bootstrap.py", text)
+        self.assertIn("main.py", text)
+        self.assertIn(".venv/bin/python", text)
+        self.assertIn("set -Eeuo pipefail", text)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is not installed")
+    def test_bash_syntax_is_valid(self):
+        done = subprocess.run(
+            [self.BASH, "-n", str(self.SCRIPT)],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is not installed")
+    def test_help_is_safe_and_exits_before_startup(self):
+        done = subprocess.run(
+            [self.BASH, str(self.SCRIPT), "--help"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Usage:", done.stdout)
+        self.assertIn("--skip-browsers", done.stdout)
+        self.assertIn("--force-setup", done.stdout)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is not installed")
+    def test_unknown_options_are_rejected(self):
+        done = subprocess.run(
+            [self.BASH, str(self.SCRIPT), "--not-a-real-option"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("Unknown option", done.stderr)
+
+    def test_it_cannot_install_system_packages_or_download_code(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        for forbidden in ("sudo", "pacman", "apt-get", "dnf", "zypper",
+                          "curl", "wget", "pip install"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, text)
+
+    def test_exception_is_limited_and_documented(self):
+        decisions = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
+        philosophy = (ROOT / "WORKING-PHILOSOPHY.md").read_text(encoding="utf-8")
+        install = (ROOT / "docs" / "INSTALL.md").read_text(encoding="utf-8")
+        for document in (decisions, philosophy, install):
+            self.assertIn("run.sh", document)
+            self.assertIn("2026-12-04", document)
+        self.assertIn("sole exception", decisions)
+        self.assertIn("No other launcher or installer is authorized", install)
+
 class GitignoreTests(unittest.TestCase):
     """The .gitignore is plumbing, and it is the plumbing run.bat touches.
 
