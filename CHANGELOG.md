@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Headless-safe audio startup, 2026-12-04
+
+**What changed.** Removed the module-level `sounddevice` import from `main.py`; PortAudio now loads only when microphone or speaker streams are opened. Added a subprocess regression test that blocks all `sounddevice` imports and proves `import main` succeeds without initializing audio. Updated bootstrap and routing tests to enforce the lazy boundary. The Linux launcher no longer requires PortAudio for text/UI startup.
+
+**Boundary.** Microphone capture and speaker playback still require a working PortAudio installation and real audio devices. This change does not prove audio hardware behavior.
+
+**Checked.** Focused shell checks passed for `run.sh`; exact-head Python and cross-platform CI is pending.
+
 ### Linux / Omarchy preview launcher, 2026-12-04
 
 **What changed.** Added `run.sh` for Linux desktop sessions. It selects Python 3.11–3.13, creates a repository-local `.venv`, preserves an incompatible environment instead of deleting it, checks for a graphical session and PortAudio, then uses the existing bootstrap and app entry point. Browser downloads can be skipped.
