@@ -536,6 +536,7 @@ class CustomService:
                 raise ValueError("save_checkpoint must be true or false")
             if operation == "preview_plan" and save_checkpoint:
                 raise ValueError("A plan preview never persists a checkpoint")
+            workspace = str(Path(self.control.engine.workspace).resolve())
             previous_checkpoint = self.planner.on_checkpoint
             identity = None
             self.planner.on_checkpoint = None
@@ -551,13 +552,15 @@ class CustomService:
                     )
                     identity = uuid.uuid4().hex
                     self.planner.on_checkpoint = lambda plan: self.store.checkpoint(
-                        identity, "in_progress", plan
+                        identity, "in_progress", {**plan, "workspace": workspace}
                     )
                 result = self.planner.execute(
                     goal.strip(),
                     prepared_steps=steps,
                     plan_only=operation == "preview_plan",
                 ).to_dict()
+                if isinstance(result.get("plan"), dict):
+                    result["plan"]["workspace"] = workspace
                 if identity is not None:
                     self.store.checkpoint(
                         identity, "finished" if result["success"] else "stopped", result

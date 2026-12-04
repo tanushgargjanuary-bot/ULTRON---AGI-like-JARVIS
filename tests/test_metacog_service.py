@@ -298,6 +298,22 @@ class ExplicitPlans(Base):
         self.assertEqual((self.workspace / "planned.txt").read_text(encoding="utf-8"), "prototype report")
         self.assertIn("write_file", calls)
 
+    def test_saved_plan_forms_include_the_selected_workspace(self):
+        self.service.approval_override = lambda *_args: True
+        saved = []
+        original = self.service.store.checkpoint
+
+        def capture(identity, status, plan):
+            saved.append(plan)
+            return original(identity, status, plan)
+
+        with patch.object(self.service.store, "checkpoint", side_effect=capture):
+            result = self._plan("execute_plan", save_checkpoint=True)
+        expected = str(self.workspace.resolve())
+        self.assertEqual(result["plan"]["workspace"], expected)
+        self.assertEqual(saved[0]["workspace"], expected)
+        self.assertEqual(saved[-1]["plan"]["workspace"], expected)
+
     def test_denied_plan_action_does_not_mutate_workspace(self):
         self.service.approval_override = lambda *_args: False
         result = self._plan("execute_plan", path="denied.txt")

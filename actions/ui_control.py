@@ -51,6 +51,14 @@ def set_browser_page(page) -> None:
     global _BROWSER_PAGE, _ADAPTER, _ADAPTER_REASON
     if page is _BROWSER_PAGE:
         return
+    previous_adapter = _ADAPTER
+    if previous_adapter is not None:
+        close = getattr(previous_adapter, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:  # noqa: BLE001 - adapter replacement must still proceed
+                pass
     _BROWSER_PAGE = page
     _ADAPTER = None
     _ADAPTER_REASON = ""

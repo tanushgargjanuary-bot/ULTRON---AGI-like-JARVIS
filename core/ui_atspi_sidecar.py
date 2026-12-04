@@ -7,6 +7,7 @@ local worker and exchanges bounded JSON messages over stdin/stdout.
 from __future__ import annotations
 
 import atexit
+from collections import deque
 import json
 import logging
 import os
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from typing import Any
 
 from core.ui_tree import Node
@@ -163,24 +165,62 @@ class SystemPythonAtspiAdapter:
             raise RuntimeError(reason or "no system Python AT-SPI binding is available")
         self._lock = threading.RLock()
         self._closed = False
+        self._stderr_tail = deque(maxlen=20)
         self._process = subprocess.Popen(
             [python, str(_WORKER)],
             cwd=str(_WORKER.parents[1]),
             env=_worker_env(),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
             text=True,
             encoding="utf-8",
             errors="replace",
             bufsize=1,
         )
+        self._stderr_thread = threading.Thread(
+            target=self._drain_stderr, name="ultron-atspi-stderr", daemon=True
+        )
+        self._stderr_thread.start()
         try:
             self._request({"op": "ping"})
         except Exception:
             self.close()
             raise
         atexit.register(self.close)
+        self._atexit_registered = True
+
+    def _drain_stderr(self) -> None:
+        stream = self._process.stderr
+        if stream is None:
+            return
+        pending = bytearray()
+        try:
+            descriptor = stream.fileno()
+            while True:
+                chunk = os.read(descriptor, 4096)
+                if not chunk:
+                    break
+                pending.extend(chunk)
+                while b"\n" in pending:
+                    line, _, remainder = pending.partition(b"\n")
+                    pending = bytearray(remainder)
+                    detail = line.decode("utf-8", errors="replace").strip()
+                    if detail:
+                        bounded = detail[:1000]
+                        self._stderr_tail.append(bounded)
+                        logger.warning("AT-SPI worker: %s", bounded)
+                if len(pending) > 4096:
+                    bounded = pending[:1000].decode("utf-8", errors="replace") + " [truncated]"
+                    self._stderr_tail.append(bounded)
+                    logger.warning("AT-SPI worker: %s", bounded)
+                    pending = pending[-1000:]
+            if pending.strip():
+                bounded = pending.decode("utf-8", errors="replace").strip()[:1000]
+                self._stderr_tail.append(bounded)
+                logger.warning("AT-SPI worker: %s", bounded)
+        except (OSError, ValueError) as exc:
+            logger.debug("AT-SPI worker stderr reader stopped: %s", type(exc).__name__)
 
     def _request(self, payload: dict[str, Any]) -> dict[str, Any]:
         encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
@@ -193,14 +233,29 @@ class SystemPythonAtspiAdapter:
                 raise RuntimeError("AT-SPI system-Python worker pipes are unavailable")
             self._process.stdin.write(encoded + "\n")
             self._process.stdin.flush()
-            ready, _, _ = select.select([self._process.stdout], [], [], 8.0)
-            if not ready:
+            deadline = time.monotonic() + 8.0
+            frame = bytearray()
+            descriptor = self._process.stdout.fileno()
+            while b"\n" not in frame:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    self._abort_worker()
+                    raise RuntimeError("AT-SPI system-Python worker timed out")
+                ready, _, _ = select.select([descriptor], [], [], remaining)
+                if not ready:
+                    self._abort_worker()
+                    raise RuntimeError("AT-SPI system-Python worker timed out")
+                chunk = os.read(descriptor, min(65536, _MAX_RESPONSE_CHARS + 1 - len(frame)))
+                if not chunk:
+                    break
+                frame.extend(chunk)
+                if len(frame) > _MAX_RESPONSE_CHARS:
+                    self._abort_worker()
+                    raise RuntimeError("AT-SPI system-Python worker returned an oversized response")
+            if not frame or not frame.endswith(b"\n"):
                 self._abort_worker()
-                raise RuntimeError("AT-SPI system-Python worker timed out")
-            line = self._process.stdout.readline()
-            if not line or len(line) > _MAX_RESPONSE_CHARS:
-                self._abort_worker()
-                raise RuntimeError("AT-SPI system-Python worker returned an empty or oversized response")
+                raise RuntimeError("AT-SPI system-Python worker returned an incomplete response")
+            line = frame.split(b"\n", 1)[0].decode("utf-8", errors="replace")
             try:
                 response = json.loads(line)
             except json.JSONDecodeError as exc:
@@ -233,9 +288,13 @@ class SystemPythonAtspiAdapter:
         if not node_id:
             from core.ui_action import ui_error
             raise ui_error("STALE_REF", "the accessible object has no retained system reference")
+        text_value = str(value or "")
+        if str(action or "").strip().lower() in {"type", "set_value"} and len(text_value) > 4000:
+            from core.ui_action import ui_error
+            raise ui_error("INVALID_ARGUMENT", "AT-SPI text value exceeds the 4000-character limit")
         self._request({
             "op": "perform", "node_id": node_id[:128],
-            "action": str(action or "")[:40], "value": str(value or "")[:4000],
+            "action": str(action or "")[:40], "value": text_value,
         })
 
     def probe(self, entry) -> tuple[bool, bool] | None:
@@ -253,6 +312,9 @@ class SystemPythonAtspiAdapter:
             return
         if self._process.poll() is not None:
             self._closed = True
+            if getattr(self, "_atexit_registered", False):
+                atexit.unregister(self.close)
+                self._atexit_registered = False
             return
         try:
             self._process.terminate()
@@ -270,6 +332,9 @@ class SystemPythonAtspiAdapter:
             except (OSError, subprocess.TimeoutExpired) as exc:
                 logger.warning("AT-SPI worker did not exit after kill: %s", exc)
         self._closed = True
+        if getattr(self, "_atexit_registered", False):
+            atexit.unregister(self.close)
+            self._atexit_registered = False
 
     def close(self) -> None:
         with self._lock:
@@ -283,3 +348,6 @@ class SystemPythonAtspiAdapter:
                     logger.warning("Graceful AT-SPI worker shutdown failed: %s", exc)
                     self._abort_worker()
             self._closed = True
+            if getattr(self, "_atexit_registered", False):
+                atexit.unregister(self.close)
+                self._atexit_registered = False

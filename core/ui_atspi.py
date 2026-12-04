@@ -154,6 +154,7 @@ class AtspiAdapter:
         self.retain = retain
         self._availability = availability
         self._controls: dict[str, Any] = {}
+        self._snapshot_refs: dict[str, str] = {}
         self._snapshot_id = ""
         self._sidecar = None
 
@@ -181,6 +182,14 @@ class AtspiAdapter:
         if self._sidecar is not None:
             return self._sidecar.capabilities()
         return {"atspi"} if self._availability and self._availability[0] else set()
+
+    def close(self) -> None:
+        """Release the optional system-Python worker when this adapter is discarded."""
+        if self._sidecar is not None:
+            self._sidecar.close()
+            self._sidecar = None
+        self._controls.clear()
+        self._snapshot_refs.clear()
 
     def set_snapshot_id(self, snapshot_id: str) -> None:
         self._snapshot_id = str(snapshot_id or "")
@@ -236,18 +245,30 @@ class AtspiAdapter:
         try:
             module = self._module()
             if root_ref:
-                control = self._controls.get(str(root_ref))
+                native_id = self._snapshot_refs.get(str(root_ref))
+                control = self._controls.get(native_id or "")
                 if control is None:
                     raise ui_error("STALE_REF", "the region is no longer retained; take a new snapshot")
             else:
                 control = self._window(module, app)
             self._controls = {}
+            self._snapshot_refs = {}
             counter = [0]
             root = self._build(control, module,
                                self.max_depth if max_depth is None else max(1, int(max_depth)),
                                counter)
             if root is None:
                 raise ui_error("NO_TREE", "the accessible window exposes no readable controls")
+            # Public refs are assigned by Snapshot.capture's depth-first order.
+            # Index the finished tree, not the raw AT-SPI walk: failed child
+            # lookups are omitted from the public tree and must not shift refs.
+            stack = [root]
+            index = 0
+            while stack:
+                node = stack.pop()
+                self._snapshot_refs[f"@{self._snapshot_id}:e{index}"] = str(node.node_id or "")
+                index += 1
+                stack.extend(reversed(node.children))
             return root
         except Exception as exc:
             if getattr(exc, "code", None):
@@ -265,9 +286,9 @@ class AtspiAdapter:
         showing = _state(control, module, "STATE_SHOWING", None)
         visible_state = _state(control, module, "STATE_VISIBLE", None)
         visible = showing is True and visible_state is True
-        protected = _state(control, module, "STATE_PROTECTED", None)
-        # Unknown protection state is sensitive: do not read text or expose actions.
-        sensitive = protected is not False or "password" in role
+        # AT-SPI exposes password fields through their role, not STATE_PROTECTED.
+        # Unknown roles fail closed; ordinary controls remain usable.
+        sensitive = "password" in role or role == "unknown"
 
         value = ""
         if not sensitive and role in {"entry", "text", "text field"}:
@@ -365,6 +386,8 @@ _ACTION_TARGETS = {
 def _set_text_value(control: Any, value: str) -> None:
     from core.ui_action import ui_error
 
+    if len(str(value or "")) > 4000:
+        raise ui_error("INVALID_ARGUMENT", "AT-SPI text value exceeds the 4000-character limit")
     editable = _query(control, "EditableText")
     if editable is None:
         raise ui_error("UNSUPPORTED_ACTION", "this control does not expose editable text")

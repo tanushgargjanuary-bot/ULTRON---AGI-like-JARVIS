@@ -2137,8 +2137,15 @@ class JarvisLive:
                 while True:
                     await asyncio.sleep(0.1)
         except Exception as e:
-            print(f"[JARVIS] ❌ Mic: {e}")
-            raise
+            # Audio is optional for text/UI sessions. A missing PortAudio
+            # backend or microphone must not cancel the provider TaskGroup.
+            message = f"SYS: Microphone unavailable — audio input disabled: {type(e).__name__}: {e}"
+            print(f"[JARVIS] ⚠️  {message}")
+            try:
+                self.ui.write_log(message)
+            except Exception:
+                pass
+            return
 
     async def _flush_pending_vision(self) -> bool:
         """Send a captured frame immediately after its tool response.

@@ -34,6 +34,7 @@ class _Process:
     def __init__(self, responses):
         self.stdin = _Pipe()
         self.stdout = _Pipe([json.dumps(row) + "\n" for row in responses])
+        self.stderr = None
         self.returncode = None
 
     def poll(self):
@@ -79,9 +80,15 @@ class SidecarProtocolTests(unittest.TestCase):
             {"ok": True}, {"ok": True, "node": node}, {"ok": True},
             {"ok": True, "probe": [True, False]}, {"ok": True}, {"ok": True},
         ])
+        frames = [json.dumps(row).encode("utf-8") + b"\n" for row in [
+            {"ok": True}, {"ok": True, "node": node}, {"ok": True},
+            {"ok": True, "probe": [True, False]}, {"ok": True}, {"ok": True},
+        ]]
         with mock.patch("core.ui_atspi_sidecar.subprocess.Popen", return_value=process), \
              mock.patch("core.ui_atspi_sidecar.select.select", side_effect=lambda r, w, x, t: (r, [], [])), \
-             mock.patch("core.ui_atspi_sidecar.atexit.register"):
+             mock.patch("core.ui_atspi_sidecar.os.read", side_effect=lambda _fd, _size: frames.pop(0)), \
+             mock.patch("core.ui_atspi_sidecar.atexit.register"), \
+             mock.patch("core.ui_atspi_sidecar.atexit.unregister"):
             adapter = SystemPythonAtspiAdapter("system-python")
             root = adapter.snapshot("Notes", max_depth=4)
             adapter.perform(SimpleNamespace(node_id="button-1"), "invoke")
@@ -92,6 +99,35 @@ class SidecarProtocolTests(unittest.TestCase):
         self.assertEqual(root.children[0].node_id, "button-1")
         operations = [json.loads(line)["op"] for line in process.stdin.writes]
         self.assertEqual(operations, ["ping", "snapshot", "perform", "probe", "set_snapshot_id", "close"])
+
+    def test_response_size_limit_aborts_the_worker(self):
+        process = _Process([{"ok": True}])
+        frames = [b'{"ok":true}\n', b"x" * 101]
+        with mock.patch("core.ui_atspi_sidecar.subprocess.Popen", return_value=process), \
+             mock.patch("core.ui_atspi_sidecar.select.select", side_effect=lambda r, w, x, t: (r, [], [])), \
+             mock.patch("core.ui_atspi_sidecar.os.read", side_effect=lambda _fd, _size: frames.pop(0)), \
+             mock.patch("core.ui_atspi_sidecar._MAX_RESPONSE_CHARS", 100), \
+             mock.patch("core.ui_atspi_sidecar.atexit.register"), \
+             mock.patch("core.ui_atspi_sidecar.atexit.unregister"):
+            adapter = SystemPythonAtspiAdapter("system-python")
+            with self.assertRaisesRegex(RuntimeError, "oversized response"):
+                adapter._request({"op": "snapshot"})
+        self.assertEqual(process.returncode, 0)
+
+    def test_partial_response_times_out_and_aborts_the_worker(self):
+        process = _Process([{"ok": True}])
+        frames = [b'{"ok":true}\n']
+        with mock.patch("core.ui_atspi_sidecar.subprocess.Popen", return_value=process), \
+             mock.patch("core.ui_atspi_sidecar.select.select", side_effect=[
+                 ([123], [], []), ([], [], [])
+             ]), \
+             mock.patch("core.ui_atspi_sidecar.os.read", side_effect=lambda _fd, _size: frames.pop(0)), \
+             mock.patch("core.ui_atspi_sidecar.atexit.register"), \
+             mock.patch("core.ui_atspi_sidecar.atexit.unregister"):
+            adapter = SystemPythonAtspiAdapter("system-python")
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                adapter._request({"op": "snapshot"})
+        self.assertEqual(process.returncode, 0)
 
     def test_malformed_or_oversized_tree_is_rejected(self):
         with self.assertRaises(RuntimeError):
