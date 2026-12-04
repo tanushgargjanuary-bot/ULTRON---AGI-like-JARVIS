@@ -158,6 +158,58 @@ jobs:
           path: verification/
           if-no-files-found: warn
 
+  browser-windows:
+    name: browser — headless Chromium proof (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install Playwright
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "playwright>=1.48,<2"
+
+      - name: Install headless Chromium
+        run: python -m playwright install chromium
+
+      - name: Browser proof gate
+        shell: bash
+        run: |
+          mkdir -p verification
+          status=0
+          python scripts/proof_gate.py --only browser --json verification/proof-gate-browser.json 2>&1 | tee verification/proof-gate-browser.txt || status=$?
+          {
+            echo "### Browser proof — headless Chromium (Windows)"
+            echo "<pre>"
+            tail -n 20 verification/proof-gate-browser.txt
+            echo "</pre>"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Require browser claim to be PROVEN
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("verification/proof-gate-browser.json").read_text(encoding="utf-8"))
+          claim = next(row for row in report["claims"] if row["claim"] == "browser")
+          if claim["verdict"] != "PROVEN":
+              raise SystemExit(f"browser claim is {claim['verdict']}, not PROVEN")
+          PY
+
+      - name: Keep the browser report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-browser-windows
+          path: verification/
+          if-no-files-found: warn
+
   windows:
     name: windows — the machine the claims are about
     runs-on: windows-latest
