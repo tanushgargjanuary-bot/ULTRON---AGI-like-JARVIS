@@ -282,13 +282,15 @@ class AtspiAdapter:
         counter[0] += 1
         role = _role(control)
         name = _name(control)
-        enabled = _state(control, module, "STATE_ENABLED", None) is True
+        enabled_state = _state(control, module, "STATE_ENABLED", None)
         showing = _state(control, module, "STATE_SHOWING", None)
         visible_state = _state(control, module, "STATE_VISIBLE", None)
+        enabled = enabled_state is True
         visible = showing is True and visible_state is True
         # AT-SPI exposes password fields through their role, not STATE_PROTECTED.
-        # Unknown roles fail closed; ordinary controls remain usable.
-        sensitive = "password" in role or role == "unknown"
+        # Failed per-control state queries also fail closed without hiding normal controls.
+        state_unknown = enabled_state is None or showing is None or visible_state is None
+        sensitive = "password" in role or role == "unknown" or state_unknown
 
         value = ""
         if not sensitive and role in {"entry", "text", "text field"}:
