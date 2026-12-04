@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### System architecture baseline, 2026-12-04
+
+- Defined ULTRON as a modular monolith with ports-and-adapters boundaries; rejected premature microservices and cosmetic source moves.
+- Added a target system architecture covering runtime ownership, canonical tool lifecycle, trust boundaries, provider/capability contracts, persistence, reliability, native integration criteria and staged migration.
+- Added architecture fitness tests protecting provider independence and safety-kernel dependency direction.
+- This documents target contracts separately from current implementation; no production runtime refactor is claimed.
+
+
 ### ULTRON prototype v0 — hosted verification reaches 81.1%, 2026-12-04
 
 **Candidate:** PR #79, head `d2e103209462b626923c019a18e9d93b934816aa`.
