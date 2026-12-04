@@ -80,7 +80,7 @@ class SidecarProtocolTests(unittest.TestCase):
             {"ok": True}, {"ok": True, "node": node}, {"ok": True},
             {"ok": True, "probe": [True, False]}, {"ok": True}, {"ok": True},
         ])
-        frames = [json.dumps(row).encode("utf-8") + b"\\n" for row in [
+        frames = [json.dumps(row).encode("utf-8") + b"\n" for row in [
             {"ok": True}, {"ok": True, "node": node}, {"ok": True},
             {"ok": True, "probe": [True, False]}, {"ok": True}, {"ok": True},
         ]]
