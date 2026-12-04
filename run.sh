@@ -80,14 +80,6 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
   exit 1
 fi
 
-# The current main.py imports sounddevice during startup, so Linux needs the
-# system PortAudio library even before a microphone is used. Do not install OS
-# packages or request sudo automatically.
-if ! "$venv_python" -c 'import ctypes.util; raise SystemExit(0 if ctypes.util.find_library("portaudio") else 1)' >/dev/null 2>&1; then
-  printf 'PortAudio was not found. On Arch/Omarchy, install it with: sudo pacman -S portaudio\n' >&2
-  exit 1
-fi
-
 bootstrap_args=()
 if (( force_setup )); then
   bootstrap_args+=(--force)
