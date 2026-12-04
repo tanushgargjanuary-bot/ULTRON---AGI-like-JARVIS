@@ -197,16 +197,9 @@ class VirtualAudioProofTests(unittest.TestCase):
                 }
 
             @staticmethod
-            def rec(frames, **_kwargs):
-                return np.full((frames, 1), 900, dtype=np.int16)
-
-            @staticmethod
-            def play(_samples, **_kwargs):
-                return None
-
-            @staticmethod
-            def wait():
-                return None
+            def playrec(samples, **kwargs):
+                self.playrec_kwargs = kwargs
+                return np.full((len(samples), 1), 900, dtype=np.int16)
 
         class FakeTTS:
             async def speak(self, _text):
@@ -233,6 +226,8 @@ class VirtualAudioProofTests(unittest.TestCase):
         self.assertEqual(evidence["input_peak"], 900)
         self.assertEqual(evidence["source"], "ultron_ci.monitor")
         self.assertEqual(stt.sample_rate, 24_000)
+        self.assertTrue(self.playrec_kwargs["blocking"])
+        self.assertEqual(self.playrec_kwargs["samplerate"], 24_000)
 
 
 class LinuxFocusSafetyTests(unittest.TestCase):

@@ -217,7 +217,7 @@ def _virtual_audio_providers(registry):
     tts = registry.build("system_tts", registry.defaults("system_tts"))
     stt = registry.build("whisper", {
         "backend": "local",
-        "model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
+        "model": os.environ.get("ULTRON_STT_MODEL", "base"),
         "device": "cpu",
     })
     return tts, stt
@@ -240,9 +240,13 @@ def _capture_virtual_audio(sd, np, samples, sample_rate: int):
         raise RuntimeError(f"virtual input has no capture channel: {input_device.get('name')}")
     if int(output_device.get("max_output_channels") or 0) < 1:
         raise RuntimeError(f"virtual output has no playback channel: {output_device.get('name')}")
-    recorded = sd.rec(len(playback), samplerate=sample_rate, channels=1, dtype="int16")
-    sd.play(playback, samplerate=sample_rate)
-    sd.wait()
+    recorded = sd.playrec(
+        playback,
+        samplerate=sample_rate,
+        channels=1,
+        dtype="int16",
+        blocking=True,
+    )
     captured = np.asarray(recorded).reshape(-1)
     if not captured.size:
         raise RuntimeError("PulseAudio monitor returned no samples")
@@ -301,7 +305,7 @@ def _virtual_audio_roundtrip() -> dict:
         "input_peak": input_peak,
         "output_samples": int(samples.size),
         "transcript": transcript,
-        "stt_model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
+        "stt_model": os.environ.get("ULTRON_STT_MODEL", "base"),
     }
     return _VIRTUAL_AUDIO_EVIDENCE
 

@@ -8,7 +8,7 @@ export REPORT
 xvfb-run -a dbus-run-session -- bash -Eeuo pipefail -c '
   set -Eeuo pipefail
   export GTK_A11Y=1 GDK_BACKEND=x11
-  export ULTRON_CI_VIRTUAL_AUDIO=1 ULTRON_STT_MODEL=tiny
+  export ULTRON_CI_VIRTUAL_AUDIO=1 ULTRON_STT_MODEL=base
   unset NO_AT_BRIDGE
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/tmp/ultron-runtime}"
   mkdir -p "$XDG_RUNTIME_DIR"
