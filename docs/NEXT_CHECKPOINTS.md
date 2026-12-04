@@ -12,7 +12,7 @@
 - **Docs:** `docs/INSTALL.md` and `readme.md` now describe Linux/Omarchy as a preview path, not a supported/proven platform claim.
 - **Checks:** local `bash -n`, help output, and invalid-option checks passed. GitHub fast/full CI is pending. No full setup, app launch, audio capture, camera, Wayland accessibility, or desktop-control test was run.
 - **Integrated:** PR #83's lazy-audio code and import regression test, plus PR #81's Linux AT-SPI adapter and tests, are now ported into this PR #79 prototype candidate. Both original PRs remain open; neither is merged to `main`.
-- **Next:** verify exact-head fast, Reviewdog, Linux and Windows CI. On Omarchy, install optional `python-atspi` and `at-spi2-core`, run `python scripts/verify_atspi.py`, then test a real GTK app: read semantic roles/names, invoke a control, and prove hidden/disabled controls cannot be targeted. After that, acceptance-test one complete text/voice → model → plan → approval → tool → evidence → response workflow. Hosted CI does not prove owner-machine behavior.
+- **Next:** verify exact-head fast, Reviewdog, Linux and Windows CI. On Omarchy, install optional `python-atspi` and `at-spi2-core`, run `python scripts/verify_atspi.py`, then test a real GTK app: read semantic roles/names, invoke a control, and prove hidden/disabled controls cannot be targeted. After that, acceptance-test one complete text/voice → model → `preview_plan` → approval → `execute_plan` → tool → evidence → response workflow. Hosted CI does not prove owner-machine behavior.
 
 ### Current hosted verification
 

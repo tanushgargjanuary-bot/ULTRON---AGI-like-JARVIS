@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Explicit plan execution through JARVIS, 2026-12-04
+
+**What changed.** Added `preview_plan` and `execute_plan` operations to the existing `custom_jarvis` tool. The model can propose a bounded list of registered tools and JSON arguments, preview without execution, then execute through the existing planner, workspace restrictions, and per-action on-screen approval gate.
+
+**Safety.** The service validates workspace, goal, step count, tool names, and argument-object types. It reconstructs each step from an allowlist of fields and forces `approval_recorded=false`; model-supplied IDs, outputs, execution state, and prior approvals are ignored. Optional checkpoint persistence requires separate approval.
+
+**Boundary.** This composes existing tools; it does not grant new permissions or execute arbitrary generated code. Exact-head CI and owner end-to-end acceptance are pending.
+
 ### Linux semantic desktop access, 2026-12-04
 
 **What changed.** Added an optional AT-SPI2 adapter for Linux applications. It reads accessible control trees and invokes only actions published by those controls. Password values are redacted; hidden or disabled controls expose no actions; missing visibility metadata fails closed. The proof gate now probes Linux AT-SPI rather than relying on Windows UI Automation.
