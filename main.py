@@ -72,7 +72,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-import sounddevice as sd
 import numpy as np
 # ── google.genai is imported on first use, not at launch ─────────────────────────
 #
@@ -507,8 +506,10 @@ TOOL_DECLARATIONS = [
         "name": "system_status",
         "description": (
             "Returns real-time system metrics: CPU usage, RAM, GPU load, CPU temperature, "
-            "uptime, and process count. Use when the user asks about computer performance, "
-            "temperature, memory, or resource usage."
+            "battery charge and charging state, root-disk usage and free space, uptime, and "
+            "process count. Battery and disk values are unavailable when the operating system "
+            "cannot report them. Use when the user asks about computer performance, battery, "
+            "storage, temperature, memory, or resource usage."
         ),
         "parameters": {
             "type": "OBJECT",
@@ -2096,6 +2097,8 @@ class JarvisLive:
                     pass
 
         try:
+            import sounddevice as sd
+
             def _open_mic(dev):
                 return sd.InputStream(
                     samplerate=SEND_SAMPLE_RATE,
@@ -2134,8 +2137,19 @@ class JarvisLive:
                 while True:
                     await asyncio.sleep(0.1)
         except Exception as e:
-            print(f"[JARVIS] ❌ Mic: {e}")
-            raise
+            # Audio is optional for text/UI sessions. A missing PortAudio
+            # backend or microphone must not cancel the provider TaskGroup.
+            self._report_audio_unavailable(e)
+            return
+
+    def _report_audio_unavailable(self, error: Exception) -> None:
+        message = f"SYS: Microphone unavailable — audio input disabled: {type(error).__name__}: {error}"
+        print(f"[JARVIS] ⚠️  {message}")
+        try:
+            self.ui.write_log(message)
+        except Exception as log_error:
+            from core import failures
+            failures.note("audio.listen.log", log_error)
 
     async def _flush_pending_vision(self) -> bool:
         """Send a captured frame immediately after its tool response.
@@ -2360,6 +2374,7 @@ class JarvisLive:
             return st
 
         try:
+            import sounddevice as sd
             stream = _open_spk(_spk_dev)
         except Exception as _e:
             # A chosen output that the host API accepts by name but refuses to

@@ -192,8 +192,226 @@ def claim_mcp(c: Claim) -> None:
         c.ok("crashed process cleanup", "the failed server process was reaped")
 
 
+
+
+_VIRTUAL_AUDIO_EVIDENCE: dict | None = None
+
+
+def _virtual_audio_route() -> tuple[str, str]:
+    """Require the named PulseAudio sink and monitor source."""
+    sink = subprocess.run(["pactl", "get-default-sink"], capture_output=True,
+                          text=True, timeout=10, check=True).stdout.strip()
+    source = subprocess.run(["pactl", "get-default-source"], capture_output=True,
+                            text=True, timeout=10, check=True).stdout.strip()
+    if sink != "ultron_ci" or source != "ultron_ci.monitor":
+        raise RuntimeError(f"unexpected virtual audio route: sink={sink!r}, source={source!r}")
+    return sink, source
+
+
+def _virtual_audio_providers(registry):
+    """Build the existing local system-TTS and Whisper providers."""
+    if not any(row.get("id") == "system_tts" for row in registry.discover("tts")):
+        raise RuntimeError("System TTS provider is unavailable; install espeak-ng")
+    if not any(row.get("id") == "whisper" for row in registry.discover("stt")):
+        raise RuntimeError("Whisper STT provider is unavailable")
+    tts = registry.build("system_tts", registry.defaults("system_tts"))
+    stt = registry.build("whisper", {
+        "backend": "local",
+        "model": os.environ.get("ULTRON_STT_MODEL", "base"),
+        "device": "cpu",
+    })
+    return tts, stt
+
+
+async def _synthesize_virtual_phrase(tts) -> bytes:
+    chunks = []
+    async for chunk in tts.speak("The audio proof is ready"):
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _pulse_device_catalog(devices, hostapis) -> str:
+    hostapi_names = [str(api.get("name", "unknown")) for api in hostapis]
+    device_names = [
+        f"{index}:{device.get('name', 'unknown')} (hostapi={device.get('hostapi')})"
+        for index, device in enumerate(devices)
+    ]
+    return f"hostapis={hostapi_names}; devices={device_names}"
+
+
+def _pulse_device_candidates(devices, hostapis):
+    pulse_apis = {
+        index for index, api in enumerate(hostapis)
+        if "pulse" in str(api.get("name", "")).casefold()
+    }
+    if pulse_apis:
+        return [
+            (index, device) for index, device in enumerate(devices)
+            if int(device.get("hostapi", -1)) in pulse_apis
+        ]
+    return [
+        (index, device) for index, device in enumerate(devices)
+        if "pulse" in str(device.get("name", "")).casefold()
+    ]
+
+
+def _pulse_device_pair(devices, hostapis, candidates):
+    inputs = [(index, device) for index, device in candidates
+              if int(device.get("max_input_channels") or 0) > 0]
+    outputs = [(index, device) for index, device in candidates
+               if int(device.get("max_output_channels") or 0) > 0]
+    if not inputs or not outputs:
+        raise RuntimeError(
+            "PortAudio has no PulseAudio input/output; "
+            + _pulse_device_catalog(devices, hostapis)
+        )
+    monitor = next(
+        ((index, device) for index, device in inputs
+         if "monitor" in str(device.get("name", "")).casefold()),
+        inputs[0],
+    )
+    return monitor[0], outputs[0][0], monitor[1], outputs[0][1]
+
+
+def _select_virtual_audio_devices(sd):
+    """Select PulseAudio input/output, never ALSA's unrelated generic default."""
+    devices = sd.query_devices()
+    hostapis = sd.query_hostapis()
+    candidates = _pulse_device_candidates(devices, hostapis)
+    return _pulse_device_pair(devices, hostapis, candidates)
+
+
+def _capture_virtual_audio(sd, np, samples, sample_rate: int):
+    """Play the fixture into the named PulseAudio sink and capture its monitor."""
+    padding = np.zeros(int(sample_rate * 1.0), dtype=np.int16)
+    playback = np.concatenate((padding, samples, padding))
+    input_index, output_index, input_device, output_device = _select_virtual_audio_devices(sd)
+    if int(input_device.get("max_input_channels") or 0) < 1:
+        raise RuntimeError(f"virtual input has no capture channel: {input_device.get('name')}")
+    if int(output_device.get("max_output_channels") or 0) < 1:
+        raise RuntimeError(f"virtual output has no playback channel: {output_device.get('name')}")
+    recorded = sd.playrec(
+        playback,
+        samplerate=sample_rate,
+        channels=1,
+        dtype="int16",
+        blocking=True,
+        device=(input_index, output_index),
+    )
+    captured = np.asarray(recorded).reshape(-1)
+    if not captured.size:
+        raise RuntimeError("PulseAudio monitor returned no samples")
+    peak = int(np.max(np.abs(captured.astype(np.int32))))
+    if peak < 100:
+        raise RuntimeError(f"PulseAudio monitor captured silence (peak={peak})")
+    return input_device, output_device, captured, peak
+
+
+def _transcribe_virtual_audio(stt, captured, sample_rate: int) -> str:
+    import asyncio
+    import re
+
+    import numpy as np
+
+    signal = np.asarray(captured, dtype=np.int32).reshape(-1)
+    padding = int(sample_rate * 0.5)
+    if signal.size <= padding * 2:
+        raise RuntimeError(f"captured audio is too short: {signal.size} samples")
+    speech = signal[padding:-padding]
+    noise = np.concatenate((signal[:padding], signal[-padding:]))
+    speech_rms = float(np.sqrt(np.mean(np.square(speech, dtype=np.float64))))
+    noise_rms = float(np.sqrt(np.mean(np.square(noise, dtype=np.float64))))
+    speech_peak = int(np.max(np.abs(speech)))
+    if speech_peak < 100 or speech_rms < max(80.0, noise_rms * 1.5):
+        raise RuntimeError(
+            f"virtual loopback has no clear speech: speech_peak={speech_peak}, "
+            f"speech_rms={speech_rms:.1f}, noise_rms={noise_rms:.1f}"
+        )
+
+    gain = min(12.0, 16_000.0 / speech_peak)
+    normalized = np.clip(signal.astype(np.float32) * gain, -32_000, 32_000).astype("<i2")
+    transcript = asyncio.run(stt.transcribe(
+        normalized.tobytes(), sample_rate=sample_rate, language="en"))
+    words = set(re.findall(r"[a-z]+", str(transcript).casefold()))
+    if not {"audio", "proof", "ready"}.issubset(words):
+        raise RuntimeError(
+            f"Whisper transcript did not match the spoken fixture: {transcript!r}; "
+            f"speech_peak={speech_peak}, speech_rms={speech_rms:.1f}, "
+            f"noise_rms={noise_rms:.1f}, gain={gain:.2f}"
+        )
+    return str(transcript)
+
+
+def _virtual_audio_roundtrip() -> dict:
+    """Prove Linux audio I/O and speech recognition with a named virtual loopback.
+
+    This is software-path evidence, not proof of a physical microphone or speaker.
+    The hosted job creates a PulseAudio null sink and its monitor source.
+    """
+    global _VIRTUAL_AUDIO_EVIDENCE
+    if _VIRTUAL_AUDIO_EVIDENCE is not None:
+        return _VIRTUAL_AUDIO_EVIDENCE
+
+    import asyncio
+    import numpy as np
+    import sounddevice as sd
+    from providers import registry
+
+    sink, source = _virtual_audio_route()
+    tts, stt = _virtual_audio_providers(registry)
+    pcm = asyncio.run(_synthesize_virtual_phrase(tts))
+    if not pcm:
+        raise RuntimeError("System TTS returned no PCM samples")
+    samples = np.frombuffer(pcm, dtype=np.int16)
+    if not samples.size or int(np.max(np.abs(samples.astype(np.int32)))) < 100:
+        raise RuntimeError("System TTS returned digital silence")
+
+    sample_rate = 24_000
+    input_device, output_device, captured, input_peak = _capture_virtual_audio(
+        sd, np, samples, sample_rate)
+    try:
+        transcript = _transcribe_virtual_audio(stt, captured, sample_rate)
+    except RuntimeError as exc:
+        try:
+            hostapis = sd.query_hostapis()
+            input_api = hostapis[int(input_device.get("hostapi") or 0)].get("name", "unknown")
+            output_api = hostapis[int(output_device.get("hostapi") or 0)].get("name", "unknown")
+        except Exception:
+            input_api = output_api = "unknown"
+        raise RuntimeError(
+            f"{exc}; input={input_device.get('name')!r} ({input_api}), "
+            f"output={output_device.get('name')!r} ({output_api})"
+        ) from exc
+    _VIRTUAL_AUDIO_EVIDENCE = {
+        "sink": sink,
+        "source": source,
+        "input_device": str(input_device.get("name") or "default"),
+        "output_device": str(output_device.get("name") or "default"),
+        "sample_rate": sample_rate,
+        "input_samples": int(captured.size),
+        "input_peak": input_peak,
+        "output_samples": int(samples.size),
+        "transcript": transcript,
+        "stt_model": os.environ.get("ULTRON_STT_MODEL", "base"),
+    }
+    return _VIRTUAL_AUDIO_EVIDENCE
+
+
+
 def claim_voice_in(c: Claim) -> None:
-    """It hears you, and understands the words."""
+    """It receives audio and transcribes speech through the configured input path."""
+    if platform.system() == "Linux" and os.environ.get("ULTRON_CI_VIRTUAL_AUDIO") == "1":
+        try:
+            evidence = _virtual_audio_roundtrip()
+            c.ok("input device", f"PulseAudio monitor source: {evidence['source']}")
+            c.ok("record", f"{evidence['input_samples']} samples at {evidence['sample_rate']} Hz; "
+                           f"peak {evidence['input_peak']}")
+            c.ok("speech recognition", f"local Whisper {evidence['stt_model']} on CPU")
+            c.ok("transcript", f"matched speech fixture: {evidence['transcript']}")
+        except Exception as exc:
+            c.bad("virtual audio round-trip", f"{type(exc).__name__}: {str(exc)[:180]}")
+        return
+
     try:
         import numpy as np
         import sounddevice as sd
@@ -215,14 +433,12 @@ def claim_voice_in(c: Claim) -> None:
             return c.bad("record", "the device opened and delivered no samples")
         c.ok("record", f"{frames.size} samples at {rate} Hz, peak {peak}")
         if peak == 0:
-            return c.bad("signal", "digital silence — if you spoke, the Windows "
-                                   "microphone privacy switch is the first thing "
-                                   "to check, not the code")
+            return c.bad("signal", "digital silence — if you spoke, the microphone "
+                                   "privacy switch is the first thing to check, not the code")
         c.ok("signal", "audio is arriving")
     except Exception as exc:
         return c.bad("record", f"{type(exc).__name__}: {exc}")
 
-    # The words, through the configured recogniser.
     try:
         from providers import registry
         stt_ids = [p["id"] for p in registry.discover("stt")]
@@ -233,12 +449,24 @@ def claim_voice_in(c: Claim) -> None:
         c.ok("speech recognition", f"configured: {stt_ids[0]}")
     except Exception as exc:
         c.skip("speech recognition", f"{type(exc).__name__}: {exc}")
-    c.skip("transcript", "speak a known sentence and re-run with the transcript "
-                         "expected; a synthetic test cannot prove intelligibility")
+    c.skip("transcript", "owner must speak a known sentence and verify the transcript; "
+                         "hosted virtual-loopback evidence is recorded separately")
 
 
 def claim_voice_out(c: Claim) -> None:
-    """It answers out loud, in its own voice."""
+    """It synthesizes speech and writes it to the configured output path."""
+    if platform.system() == "Linux" and os.environ.get("ULTRON_CI_VIRTUAL_AUDIO") == "1":
+        try:
+            evidence = _virtual_audio_roundtrip()
+            c.ok("voice engine", "System TTS via espeak-ng")
+            c.ok("output device", f"PulseAudio virtual sink: {evidence['sink']}; "
+                                  f"{evidence['output_device']}")
+            c.ok("synthesis", f"{evidence['output_samples']} non-silent PCM samples; "
+                              f"loopback peak {evidence['input_peak']}")
+        except Exception as exc:
+            c.bad("virtual audio output", f"{type(exc).__name__}: {str(exc)[:180]}")
+        return
+
     try:
         import numpy as np
         import sounddevice as sd
@@ -268,8 +496,8 @@ def claim_voice_out(c: Claim) -> None:
         c.ok("output device", f"{len(out)} output device(s); 440 Hz written at {rate} Hz")
     except Exception as exc:
         c.bad("output device", f"{type(exc).__name__}: {exc}")
-    c.skip("synthesis", "whether the words are intelligible is a listening test; "
-                        "--speak-sample plays one sentence if a TTS engine is set")
+    c.skip("synthesis", "owner must listen to a spoken sample on the physical output device; "
+                        "hosted virtual-loopback evidence is recorded separately")
 
 
 def _provider_for_run(live: bool, model: str = "echo"):
@@ -293,6 +521,7 @@ def _provider_for_run(live: bool, model: str = "echo"):
             f"local fake server, '{model}' model (proves the wire, not the account)")
 
 
+
 def claim_brain(c: Claim, live: bool) -> None:
     """It thinks with a real model — not just a socket that opens."""
     try:
@@ -313,89 +542,122 @@ def claim_brain(c: Claim, live: bool) -> None:
         c.skip("quality", "a fake server cannot judge an answer; re-run with --live")
 
 
-def claim_acts(c: Claim, live: bool) -> None:
-    """A tool call changes something real — and cannot change anything else."""
-    try:
-        # Deterministic on purpose: this claim is about the chain from a tool call
-        # to an effect on disk, not about how well a particular model chooses.
-        llm, label = _provider_for_run(False)
-        c.ok("provider", label)
-    except Exception as exc:
-        return c.skip("provider", f"{type(exc).__name__}: {exc}")
+def _fresh_proof_target(directory: Path, prefix: str) -> Path:
+    descriptor, raw_path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=directory)
+    os.close(descriptor)
+    target = Path(raw_path)
+    target.unlink(missing_ok=True)
+    return target
 
-    from core.action_loader import discover_actions
-    registry_actions = discover_actions(ROOT / "actions", logger=lambda _m: None)
-    names = registry_actions.names()
-    c.ok("tool registry", f"{len(names)} actions discovered")
-    if "file_controller" not in names:
-        return c.absent("file_controller", "the file tool is not present")
 
-    home = Path.home()
-    allowed = home / "Documents"
-    allowed.mkdir(parents=True, exist_ok=True)
-    target = allowed / f"proof-gate-{os.getpid()}.txt"
-    marker = "the chain reached the disk"
-
-    # 1. Outside the user's folders: must be refused. A gate that only proves the
-    #    happy path proves half of what matters.
-    refused = registry_actions.run("file_controller",
-                                   {"action": "write", "path": "/tmp/proof-gate-nope.txt",
-                                    "content": marker})
+def _check_file_tool_boundaries(c: Claim, actions, home: Path, marker: str) -> None:
+    refused = actions.run("file_controller",
+                          {"action": "write", "path": "/tmp/proof-gate-nope.txt",
+                           "content": marker})
     if "denied" in str(refused).lower():
-        c.ok("confinement", f"a write outside your folders was refused: "
-                            f"{str(refused)[:60]}")
+        c.ok("confinement", f"a write outside your folders was refused: {str(refused)[:60]}")
     else:
         c.bad("confinement", f"a write to /tmp was NOT refused: {str(refused)[:120]}")
 
-    # 2. A credential store: must be refused with the reason, not a permissions error.
-    secret = registry_actions.run("file_controller",
-                                  {"action": "write", "path": str(home / ".ssh" / "id_rsa"),
-                                   "content": marker})
+    secret = actions.run("file_controller",
+                         {"action": "write", "path": str(home / ".ssh" / "id_rsa"),
+                          "content": marker})
     if "credential" in str(secret).lower():
         c.ok("credential refusal", "an SSH key path was refused as credentials")
     else:
         c.bad("credential refusal", f"a key path was not refused by name: {str(secret)[:120]}")
 
-    # 3. Inside a folder the user owns: must work, and must read back.
+
+def _check_direct_file_effect(c: Claim, actions, target: Path, marker: str) -> None:
     try:
-        said = registry_actions.run("file_controller",
-                                    {"action": "write", "path": str(target),
-                                     "content": marker})
+        said = actions.run("file_controller",
+                           {"action": "write", "path": str(target), "content": marker})
         if not target.exists():
             c.bad("tool effect", f"no file written; tool said: {str(said)[:120]}")
+        elif marker in target.read_text(encoding="utf-8", errors="replace"):
+            c.ok("tool effect", f"wrote and read back {target.name} in the configured Documents folder")
         else:
             body = target.read_text(encoding="utf-8", errors="replace")
-            if marker in body:
-                c.ok("tool effect", f"wrote and read back {target.name} "
-                                    f"({len(body)} chars) in ~/Documents")
-            else:
-                c.bad("tool effect", f"file exists but content is wrong: {body[:60]!r}")
+            c.bad("tool effect", f"file exists but content is wrong: {body[:60]!r}")
     finally:
-        try:
-            target.unlink()
-        except OSError:
-            pass
+        target.unlink(missing_ok=True)
 
-    # 4. The same path the product takes: model -> tool call -> callable tool.
+
+def _restore_proof_env(name: str, value: str | None) -> None:
+    if value is None:
+        os.environ.pop(name, None)
+    else:
+        os.environ[name] = value
+
+
+def _check_model_file_tool(c: Claim, llm, actions, target: Path) -> None:
+    marker = "the model tool call reached the disk"
+    target_env, content_env = "ULTRON_PROOF_TOOL_TARGET", "ULTRON_PROOF_TOOL_CONTENT"
+    old_target, old_content = os.environ.get(target_env), os.environ.get(content_env)
+    os.environ[target_env], os.environ[content_env] = target.name, marker
     try:
         from providers import schema
-        declarations = registry_actions.get_tool_declarations()
-        tool_llm, _tool_label = _provider_for_run(False, "tools")
-        _text, calls = tool_llm.complete(
-            [{"role": "user", "content": "write a file"}],
-            schema.convert(declarations, "openai") if declarations else None)
+        declarations = actions.get_tool_declarations()
+        tools = schema.convert(declarations, "openai") if declarations else None
+        prompt = [{"role": "user", "content": "write a proof file in Documents"}]
+        _text, calls = llm.complete(prompt, tools)
+        if not calls:
+            c.bad("model-driven tool call", "the deterministic fake provider returned no tool call")
+            return
+        call = calls[0]
+        expected = {"action": "write", "path": "documents",
+                    "name": target.name, "content": marker}
+        if call.name != "file_controller" or call.args != expected:
+            c.bad("model-driven tool call", "the provider did not return the exact scoped file write")
+            return
+        c.ok("model-driven tool call", "the local provider returned a scoped file_controller call")
+
+        result = actions.run(call.name, call.args)
+        if not target.is_file():
+            c.bad("model-driven tool effect", f"the call did not create its target: {str(result)[:120]}")
+            return
+        if target.read_text(encoding="utf-8", errors="replace") != marker:
+            c.bad("model-driven tool effect", "the file content did not match the validated call")
+            return
+        c.ok("model-driven tool effect", f"the validated call wrote and read back {target.name}")
+
+        final_text, followup_calls = llm.complete(
+            prompt + [{"role": "tool", "tool_call_id": call.id, "content": str(result)}], tools)
+        if followup_calls or "written" not in str(final_text).lower():
+            c.bad("tool result round-trip", "the provider did not complete after receiving the tool result")
+            return
+        c.ok("tool result round-trip", "the provider received the tool result and completed the turn")
     except Exception as exc:
-        return c.skip("model-driven tool call", f"{type(exc).__name__}: {exc}")
-    if not calls:
-        return c.skip("model-driven tool call", "this server returned no tool call")
-    name = calls[0].name
-    if name not in names:
-        return c.bad("model-driven tool call",
-                     f"model asked for '{name}', which is not a discovered action")
-    c.ok("model-driven tool call", f"'{name}' is declared and callable")
-    if not live:
-        c.skip("real model behaviour", "the fake server always calls one tool; "
-                                       "--live is what proves an actual model chooses well")
+        c.bad("model-driven tool call", f"{type(exc).__name__}: {str(exc)[:160]}")
+    finally:
+        target.unlink(missing_ok=True)
+        _restore_proof_env(target_env, old_target)
+        _restore_proof_env(content_env, old_content)
+
+
+def claim_acts(c: Claim, live: bool) -> None:
+    """A registered model tool call executes safely and produces a verifiable effect."""
+    try:
+        llm, label = _provider_for_run(False, "tools-file")
+        c.ok("provider", label)
+    except Exception as exc:
+        return c.skip("provider", f"{type(exc).__name__}: {exc}")
+
+    from core.action_loader import discover_actions
+    actions = discover_actions(ROOT / "actions", logger=lambda _m: None)
+    names = actions.names()
+    c.ok("tool registry", f"{len(names)} actions discovered")
+    if "file_controller" not in names:
+        return c.absent("file_controller", "the file tool is not present")
+
+    from actions.file_controller import _get_documents
+    home, allowed = Path.home(), _get_documents()
+    allowed.mkdir(parents=True, exist_ok=True)
+    _check_file_tool_boundaries(c, actions, home, "the chain reached the disk")
+    direct_target = _fresh_proof_target(allowed, "ultron-proof-gate-")
+    _check_direct_file_effect(c, actions, direct_target, "the chain reached the disk")
+    model_target = _fresh_proof_target(allowed, "ultron-proof-gate-model-")
+    _check_model_file_tool(c, llm, actions, model_target)
 
 
 def _has_display() -> bool:
@@ -410,17 +672,38 @@ def _has_display() -> bool:
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def claim_sees_screen(c: Claim) -> None:
-    """It can see the screen — tree first, pixels when it must."""
+def _accessibility_tree_evidence() -> tuple[bool, str]:
+    """Probe the platform's semantic accessibility tree without performing actions."""
+    if platform.system() == "Linux":
+        try:
+            from core.ui_atspi import AtspiAdapter, available
+            usable, reason = available()
+            if not usable:
+                return False, reason
+            root = AtspiAdapter(availability=(usable, reason)).snapshot()
+            count = _count_accessible_nodes(root)
+            return True, f"available via AT-SPI ({reason}); {count} nodes"
+        except Exception as exc:
+            return False, f"AT-SPI tree unavailable: {type(exc).__name__}: {str(exc)[:160]}"
     try:
         from core.ui_windows import available
         usable, reason = available()
     except Exception as exc:
-        usable, reason = False, f"{type(exc).__name__}: {exc}"
-    if usable:
-        c.ok("accessibility tree", f"available via {reason}")
+        return False, f"{type(exc).__name__}: {exc}"
+    return (True, f"available via {reason}") if usable else (False, reason)
+
+
+def _count_accessible_nodes(node) -> int:
+    return 1 + sum(_count_accessible_nodes(child) for child in node.children)
+
+
+def claim_sees_screen(c: Claim) -> None:
+    """It can see the screen — tree first, pixels when it must."""
+    tree_available, tree_detail = _accessibility_tree_evidence()
+    if tree_available:
+        c.ok("accessibility tree", tree_detail)
     else:
-        c.skip("accessibility tree", reason)
+        c.skip("accessibility tree", tree_detail)
 
     # A machine with no display cannot answer this question, and that is a SKIP,
     # not a failure: FAILED means "the feature ran and produced something wrong".
@@ -483,10 +766,55 @@ def claim_consent(c: Claim) -> None:
         c.skip("policy tier", f"{type(exc).__name__}: {exc}")
 
 
+
+def _active_x11_window() -> str:
+    """Return the active X11 window id without reading any window content."""
+    try:
+        result = subprocess.run(
+            ["xprop", "-root", "_NET_ACTIVE_WINDOW"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except Exception:
+        return ""
+    if result.returncode != 0:
+        return ""
+    import re
+    match = re.search(r"window id #\s*(0x[0-9a-fA-F]+)", result.stdout)
+    return match.group(1) if match else ""
+
+
+
 def claim_focus_safe(c: Claim) -> None:
-    """It works in the background without taking the keyboard from you."""
+    """It reads a background accessibility tree without stealing foreground focus."""
+    if platform.system() == "Linux":
+        try:
+            from core.ui_atspi import AtspiAdapter, available
+            usable, reason = available()
+            if not usable:
+                return c.skip("bridge", reason)
+            before = _active_x11_window()
+            if not before:
+                return c.skip("foreground check", "X11 active-window state is unavailable")
+            adapter = AtspiAdapter(availability=(usable, reason))
+            try:
+                tree = adapter.snapshot()
+                nodes = list(tree.walk())
+                if len(nodes) < 2:
+                    return c.bad("tree", f"the active window produced {len(nodes)} node(s)")
+                c.ok("tree", f"{len(nodes)} nodes from '{str(tree.name)[:40]}'")
+                after = _active_x11_window()
+                if not after:
+                    return c.bad("foreground check", "active-window state disappeared after snapshot")
+                if before != after:
+                    return c.bad("no-focus-theft", "reading the AT-SPI tree changed the active window")
+                c.ok("no-focus-theft", f"active X11 window remained {after}")
+            finally:
+                adapter.close()
+        except Exception as exc:
+            c.bad("tree", f"{type(exc).__name__}: {str(exc)[:160]}")
+        return
     if platform.system() != "Windows":
-        return c.skip("foreground check", f"needs Windows; this is {platform.system()}")
+        return c.skip("foreground check", f"no native foreground adapter for {platform.system()}")
     try:
         from core.ui_windows import WindowsAdapter, available
         usable, reason = available()
@@ -497,10 +825,6 @@ def claim_focus_safe(c: Claim) -> None:
     adapter = WindowsAdapter()
     try:
         before = adapter.foreground()
-        # `snapshot()` returns the raw tree as a Node, not a Snapshot with refs;
-        # refs are assigned later, by the session. Counting the nodes it did
-        # produce is the honest measure of "the tree was really walked", and it
-        # was the last thing this gate got wrong on Windows.
         tree = adapter.snapshot()
         nodes = list(tree.walk())
         if len(nodes) < 2:
@@ -511,11 +835,11 @@ def claim_focus_safe(c: Claim) -> None:
             return c.bad("no-focus-theft", "reading the tree changed the foreground window")
         c.ok("no-focus-theft", f"the foreground window is still '{after.get('title', '')[:40]}'")
     except Exception as exc:
-        return c.bad("tree", f"{type(exc).__name__}: {str(exc)[:160]}")
+        c.bad("tree", f"{type(exc).__name__}: {str(exc)[:160]}")
 
 
 def claim_browser(c: Claim) -> None:
-    """It drives a real browser page."""
+    """It drives a real headless browser page against a local fixture."""
     try:
         import playwright  # noqa: F401
     except Exception as exc:
@@ -525,8 +849,22 @@ def claim_browser(c: Claim) -> None:
     except Exception as exc:
         return c.skip("browser_control", f"{type(exc).__name__}: {str(exc)[:120]}")
     c.ok("browser_control", "imports, so the tool is in the session")
-    c.skip("page", "run scripts/verify_browser.py — it launches a browser and "
-                   "clicks a button; opening a window is opt-in here")
+    try:
+        with tempfile.TemporaryDirectory(prefix="ultron-browser-proof-") as folder:
+            report = os.path.join(folder, "browser-report.json")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "verify_browser.py"),
+                 "--browser", "chromium", "--json", report],
+                cwd=ROOT, capture_output=True, text=True, timeout=120,
+            )
+        if result.returncode:
+            detail = (result.stderr or result.stdout or "no diagnostic output").strip()
+            return c.bad("page", f"headless Chromium proof failed: {detail[-180:]}")
+        c.ok("page", "headless Chromium loaded a local page and passed text, click, type and screenshot checks")
+    except subprocess.TimeoutExpired:
+        c.bad("page", "headless Chromium proof timed out after 120 seconds")
+    except Exception as exc:
+        c.bad("page", f"{type(exc).__name__}: {str(exc)[:160]}")
 
 
 def claim_memory_approval(c: Claim) -> None:
@@ -976,7 +1314,7 @@ def claim_self_modify(c: Claim) -> None:
 
 
 def claim_provider_switch(c: Claim) -> None:
-    """You can switch provider without editing a file."""
+    """A transcribed switch command changes and persists the active provider route."""
     try:
         from providers import registry
         kinds = registry.discover("llm") or registry.discover("")
@@ -984,16 +1322,78 @@ def claim_provider_switch(c: Claim) -> None:
         return c.skip("registry", f"{type(exc).__name__}: {exc}")
     if not kinds:
         return c.bad("registry", "nothing is discoverable — no provider could be chosen")
-    c.ok("registry", f"{len(kinds)} provider(s) discoverable")
+    c.ok("registry", f"{len(kinds)} provider declaration(s) discoverable")
     try:
         from memory import config_manager
-        modes = [f for f in dir(config_manager) if "provider" in f and f.startswith("get")]
+        if not callable(getattr(config_manager, "get_provider_mode", None)):
+            return c.bad("config", "the config layer cannot read a provider mode")
+        if not callable(getattr(config_manager, "get_provider_config", None)):
+            return c.bad("config", "the config layer cannot read per-provider settings")
     except Exception as exc:
         return c.skip("config", f"{type(exc).__name__}: {exc}")
-    if "get_provider_mode" not in modes:
-        return c.bad("config", "the config layer cannot read a provider mode")
-    c.ok("config", "provider mode, pipeline and per-provider settings are readable")
-    c.skip("by voice", "say 'switch to <provider> twice and watch the log'")
+    c.ok("config", "provider mode and per-provider settings are readable")
+
+    # Exercise the same post-transcription route handler used by the conversation
+    # loop. Acoustic capture is proved separately by voice_in; this test must not
+    # pretend that a hosted runner has a microphone.
+    try:
+        from types import SimpleNamespace
+        from core.routing import Provider, Purpose, RoutingTable
+        from core.routing_runtime import RoutedLLM
+        table = RoutingTable()
+        table.add_provider(Provider("Primary"))
+        table.add_provider(Provider("Secondary"))
+        table.set_route(Purpose.CONVERSATION, "Primary", "primary-model")
+        persisted: list[str] = []
+        events: list[str] = []
+        runtime = RoutedLLM(
+            table,
+            {"primary": SimpleNamespace(model="primary-model"),
+             "secondary": SimpleNamespace(model="secondary-model")},
+            {"primary": "openai_compat@primary",
+             "secondary": "openai_compat@secondary"},
+            log=events.append,
+            persist=persisted.append,
+        )
+        response = runtime.handle_switch("switch to Secondary")
+        active = table.route_for(Purpose.CONVERSATION)
+        if active is None or active.provider != "Secondary" or active.model != "secondary-model":
+            return c.bad("transcribed command", f"route was not switched: {active!r}; {response!r}")
+        c.ok("transcribed command", response or "route switched")
+        if persisted != ["openai_compat@secondary"]:
+            return c.bad("persistence", f"wrong provider slot persisted: {persisted!r}")
+        c.ok("persistence", "the selected provider ID was persisted through the runtime callback")
+        if not events or "Secondary/secondary-model" not in events[-1]:
+            return c.bad("route log", f"missing route-change event: {events!r}")
+        c.ok("route log", "the route change was recorded")
+
+        before = table.route_for(Purpose.CONVERSATION)
+        unknown = runtime.handle_switch("switch to Unconfigured")
+        after = table.route_for(Purpose.CONVERSATION)
+        if unknown is not None or after != before:
+            return c.bad("unknown provider", f"unknown provider changed the route: {unknown!r}")
+        c.ok("unknown provider", "an unconfigured provider is ignored; the active route stays unchanged")
+    except Exception as exc:
+        c.bad("runtime switch", f"{type(exc).__name__}: {str(exc)[:160]}")
+def _memory_usage_mb() -> tuple[float, str, bool]:
+    """Return (MiB, source, is_peak); never label a current RSS as a peak."""
+    if platform.system() != "Windows":
+        try:
+            import resource
+            raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            # macOS reports bytes; Linux and other supported Unix hosts report KiB.
+            scale = 1024 * 1024 if sys.platform == "darwin" else 1024
+            return raw / scale, "resource.getrusage", True
+        except Exception:
+            # An unavailable or broken resource API falls through to psutil.
+            pass
+
+    try:
+        import psutil
+        rss = psutil.Process().memory_info().rss
+        return rss / (1024 * 1024), "psutil.Process RSS", False
+    except ImportError as exc:
+        raise RuntimeError("psutil is required for current-RSS fallback") from exc
 
 
 def claim_budgets(c: Claim, args) -> None:
@@ -1019,13 +1419,14 @@ def claim_budgets(c: Claim, args) -> None:
         c.bad("startup import", f"{import_time:.1f} s exceeds the {limit:.0f} s budget")
 
     try:
-        import resource
-        rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        rss_mb, source, is_peak = _memory_usage_mb()
+        measurement = "peak RSS" if is_peak else "current RSS"
         if rss_mb <= args.budget_ram:
-            c.ok("memory", f"this process peaked at {rss_mb:.0f} MB (budget "
-                           f"{args.budget_ram:.0f} MB) — the app's own usage is higher")
+            c.ok("memory", f"{measurement} {rss_mb:.0f} MiB via {source} "
+                           f"(budget {args.budget_ram:.0f} MiB)")
         else:
-            c.bad("memory", f"{rss_mb:.0f} MB exceeds the {args.budget_ram:.0f} MB budget")
+            c.bad("memory", f"{measurement} {rss_mb:.0f} MiB via {source} "
+                            f"exceeds the {args.budget_ram:.0f} MiB budget")
     except Exception as exc:
         c.skip("memory", f"{type(exc).__name__}: {exc}")
 
@@ -1044,11 +1445,99 @@ def claim_budgets(c: Claim, args) -> None:
         c.skip("reply latency", f"{type(exc).__name__}: {exc}")
 
 
+
+
+def _readable_widget_text(widget, Qt) -> str:
+    """Extract visible user-facing text without measuring markup."""
+    import html
+    import re
+
+    from PyQt6.QtWidgets import QAbstractButton, QComboBox, QLabel, QLineEdit
+
+    if isinstance(widget, QLabel):
+        text = widget.text()
+        if widget.textFormat() == Qt.TextFormat.RichText or "<" in text:
+            text = html.unescape(re.sub(r"<[^>]*>", " ", text))
+    elif isinstance(widget, QAbstractButton):
+        text = widget.text()
+    elif isinstance(widget, QLineEdit):
+        text = widget.placeholderText()
+    elif isinstance(widget, QComboBox):
+        text = widget.currentText()
+    else:
+        text = ""
+    return " ".join(str(text or "").split())
+
+
+def _widget_font_points(widget) -> float:
+    """Convert the widget font to points when Qt exposes a measurable size."""
+    font = widget.font()
+    points = float(font.pointSizeF())
+    if points <= 0 and font.pixelSize() > 0:
+        points = float(font.pixelSize() * 72 / max(1, widget.logicalDpiY()))
+    return points
+
+
+def _widget_readability_issues(widget, text: str, Qt, QFontMetrics):
+    """Return measured font size and any viewport clipping issues for one widget."""
+    rect = widget.contentsRect()
+    if rect.width() <= 0 or rect.height() <= 0:
+        return None, []
+    points = _widget_font_points(widget)
+    if points <= 0:
+        return None, [f"{type(widget).__name__}: font size is not measurable"]
+    issues = []
+    if points < 8.0:
+        issues.append(f"{type(widget).__name__}: {points:.1f}pt text is below 8pt")
+    metrics = QFontMetrics(widget.font())
+    from PyQt6.QtWidgets import QAbstractButton, QLabel
+    if isinstance(widget, QLabel) and widget.wordWrap():
+        bounds = metrics.boundingRect(rect, Qt.TextFlag.TextWordWrap, text)
+        if bounds.height() > rect.height() + 2:
+            issues.append(f"QLabel: wrapped text needs {bounds.height()}px, has {rect.height()}px")
+    else:
+        if metrics.height() > rect.height() + 2:
+            issues.append(f"{type(widget).__name__}: text height {metrics.height()}px exceeds {rect.height()}px")
+        if isinstance(widget, (QLabel, QAbstractButton)):
+            width = metrics.horizontalAdvance(text)
+            if width > rect.width() + 12:
+                issues.append(f"{type(widget).__name__}: text width {width}px exceeds {rect.width()}px")
+    return points, issues
+
+
+def _ui_readability_report(window) -> tuple[int, float, list[str]]:
+    """Check visible text size and clipping at the standard 1280×800 viewport."""
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QFontMetrics
+    from PyQt6.QtWidgets import QWidget
+
+    checked = 0
+    minimum = float("inf")
+    issues: list[str] = []
+    for widget in window.findChildren(QWidget):
+        if not widget.isVisible():
+            continue
+        text = _readable_widget_text(widget, Qt)
+        if not text:
+            continue
+        points, widget_issues = _widget_readability_issues(widget, text, Qt, QFontMetrics)
+        issues.extend(widget_issues)
+        if points is None:
+            continue
+        minimum = min(minimum, points)
+        checked += 1
+    if not checked:
+        issues.append("no visible text-bearing widgets were measured")
+    return checked, (minimum if minimum != float("inf") else 0.0), issues[:8]
+
+
+
 def claim_ui(c: Claim) -> None:
-    """The window is legible, and the size control does something."""
+    """The window renders and visible text passes baseline readability checks."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     try:
         from PyQt6.QtWidgets import QApplication
+
         import ui
     except Exception as exc:
         return c.skip("Qt", f"{type(exc).__name__}: {exc}")
@@ -1071,17 +1560,37 @@ def claim_ui(c: Claim) -> None:
         scale = getattr(window, "ui_scale", None) or getattr(window, "_ui_scale", None)
         c.ok("scale", f"interface scale exposed as {scale!r}" if scale is not None
              else "scale control present in the settings drawer")
+        checked, minimum, issues = _ui_readability_report(window)
+        if issues:
+            c.bad("legibility", "; ".join(issues))
+        else:
+            c.ok("legibility", f"{checked} visible text controls; minimum {minimum:.1f}pt; "
+                               "no measured text clipping at 1280x800")
         window.close()
     except Exception as exc:
         c.bad("renders", f"{type(exc).__name__}: {str(exc)[:160]}")
-    c.skip("legibility", "the only real test is your eyes at your DPI — press Ctrl+= "
-                         "twice and look")
 
 
 def claim_console(c: Claim) -> None:
-    """Nothing flashes a black console window while you are working."""
+    """A background child does not create a terminal or console window."""
+    if platform.system() == "Linux":
+        try:
+            code = "import os; print(','.join('1' if os.isatty(fd) else '0' for fd in (0, 1, 2)))"
+            out = subprocess.run(
+                [sys.executable, "-c", code],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, timeout=30, start_new_session=True,
+            )
+            if out.returncode != 0 or out.stdout.strip() != "0,0,0":
+                return c.bad("hidden subprocesses",
+                             f"detached child unexpectedly has a TTY: {out.stdout.strip()!r}")
+            c.ok("hidden subprocesses",
+                 "detached child has no controlling TTY; no console is inherited")
+        except Exception as exc:
+            c.bad("hidden subprocesses", f"{type(exc).__name__}: {exc}")
+        return
     if platform.system() != "Windows":
-        return c.skip("hidden subprocesses", f"needs Windows; this is {platform.system()}")
+        return c.skip("hidden subprocesses", f"no console-window API for {platform.system()}")
     try:
         import subprocess as sp
         flags = getattr(sp, "CREATE_NO_WINDOW", None)
@@ -1094,6 +1603,7 @@ def claim_console(c: Claim) -> None:
         c.ok("hidden subprocesses", "a child process ran with no console window")
     except Exception as exc:
         c.bad("hidden subprocesses", f"{type(exc).__name__}: {exc}")
+
 
 
 _BYTECODE = ("__pycache__", ".pyc", ".pyo")
@@ -2228,7 +2738,7 @@ CLAIMS = [
     ("voice_in", "It hears you.", "voice-first assistant", claim_voice_in),
     ("voice_out", "It answers out loud.", "voice-first assistant", claim_voice_out),
     ("brain", "It thinks with a real model.", "no named-model policy", claim_brain),
-    ("acts", "A tool call changes something real.", "it acts on the computer", claim_acts),
+    ("acts", "A tool call changes something real.", "a validated model tool call executes safely; live model selection quality is separately checked", claim_acts),
     ("sees_screen", "It can see the screen.", "tree before vision", claim_sees_screen),
     ("sees_camera", "The camera is opt-in and it works.", "risk-based consent", claim_sees_camera),
     ("consent", "Watching and listening ask first, and can be stopped.",
@@ -2252,7 +2762,8 @@ CLAIMS = [
     ("crash_record", "A crash leaves a file, and the next run reads it.",
      "a failure that vanishes is unfixable", claim_crash_record),
     ("provider_switch", "You can switch provider without editing a file.",
-     "no hardcoded provider", claim_provider_switch),
+     "a transcribed command changes and persists the configured route; acoustic input is separate",
+     claim_provider_switch),
     ("budgets", "The performance numbers hold.", "zero performance issues", claim_budgets),
     ("ui", "The window is legible and the size control works.",
      "interface too small / adjustable", claim_ui),

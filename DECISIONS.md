@@ -9,7 +9,7 @@ that had been agreed and then not implemented.
 Read this before changing anything. If a change contradicts an entry here, the entry wins
 unless you say otherwise — and then this file gets edited on the same day.
 
-Last updated: **2026-11-24** (section 8: how Ultron follows new Mark releases, which is a report-only check nine times a month, three exclusions and the window layer last; open question 4 answered, drive-wide file access stays opt-in; before that, a repository review pass: the system-prompt gate, settings and memory safety, the CI gates, and what the native core really runs).
+Last updated: **2026-12-04** (section 8: how Ultron follows new Mark releases, which is a report-only check nine times a month, three exclusions and the window layer last; open question 4 answered, drive-wide file access stays opt-in; before that, a repository review pass: the system-prompt gate, settings and memory safety, the CI gates, and what the native core really runs).
 
 ---
 
@@ -61,8 +61,12 @@ new visual language need to be asked for, not assumed.
   claimed.
 - **Keep the workspace clean**: `log.txt` (the engineering log), `readme.md` (the guide),
   `HANDOFF.md` (state and takeover). One of each.
-- **No stray launchers.** You work from PowerShell; **do not add launcher files.**
-  `run.bat` and `run.ps1` are the launchers and they stay as they are.
+- **One narrowly scoped launcher exception (approved 2026-12-04).** Root `run.sh` is
+  allowed only as the Linux/Omarchy preview entry point for this prototype. It must use the
+  shared `scripts/bootstrap.py`, a repository-local `.venv`, and the existing `main.py`; it
+  must not install system packages, use `sudo`, change credentials, or bypass existing
+  approvals and safety checks. This is the sole exception; it does not authorize any other launcher or installer.
+  `run.bat` and `run.ps1` remain unchanged and remain the Windows launchers.
 - **Don't ask about trivia.** A confirmation prompt for something reversible and obvious is
   friction, and it teaches you to click through the ones that matter.
 - **Keep Windows and Ultron intact.** Nothing in either project may require giving them up.

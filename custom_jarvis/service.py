@@ -493,6 +493,81 @@ class CustomService:
                 "error": result.error,
                 "metadata": result.metadata,
             }
+        if operation in {"preview_plan", "execute_plan"}:
+            if self.control.engine.workspace is None:
+                raise ValueError("Select a workspace before planning or executing a task")
+            goal = p.get("goal")
+            if not isinstance(goal, str) or not goal.strip() or len(goal) > 1000:
+                raise ValueError("Plan goal must be a non-empty string up to 1000 characters")
+            raw_steps = p.get("steps")
+            limit = getattr(self.planner, "max_steps", 12)
+            limit = limit if isinstance(limit, int) and 1 <= limit <= 50 else 12
+            if not isinstance(raw_steps, list) or not 1 <= len(raw_steps) <= limit:
+                raise ValueError(f"Plan must contain between 1 and {limit} steps")
+            known_tools = {row.get("name") for row in self.control.list_tools()}
+            steps = []
+            for index, raw_step in enumerate(raw_steps, start=1):
+                if not isinstance(raw_step, dict):
+                    raise ValueError(f"Plan step {index} must be an object")
+                name = raw_step.get("tool_name")
+                if not isinstance(name, str) or name not in known_tools:
+                    raise ValueError(f"Plan step {index} names an unknown tool")
+                arguments = raw_step.get("tool_args", {})
+                if not isinstance(arguments, dict):
+                    raise ValueError(f"Plan step {index} tool_args must be an object")
+                description = raw_step.get("description", f"Action step {index}")
+                if not isinstance(description, str):
+                    raise ValueError(f"Plan step {index} description must be text")
+                expected = raw_step.get("expected_outcome")
+                if expected is not None and not isinstance(expected, str):
+                    raise ValueError(f"Plan step {index} expected_outcome must be text")
+                # Accept only intent and arguments. Never trust model-supplied
+                # IDs, execution state, outputs, or prior approval records.
+                steps.append({
+                    "step_id": index,
+                    "description": description.strip()[:240] or f"Action step {index}",
+                    "tool_name": name,
+                    "tool_args": arguments,
+                    "expected_outcome": expected.strip()[:240] if expected else None,
+                    "approval_recorded": False,
+                })
+            save_checkpoint = p.get("save_checkpoint", False)
+            if not isinstance(save_checkpoint, bool):
+                raise ValueError("save_checkpoint must be true or false")
+            if operation == "preview_plan" and save_checkpoint:
+                raise ValueError("A plan preview never persists a checkpoint")
+            workspace = str(Path(self.control.engine.workspace).resolve())
+            previous_checkpoint = self.planner.on_checkpoint
+            identity = None
+            self.planner.on_checkpoint = None
+            try:
+                if save_checkpoint:
+                    self._require_approval(
+                        "save_local_task_checkpoints",
+                        {
+                            "goal": goal,
+                            "step_count": len(steps),
+                            "warning": "Task arguments and outputs will be retained locally; at most 50 checkpoints.",
+                        },
+                    )
+                    identity = uuid.uuid4().hex
+                    self.planner.on_checkpoint = lambda plan: self.store.checkpoint(
+                        identity, "in_progress", {**plan, "workspace": workspace}
+                    )
+                result = self.planner.execute(
+                    goal.strip(),
+                    prepared_steps=steps,
+                    plan_only=operation == "preview_plan",
+                ).to_dict()
+                if isinstance(result.get("plan"), dict):
+                    result["plan"]["workspace"] = workspace
+                if identity is not None:
+                    self.store.checkpoint(
+                        identity, "finished" if result["success"] else "stopped", result
+                    )
+                return result
+            finally:
+                self.planner.on_checkpoint = previous_checkpoint
         if operation in {"run_skill", "preview_skill"}:
             if self.control.engine.workspace is None:
                 raise ValueError("Select a workspace first")

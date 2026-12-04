@@ -119,3 +119,8 @@ The package-level map and its path-stability rules live in [`STRUCTURE.md`](STRU
 ## Organization rule
 
 Keep files in their existing locations unless a move has a verified benefit and every code, documentation, packaging, test, and release reference is updated in the same change. The repository has many documents because they record separate decisions, proofs, and operating procedures. This map groups them by task without deleting history or breaking established paths. Generated files such as `docs/MAP.md` must be regenerated, not hand-edited.
+
+
+## Architecture
+
+- [Target System Architecture](specifications/TARGET_SYSTEM_ARCHITECTURE.md) — modular-monolith design, trust boundaries, dependency rules, execution contracts and staged migration. Distinguishes current implementation from target state.

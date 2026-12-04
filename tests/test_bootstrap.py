@@ -85,6 +85,70 @@ class RunBatTests(unittest.TestCase):
         self.assertNotIn("rmdir /s /q \".venv\"", text)
 
 
+class RunShTests(unittest.TestCase):
+    """The one approved Linux preview launcher; it must stay narrow and auditable."""
+
+    SCRIPT = ROOT / "run.sh"
+    BASH = shutil.which("bash")
+
+    def test_it_exists_and_uses_the_shared_bootstrap(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("scripts/bootstrap.py", text)
+        self.assertIn("main.py", text)
+        self.assertIn(".venv/bin/python", text)
+        self.assertIn("set -Eeuo pipefail", text)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is not installed")
+    def test_bash_syntax_is_valid(self):
+        done = subprocess.run(
+            [self.BASH, "-n", str(self.SCRIPT)],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is not installed")
+    def test_help_is_safe_and_exits_before_startup(self):
+        done = subprocess.run(
+            [self.BASH, str(self.SCRIPT), "--help"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("Usage:", done.stdout)
+        self.assertIn("--skip-browsers", done.stdout)
+        self.assertIn("--force-setup", done.stdout)
+
+    @unittest.skipUnless(shutil.which("bash"), "Bash is not installed")
+    def test_unknown_options_are_rejected(self):
+        done = subprocess.run(
+            [self.BASH, str(self.SCRIPT), "--not-a-real-option"],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("Unknown option", done.stderr)
+
+    def test_it_reuses_uv_managed_python_without_downloading_it(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("uv python find", text)
+        self.assertNotIn("uv python install", text)
+        self.assertIn("scripts/linux_compat.sh", text)
+
+    def test_it_cannot_install_system_packages_or_download_code(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        for forbidden in ("sudo", "pacman", "apt-get", "dnf", "zypper",
+                          "curl", "wget", "pip install"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, text)
+
+    def test_exception_is_limited_and_documented(self):
+        decisions = (ROOT / "DECISIONS.md").read_text(encoding="utf-8")
+        philosophy = (ROOT / "WORKING-PHILOSOPHY.md").read_text(encoding="utf-8")
+        install = (ROOT / "docs" / "INSTALL.md").read_text(encoding="utf-8")
+        for document in (decisions, philosophy, install):
+            self.assertIn("run.sh", document)
+            self.assertIn("2026-12-04", document)
+        self.assertIn("sole exception", decisions)
+        self.assertIn("No other launcher or installer is authorized", install)
+
 class GitignoreTests(unittest.TestCase):
     """The .gitignore is plumbing, and it is the plumbing run.bat touches.
 
@@ -177,10 +241,10 @@ class RequirementsParsingTests(unittest.TestCase):
 class StartupCheckTests(unittest.TestCase):
     def test_the_critical_list_is_read_out_of_main_py(self):
         # Not a hardcoded list: if main.py grows a top-level import, the check
-        # follows it. numpy and sounddevice are the two it has today.
+        # follows it. Audio is optional at startup and must stay lazy.
         imports = bootstrap.critical_imports()
         self.assertIn("numpy", imports)
-        self.assertIn("sounddevice", imports)
+        self.assertNotIn("sounddevice", imports)
         self.assertIn("PyQt6.QtWidgets", imports)
 
     def test_this_projects_own_packages_are_not_demanded_from_pip(self):
@@ -232,6 +296,58 @@ class EntryPointTests(unittest.TestCase):
         bootstrap.configure_console()  # must not raise on any stream shape
         with mock.patch.object(sys, "stdout", object()):
             bootstrap.configure_console()
+
+
+@unittest.skipIf(os.name == "nt", "Linux shell diagnostics are exercised in Linux CI")
+class LinuxCompatTests(unittest.TestCase):
+    SCRIPT = ROOT / "scripts" / "linux_compat.sh"
+
+    def _run_diagnostic(self, release_text, manager_executable, manager_label, guidance):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            release = root / "os-release"
+            release.write_text(release_text, encoding="utf-8")
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            marker = root / "package-manager-was-run"
+            fake_manager = fake_bin / manager_executable
+            fake_manager.write_text(
+                "#!/bin/sh\nprintf called > " + str(marker) + "\n",
+                encoding="utf-8",
+            )
+            fake_manager.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+            env["ULTRON_PYTHON"] = sys.executable
+            result = subprocess.run(
+                ["bash", str(self.SCRIPT), "--feature", "all",
+                 "--os-release", str(release)],
+                capture_output=True, text=True, env=env, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(guidance, result.stdout)
+            self.assertIn("No package manager", result.stdout)
+            self.assertFalse(marker.exists(), "diagnostics must not execute package managers")
+            self.assertIn("Package manager detected: " + manager_label, result.stdout)
+
+    def test_debian_package_guidance_is_read_only(self):
+        self._run_diagnostic(
+            'ID=debian\nID_LIKE=debian\nPRETTY_NAME="Debian GNU/Linux"\n',
+            "apt-get", "apt", "apt install python3-pyatspi at-spi2-core",
+        )
+
+    def test_arch_and_omarchy_guidance_is_read_only(self):
+        self._run_diagnostic(
+            'ID=omarchy\nID_LIKE=arch\nPRETTY_NAME="Omarchy Linux"\n',
+            "pacman", "pacman", "pacman -S python-atspi at-spi2-core",
+        )
+
+    def test_helper_shell_syntax(self):
+        for path in (self.SCRIPT, ROOT / "run.sh"):
+            result = subprocess.run(
+                ["bash", "-n", str(path)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class SkipBrowsersTests(unittest.TestCase):

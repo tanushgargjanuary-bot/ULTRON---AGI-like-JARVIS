@@ -85,7 +85,13 @@ On Windows:
 ```powershell
 .\run.ps1
 ```
-Or with `run.bat` via command prompt. The launcher validates your Python environment, sets up dependencies, and guides you through initial setup.
+Or with `run.bat` via command prompt.
+
+On Linux / Omarchy (preview):
+```bash
+bash ./run.sh --skip-browsers
+```
+The Linux launcher creates a private Python environment and runs the shared setup checks. It requires a graphical session; PortAudio is optional until microphone/speaker use. See [Linux installation notes](docs/INSTALL.md#linux--omarchy-preview). Optional semantic desktop access on Arch/Omarchy: `sudo pacman -S python-atspi at-spi2-core`, then `python scripts/verify_atspi.py`. Linux desktop, audio and accessibility behavior still need owner-machine proof.
 
 ### 3. Configure Your Provider Keys
 Configure your preferred AI provider in `config/api_keys.json` (or via the interactive HUD settings):
@@ -184,3 +190,6 @@ python scripts/verify.py
 ## Agent task contract
 
 AI agents must read [the repository AES adoption guide](docs/AES-ADOPTION.md) and [the manifest](.aes/manifest.yml) in addition to the rules in `AGENTS.md`. These documents do not replace ULTRON's proof gate, owner decisions, or local safety controls.
+
+
+**Prototype workflow:** the existing `custom_jarvis` tool now exposes `preview_plan` and `execute_plan` so the model can propose a bounded registered-tool plan, show a non-mutating preview, and execute only through existing workspace and approval controls.

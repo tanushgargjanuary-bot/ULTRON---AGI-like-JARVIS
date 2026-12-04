@@ -1,6 +1,6 @@
 # Installing Ultron
 
-Three ways, from easiest to most involved. Most people want the first one.
+Four ways, from easiest to most involved. Choose the launcher for your operating system.
 
 ---
 
@@ -10,7 +10,8 @@ Three entry points, and only one of them needs care.
 
 | How | Works? | What it does |
 |---|---|---|
-| Double-click **`run.bat`** | Yes, always | Finds a supported Python, builds `.venv` if needed, installs what is missing, starts the app. |
+| Double-click **`run.bat`** | Windows | Finds a supported Python, builds `.venv` if needed, installs what is missing, starts the app. |
+| **`bash ./run.sh`** | Linux preview | Finds Python 3.11–3.13, creates `.venv`, runs the shared bootstrap, then starts the app. |
 | **`.venv\Scripts\python.exe main.py`** | Yes | The same Python `run.bat` uses, without the checks. Fastest once the folder is set up. |
 | **`python main.py`** with any Python | Yes, once `.venv` exists | A guard notices the wrong interpreter or the missing packages and restarts the same command on `.venv\Scripts\python.exe`. If there is no `.venv`, it says so in two sentences instead of a traceback. |
 
@@ -22,6 +23,68 @@ The same rule applies to the repository's own scripts. Run them on the folder's 
 ```powershell
 .venv\Scripts\python.exe scripts\local_model.py check
 ```
+
+---
+
+## Linux / Omarchy (preview)
+
+`run.sh` is the sole, narrowly approved exception to this repository's no-new-launchers rule (owner approval: 2026-12-04). It is only a preview entry point for Linux/Omarchy. It delegates to the shared Python bootstrap and the repository-local `.venv`; it does not install system packages or use `sudo`. The Windows `run.bat` and `run.ps1` launchers are unchanged. No other launcher or installer is authorized.
+
+From the repository folder:
+
+```bash
+bash ./run.sh --skip-browsers
+```
+
+The launcher:
+
+- Uses Python 3.11, 3.12 or 3.13.
+- Creates a private `.venv` inside the repository.
+- Preserves an unusable old environment instead of deleting it.
+- Runs the same dependency and startup checks as the Windows launchers.
+- Skips the optional browser download when `--skip-browsers` is set.
+
+Requirements:
+
+- A running graphical session (X11 or Wayland).
+- A supported 64-bit Python 3.11–3.13 interpreter with venv support.
+- System packages are optional and distro-specific. The launcher never installs them or uses sudo.
+- Run the read-only compatibility diagnostic with: `bash scripts/linux_compat.sh`.
+
+### Debian / Ubuntu
+
+Install the venv module for the interpreter you selected. `python3-venv` tracks the distro default; a non-default interpreter may need its matching `python3.X-venv` package.
+
+```bash
+sudo apt install python3-venv
+# Optional audio runtime:
+sudo apt install libportaudio2
+# Optional semantic desktop automation:
+sudo apt install python3-pyatspi at-spi2-core
+python scripts/verify_atspi.py
+```
+
+### Arch / Omarchy
+
+Arch's rolling system Python can be newer than ULTRON's supported 3.11–3.13 range. Do not downgrade the system interpreter. Install a separate supported interpreter (for example, `uv python install 3.13` if uv is already installed); `run.sh` checks existing uv-managed interpreters and never downloads one.
+
+```bash
+# Optional audio runtime:
+sudo pacman -S portaudio
+# Optional semantic desktop automation:
+sudo pacman -S python-atspi at-spi2-core
+python scripts/verify_atspi.py
+```
+
+The AT-SPI adapter keeps the distro's Python binding in a local worker when it is not ABI-compatible with ULTRON's isolated venv. It forwards only desktop-session variables, not provider API keys.
+
+Audio is loaded only when microphone or speaker streams open. Text/UI startup does not require PortAudio; install it later if audio capture or playback reports that the system library is missing.
+
+The diagnostic detects Debian-family and Arch-family systems, reports Python/venv, PortAudio, PyAT-SPI, D-Bus and display-session state, and prints optional package names. It is read-only: it never invokes a package manager, installs dependencies, downloads code or modifies system files.
+
+**Status: preview launcher; not owner-machine verified.** This does not prove microphone/speaker behavior, camera capture, Omarchy/Wayland accessibility, desktop actions, or display scaling. The optional native Linux AT-SPI adapter is included in this prototype candidate; the actual Omarchy/Wayland application tree and semantic actions still need owner-machine proof.
+
+Use `bash ./run.sh --force-setup` to repeat dependency checks. Use `bash ./run.sh --help` to list options.
 
 ---
 

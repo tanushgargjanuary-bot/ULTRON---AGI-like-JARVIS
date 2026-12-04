@@ -47,40 +47,67 @@ _SESSION_ADAPTER = None
 
 
 def set_browser_page(page) -> None:
-    """Let the browser owner hand over its page.
-
-    `actions/browser_control.py` already owns a Playwright browser. Two owners of
-    one profile is how the "Who's using Chrome?" picker appears on screen, so the
-    page is passed in rather than launched here.
-    """
-    global _BROWSER_PAGE
+    """Hand over the browser's existing page and invalidate the previous bridge session."""
+    global _BROWSER_PAGE, _ADAPTER, _ADAPTER_REASON
+    if page is _BROWSER_PAGE:
+        return
+    previous_adapter = _ADAPTER
+    if previous_adapter is not None:
+        close = getattr(previous_adapter, "close", None)
+        if callable(close):
+            try:
+                close()
+            except Exception:  # noqa: BLE001 - adapter replacement must still proceed
+                pass
     _BROWSER_PAGE = page
+    _ADAPTER = None
+    _ADAPTER_REASON = ""
+    reset_session()
 
 
 def _adapter():
-    """The best bridge this machine offers, and the reason when there is none."""
+    """Choose the most specific live bridge: injected browser DOM, then native UI."""
     global _ADAPTER, _ADAPTER_REASON
     if _ADAPTER is not None:
         return _ADAPTER
-    try:
-        from core.ui_windows import WindowsAdapter, available
 
-        usable, reason = available()
-        if usable:
-            _ADAPTER = WindowsAdapter()
-            _ADAPTER_REASON = f"UI Automation via {reason}"
-            return _ADAPTER
-        _ADAPTER_REASON = reason
-    except Exception as exc:                    # noqa: BLE001
-        _ADAPTER_REASON = f"no Windows bridge ({type(exc).__name__}: {exc})"
     if _BROWSER_PAGE is not None:
         try:
             from core.ui_browser import BrowserAdapter
 
             _ADAPTER = BrowserAdapter(_BROWSER_PAGE)
             _ADAPTER_REASON = "browser DOM"
+            return _ADAPTER
         except Exception as exc:                # noqa: BLE001
             _ADAPTER_REASON = f"no browser bridge ({type(exc).__name__}: {exc})"
+
+    system = platform.system()
+    if system == "Windows":
+        try:
+            from core.ui_windows import WindowsAdapter, available
+
+            usable, reason = available()
+            if usable:
+                _ADAPTER = WindowsAdapter()
+                _ADAPTER_REASON = f"UI Automation via {reason}"
+                return _ADAPTER
+            _ADAPTER_REASON = reason
+        except Exception as exc:                # noqa: BLE001
+            _ADAPTER_REASON = f"no Windows bridge ({type(exc).__name__}: {exc})"
+    elif system == "Linux":
+        try:
+            from core.ui_atspi import AtspiAdapter, available
+
+            usable, reason = available()
+            if usable:
+                _ADAPTER = AtspiAdapter(availability=(usable, reason))
+                _ADAPTER_REASON = f"AT-SPI accessibility tree via {reason}"
+                return _ADAPTER
+            _ADAPTER_REASON = reason
+        except Exception as exc:                # noqa: BLE001
+            _ADAPTER_REASON = f"no Linux accessibility bridge ({type(exc).__name__}: {exc})"
+    else:
+        _ADAPTER_REASON = f"no native accessibility bridge for {system}"
     return _ADAPTER
 
 
@@ -115,7 +142,7 @@ def _context(session: Session, **kwargs) -> Context:
     base = {
         "has_tree": "uia" in caps or "ax" in caps or "atspi" in caps,
         "has_dom": "dom" in caps,
-        "keyboard_ready": "keyboard" in caps or bool(caps),
+        "keyboard_ready": "keyboard" in caps,
         "ocr_ready": ocr_ready,
         "vision_ready": False,
     }

@@ -8,6 +8,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Cross-platform headless Chromium proof, 2026-12-04
+
+**What changed.** Ported PR #85's dedicated Linux and Windows browser jobs into the ULTRON prototype candidate. Each job installs Playwright + Chromium, runs `proof_gate.py --only browser`, and requires a `PROVEN` JSON verdict. The browser claim now launches Chromium against a generated local fixture and checks page load, text, click, typing and screenshot.
+
+**Safety.** No live website, user profile, credentials or visible browser is used. The main Linux/Windows regression jobs retain their lean dependency sets. Browser proof is reported separately from the 37-claim full proof-gate totals.
+
+
+### Debian / Arch compatibility diagnostics, 2026-12-04
+
+**What changed.** Added read-only Debian/Ubuntu and Arch/Omarchy detection, optional package guidance for Python venv, PortAudio and AT-SPI, and a launcher fallback that discovers existing uv-managed Python 3.11–3.13 interpreters.
+
+**Safety.** The diagnostic does not source os-release, execute package managers, install dependencies, download runtimes or change system Python. The launcher only discovers existing interpreters.
+
+**Verification boundary.** Fast offline regression groups, including 37 Linux launcher/Debian–Arch tests, and the generated-map check passed on code head 12feca4 (run 47309892874). Local Debian and Omarchy simulations passed without executing fake package managers. Real host verification remains pending; this is a dependent follow-up branch, not a merged production capability.
+
+
+### Scoped Linux / Omarchy launcher exception, 2026-12-04
+
+**Decision.** The owner approved root `run.sh` as the sole, narrowly scoped exception to the no-new-launchers rule. It is a Linux/Omarchy preview entry point only. It delegates to the shared bootstrap and repository-local virtual environment; it does not install system packages, use `sudo`, or authorize any other launcher or installer. The Windows `run.bat` and `run.ps1` launchers remain unchanged.
+
+**Tests.** Added regression checks for Bash syntax, help output, invalid-option rejection, shared-bootstrap delegation, no system-package installation/download commands, and exact policy documentation. Hosted checks are pending on the updated head.
+
+
+### Explicit plan execution through JARVIS, 2026-12-04
+
+**What changed.** Added `preview_plan` and `execute_plan` operations to the existing `custom_jarvis` tool. The model can propose a bounded list of registered tools and JSON arguments, preview without execution, then execute through the existing planner, workspace restrictions, and per-action on-screen approval gate.
+
+**Safety.** The service validates workspace, goal, step count, tool names, and argument-object types. It reconstructs each step from an allowlist of fields and forces `approval_recorded=false`; model-supplied IDs, outputs, execution state, and prior approvals are ignored. Optional checkpoint persistence requires separate approval.
+
+**Boundary.** This composes existing tools; it does not grant new permissions or execute arbitrary generated code. Exact-head CI and owner end-to-end acceptance are pending.
+
+### Linux semantic desktop access, 2026-12-04
+
+**What changed.** Added an optional AT-SPI2 adapter for Linux applications. It reads accessible control trees and invokes only actions published by those controls. Password values are redacted; hidden or disabled controls expose no actions; missing visibility metadata fails closed. The proof gate now probes Linux AT-SPI rather than relying on Windows UI Automation.
+
+**Python ABI handling.** Arch's distro `python-atspi` binding is installed for the system Python, while ULTRON uses an isolated venv. A local system-Python worker bridges the two with bounded JSON-line messages and a desktop-session-only environment allowlist. It does not receive provider API keys, use a shell, or persist UI data.
+
+**Boundary.** The adapter is optional and application support varies. The actual Omarchy/Wayland tree, semantic actions, and hardware remain owner-machine proof.
+
+### Headless-safe audio startup, 2026-12-04
+
+**What changed.** Removed the module-level `sounddevice` import from `main.py`; PortAudio now loads only when microphone or speaker streams are opened. Added a subprocess regression test that blocks all `sounddevice` imports and proves `import main` succeeds without initializing audio. Updated bootstrap and routing tests to enforce the lazy boundary. The Linux launcher no longer requires PortAudio for text/UI startup.
+
+**Boundary.** Microphone capture and speaker playback still require a working PortAudio installation and real audio devices. This change does not prove audio hardware behavior.
+
+**Checked.** Focused shell checks passed for `run.sh`; exact-head Python and cross-platform CI is pending.
+
+### Linux / Omarchy preview launcher, 2026-12-04
+
+**What changed.** Added `run.sh` for Linux desktop sessions. It selects Python 3.11–3.13, creates a repository-local `.venv`, preserves an incompatible environment instead of deleting it, checks for a graphical session, then uses the existing bootstrap and app entry point. Browser downloads can be skipped.
+
+**Checked.** `bash -n run.sh`, `bash run.sh --help`, and invalid-option handling passed in the available shell. New hosted regression tests cover those paths and the launcher policy boundary. Full setup and GUI launch were not run; owner desktop proof remains outstanding.
+
+**Boundary.** Linux launch is a preview, not an owner-proven platform claim. Current `main.py` still imports `sounddevice` at startup, so PortAudio is required. Audio hardware, camera, AT-SPI/Wayland, desktop interaction and display scaling remain unverified.
+
+**Recovery.** Revert the launcher and its documentation commits. The script does not install system packages, invoke sudo, or modify global Python.
+
+### Breadth-first baseline and machine status slice, 2026-12-04
+
+**What changed.** Added an evidence-led capability matrix covering all 37 end-to-end claims and the existing subsystems. Extended the read-only `system_status` tool with battery charge/charging state and root-volume usage/free space. Updated the tool description so JARVIS knows these fields exist. Added tests for reported values, unavailable readings, and tool-description coverage.
+
+**Checked.** The first fast-gate run caught trailing whitespace in the new matrix; it was fixed. A fresh full Linux/Windows verification and fast-gate run are pending for the latest branch head. Linux and Windows each passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux optional instruments: 17 passed, 2 non-blocking environment failures, 15 skipped; Windows: 24 passed, 0 failed, 12 skipped. No local test command was run in this session.
+
+**Effect.** Users can ask about battery and storage as part of the existing system-status request. Desktop systems or unsupported platforms report unavailable battery data as `null`.
+
+**Not checked.** Owner-machine battery reporting, live desktop behavior, and final hosted CI for the latest commit.
+
+**To get it back.** Revert the feature commits on the branch.
+
 ### Routing wiring proof for issue #3, 2026-12-01
 
 **What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.

@@ -1,7 +1,8 @@
 # Architecture — read this before you change anything
 
 One page, in the order a change travels: what the layers are, where each kind of
-addition belongs, and which test refuses a mistake. `docs/MAP.md` is the generated
+addition belongs, and which test refuses a mistake. The target design, trust boundaries,
+contracts and staged migration are specified in [Target System Architecture](docs/specifications/TARGET_SYSTEM_ARCHITECTURE.md). `docs/MAP.md` is the generated
 module-by-module version of this; `docs/INDEX.md` lists every document.
 
 ## The six layers
@@ -11,7 +12,7 @@ module-by-module version of this; `docs/INDEX.md` lists every document.
 | 1 | **Host** | `main.py`, `ui.py` | what the user sees and says | contain logic the other layers own |
 | 2 | **Providers** | `providers/` | how a model is spoken to | know about tools or memory |
 | 3 | **Safety** | `core/policy.py`, `core/custom_gate.py`, `core/outcome.py`, `core/action_audit.py` | whether an act is allowed, and what proves it happened | be bypassed by any other layer |
-| 4 | **Capability** | `actions/`, `plugins/`, `core/bridges.py`, `core/webapi.py` | one tool, one job | decide its own risk tier |
+| 4 | **Capability** | `actions/`, `plugins/`, `core/bridges.py`, `core/webapi.py`, `core/ui_windows.py`, `core/ui_atspi.py`, `core/ui_browser.py` | one tool, one job | decide its own risk tier |
 | 5 | **Judgement** | `custom_jarvis/` | plan, verify, remember, decide, learn | act without the registry |
 | 6 | **State** | `memory/`, `custom_jarvis/settings.py`, `core/paths.py` | what survives a restart | hold a secret in a prompt |
 
@@ -109,3 +110,13 @@ Every arrow is a file you can open. Nothing happens "inside the model".
 4. `DECISIONS.md` — what the owner decided, and where it is enforced.
 5. `GATEKEEPERS.md` — what is proven, and what is not.
 6. `HANDOFF.md` — how the last build was made and what it cost.
+
+
+## Linux AT-SPI system-Python boundary
+
+The application venv does not import distro site-packages. On Arch, `python-atspi` is built for the system interpreter, so the optional AT-SPI adapter probes the system Python and starts `scripts/atspi_worker.py` only when the direct venv import is unavailable. The worker uses a bounded JSON-line protocol, keeps native accessibility object references inside the worker process, and forwards only desktop-session environment variables. Provider API keys and other process secrets are excluded. The main application retains policy, approval, target visibility, and action validation; the worker exposes only the existing semantic adapter operations.
+
+
+## Explicit plan execution through JARVIS
+
+The existing `custom_jarvis` plugin exposes `preview_plan` and `execute_plan`. A plan contains only registered tool names and JSON arguments, is limited by the planner's step budget, and must target the selected workspace. Preview is non-mutating. Execution goes through the same `AddonRegistry`, workspace policy, and per-action approval callback as direct tool calls. The service rebuilds each step from a fixed allowlist and discards model-supplied approval flags or execution state. Optional knowledge-store checkpoints require separate approval.
