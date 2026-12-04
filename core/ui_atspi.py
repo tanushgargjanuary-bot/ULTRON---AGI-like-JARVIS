@@ -154,6 +154,7 @@ class AtspiAdapter:
         self.retain = retain
         self._availability = availability
         self._controls: dict[str, Any] = {}
+        self._snapshot_refs: dict[str, str] = {}
         self._snapshot_id = ""
         self._sidecar = None
 
@@ -181,6 +182,14 @@ class AtspiAdapter:
         if self._sidecar is not None:
             return self._sidecar.capabilities()
         return {"atspi"} if self._availability and self._availability[0] else set()
+
+    def close(self) -> None:
+        """Release the optional system-Python worker when this adapter is discarded."""
+        if self._sidecar is not None:
+            self._sidecar.close()
+            self._sidecar = None
+        self._controls.clear()
+        self._snapshot_refs.clear()
 
     def set_snapshot_id(self, snapshot_id: str) -> None:
         self._snapshot_id = str(snapshot_id or "")
@@ -236,12 +245,14 @@ class AtspiAdapter:
         try:
             module = self._module()
             if root_ref:
-                control = self._controls.get(str(root_ref))
+                native_id = self._snapshot_refs.get(str(root_ref))
+                control = self._controls.get(native_id or "")
                 if control is None:
                     raise ui_error("STALE_REF", "the region is no longer retained; take a new snapshot")
             else:
                 control = self._window(module, app)
             self._controls = {}
+            self._snapshot_refs = {}
             counter = [0]
             root = self._build(control, module,
                                self.max_depth if max_depth is None else max(1, int(max_depth)),
@@ -291,6 +302,8 @@ class AtspiAdapter:
         children = self._build_children(control, module, depth, counter)
 
         node_id = str(id(control))
+        public_ref = f"@{self._snapshot_id}:e{counter[0] - 1}"
+        self._snapshot_refs[public_ref] = node_id
         actions = () if sensitive or not enabled or not visible else _actions_for(control)
         node = Node(
             role=role, name=name, value=value, node_id=node_id,
