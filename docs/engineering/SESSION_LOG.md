@@ -1680,3 +1680,16 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 ## 2026-12-04 — PR #79 docs follow-up verified
 
 The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed fast gates, Reviewdog, CodeFactor, and full Linux/Windows workflows. The proof matrix and handoff now reflect the exact PARTIAL reasons from the recorded Linux/Windows proof logs.
+
+
+## 2026-12-04 — refreshed breadth-first verification and handoff
+
+**Checked.** Re-read the live PR heads, review threads and Actions results. PR #79's full Linux/Windows workflow passed on head `fb010b469024ce0adef62b1aa466a94b482eb712` (run [47274072443](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47274072443)): 3,166 tests per OS; Linux proof 24 PROVEN / 13 PARTIAL, Windows 28 PROVEN / 9 PARTIAL. PR #81 passed full Linux/Windows CI (run [47190317054](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190317054)); PR #83 passed full Linux/Windows CI (run [47190113436](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190113436)); PR #85 passed full verification and its isolated Chromium job explicitly required a PROVEN browser result (run [47272172190](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47272172190)). PR #87 passed full Linux/Windows verification (run [47273421686](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47273421686)): 3,166 tests per OS, Linux 24 PROVEN / 13 PARTIAL and Windows 29 PROVEN / 8 PARTIAL; Windows `budgets` is PROVEN using current RSS, not peak RSS.
+
+**Updated.** Refreshed `docs/CAPABILITY_MATRIX.md`, `docs/NEXT_CHECKPOINTS.md`, and this current system handoff with exact evidence boundaries and the four active proof PRs. Updated PR #79's description with PR #87's completed Windows evidence. Updated PR #87's verification section and commented on issue #86; the issue remains open until review and merge.
+
+**Review hygiene.** Corrected two stale hard-coded PR #78 review-head references in its handoff docs and resolved the corresponding CodeRabbit review threads. The new PR #78 head is `a2728f390c2ab51d5816bd458ae6e9b5c5840ae0`; its fast checks and Reviewdog pass, and its full verification run is still in progress.
+
+**Not proven.** No local checkout was mounted, so no local test command or local working-tree audit was run. No owner-machine Omarchy/Wayland, Windows desktop, microphone, speaker, camera, live-provider, visible browser-profile or UI-legibility test was run. No PR was merged and no issue was closed.
+
+**Next.** Recheck the latest docs-only PR #79 head and PR #78 full verification. Obtain independent review and explicit owner approval before merging. Then run the owner-machine proof checklist, beginning with Omarchy AT-SPI and real audio/browser/sensor checks.
