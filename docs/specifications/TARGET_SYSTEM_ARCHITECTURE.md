@@ -52,6 +52,8 @@ The model is an untrusted decision-support component. It may propose a tool name
 
 The current repository has multiple capability sources (inline declarations, actions, plugins, bridges, and custom tools). Keep them operational during migration. The **target** is one normalized descriptor and one dispatch gateway; do not pretend that the sources are already one implementation.
 
+`providers/engine_pipeline.py` is currently a configuration/orchestration bridge co-located in the provider package; it is not a vendor adapter. Its `memory.config_manager` dependency is a known migration seam, while imports into UI and capability implementations remain prohibited. `providers/_tests.py` is a legacy test harness, not a runtime adapter. The architecture fitness tests scope adapter rules accordingly instead of pretending these two files already satisfy the target boundary.
+
 ## 4. Canonical request lifecycle
 
 Every model-originated operation should converge on this sequence:
@@ -80,7 +82,7 @@ Dependencies point inward. Adapters may depend on contracts and shared primitive
 | `actions/` and `plugins/` | capability contracts and narrow core adapters | provider internals, planner internals, direct confirmation bypasses |
 | `ui.py` | application-facing interfaces and presentation models | provider SDKs, raw persistence formats, tool implementation details |
 
-The first two rules are enforced now by `tests/test_architecture_boundaries.py`. The remaining rows are migration targets and must be introduced with tests before broad refactors.
+Provider-adapter, safety-kernel, and provider-contract boundaries are enforced now by `tests/test_architecture_boundaries.py`. The co-located engine pipeline has a narrower guard against UI/capability dependencies; its configuration dependency on `memory.config_manager` remains explicit migration debt. The remaining rows are migration targets and must be introduced with tests before broad refactors.
 
 ## 6. Contracts to standardize
 
