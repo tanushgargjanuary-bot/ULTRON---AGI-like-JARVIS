@@ -1,7 +1,7 @@
 # ULTRON target system architecture
 
-**Status:** target design and migration constraints, not a claim that every component is already implemented.  
-**Applies to:** the existing Python desktop application, optional Linux/Windows adapters, and the Rust helper.  
+**Status:** target design and migration constraints, not a claim that every component is already implemented.
+**Applies to:** the existing Python desktop application, optional Linux/Windows adapters, and the Rust helper.
 **Decision:** evolve ULTRON as a **modular monolith with ports-and-adapters boundaries**. Do not split it into microservices or move files merely to make the tree look clean.
 
 ## 1. Design goals
