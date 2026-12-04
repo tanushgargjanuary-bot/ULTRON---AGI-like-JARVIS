@@ -255,6 +255,14 @@ class SnapshotAndActionTests(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertEqual(self.tree[3].editable.value, "ultron")
 
+    def test_text_entry_rejects_values_over_limit_without_mutation(self):
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Search", "set_value", "x" * 4001)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error.code, "INVALID_ARGUMENT")
+        self.assertEqual(self.tree[3].editable.value, "")
+
     def test_toggle_chooses_the_action_matching_current_state(self):
         checkbox = FakeAccessible("check box", "Enabled",
                                   states={"enabled", "visible", "showing"},
