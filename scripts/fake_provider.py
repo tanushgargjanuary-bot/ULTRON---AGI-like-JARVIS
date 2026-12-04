@@ -163,7 +163,17 @@ class _Handler(BaseHTTPRequestHandler):
             # The "tools" model has to be able to answer a NON-streamed request
             # too, or a caller that asks once and gets no tool call cannot tell
             # "this server has no tools" from "this server only speaks SSE".
-            if model.startswith("tools") and not any(
+            if model.startswith("tools-file") and not any(
+                    m.get("role") == "tool" for m in messages):
+                args = {"action": "write", "path": "documents",
+                        "name": "proof-gate-tool-call.txt",
+                        "content": "the model tool call reached the disk"}
+                message = {"role": "assistant", "content": "",
+                           "tool_calls": [{"id": "call-file-1", "type": "function",
+                                           "function": {"name": "file_controller",
+                                                        "arguments": json.dumps(args)}}]}
+                finish = "tool_calls"
+            elif model.startswith("tools") and not any(
                     m.get("role") == "tool" for m in messages):
                 message = {"role": "assistant", "content": "",
                            "tool_calls": [{"id": "call-1", "type": "function",
@@ -213,6 +223,19 @@ class _Handler(BaseHTTPRequestHandler):
             self._write(_text_chunk("The answer is"))
             self.wfile.write(b"0\r\n\r\n")          # stop mid-sentence
             self.wfile.flush()
+            return
+
+        if model.startswith("tools-file"):
+            already_called = any(m.get("role") == "tool" for m in messages)
+            if not already_called:
+                args = {"action": "write", "path": "documents",
+                        "name": "proof-gate-tool-call.txt",
+                        "content": "the model tool call reached the disk"}
+                self._write(_tool_chunk("file_controller", json.dumps(args)))
+                self._write(DONE)
+                return
+            self._write(_text_chunk("The file was written."))
+            self._write(DONE)
             return
 
         if model.startswith("tools"):
