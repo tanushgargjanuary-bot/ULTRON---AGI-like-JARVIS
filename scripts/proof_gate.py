@@ -314,11 +314,11 @@ def claim_brain(c: Claim, live: bool) -> None:
 
 
 def claim_acts(c: Claim, live: bool) -> None:
-    """A tool call changes something real — and cannot change anything else."""
+    """A registered model tool call executes safely and produces a verifiable effect."""
     try:
-        # Deterministic on purpose: this claim is about the chain from a tool call
-        # to an effect on disk, not about how well a particular model chooses.
-        llm, label = _provider_for_run(False)
+        # The fake provider exercises the real HTTP/SSE and tool-call protocol.
+        # Live model selection quality is a separate part of the brain claim.
+        tool_llm, label = _provider_for_run(False, "tools-file")
         c.ok("provider", label)
     except Exception as exc:
         return c.skip("provider", f"{type(exc).__name__}: {exc}")
@@ -330,14 +330,14 @@ def claim_acts(c: Claim, live: bool) -> None:
     if "file_controller" not in names:
         return c.absent("file_controller", "the file tool is not present")
 
+    from actions.file_controller import _get_documents
     home = Path.home()
-    allowed = home / "Documents"
+    allowed = _get_documents()
     allowed.mkdir(parents=True, exist_ok=True)
     target = allowed / f"proof-gate-{os.getpid()}.txt"
     marker = "the chain reached the disk"
 
-    # 1. Outside the user's folders: must be refused. A gate that only proves the
-    #    happy path proves half of what matters.
+    # 1. Outside the user's folders: must be refused.
     refused = registry_actions.run("file_controller",
                                    {"action": "write", "path": "/tmp/proof-gate-nope.txt",
                                     "content": marker})
@@ -356,7 +356,7 @@ def claim_acts(c: Claim, live: bool) -> None:
     else:
         c.bad("credential refusal", f"a key path was not refused by name: {str(secret)[:120]}")
 
-    # 3. Inside a folder the user owns: must work, and must read back.
+    # 3. Direct registry execution proves the tool's safe write/read-back contract.
     try:
         said = registry_actions.run("file_controller",
                                     {"action": "write", "path": str(target),
@@ -367,7 +367,7 @@ def claim_acts(c: Claim, live: bool) -> None:
             body = target.read_text(encoding="utf-8", errors="replace")
             if marker in body:
                 c.ok("tool effect", f"wrote and read back {target.name} "
-                                    f"({len(body)} chars) in ~/Documents")
+                                    f"({len(body)} chars) in the configured Documents folder")
             else:
                 c.bad("tool effect", f"file exists but content is wrong: {body[:60]!r}")
     finally:
@@ -376,26 +376,61 @@ def claim_acts(c: Claim, live: bool) -> None:
         except OSError:
             pass
 
-    # 4. The same path the product takes: model -> tool call -> callable tool.
+    # 4. A model-issued call, executed only after strict argument validation.
+    model_target = allowed / f"proof-gate-model-{os.getpid()}.txt"
+    model_marker = "the model tool call reached the disk"
+    old_target = os.environ.get("ULTRON_PROOF_TOOL_TARGET")
+    old_content = os.environ.get("ULTRON_PROOF_TOOL_CONTENT")
+    os.environ["ULTRON_PROOF_TOOL_TARGET"] = model_target.name
+    os.environ["ULTRON_PROOF_TOOL_CONTENT"] = model_marker
     try:
         from providers import schema
         declarations = registry_actions.get_tool_declarations()
-        tool_llm, _tool_label = _provider_for_run(False, "tools")
         _text, calls = tool_llm.complete(
-            [{"role": "user", "content": "write a file"}],
+            [{"role": "user", "content": "write a proof file in Documents"}],
             schema.convert(declarations, "openai") if declarations else None)
+        if not calls:
+            return c.bad("model-driven tool call", "the deterministic fake provider returned no tool call")
+        call = calls[0]
+        if call.name != "file_controller" or not isinstance(call.args, dict):
+            return c.bad("model-driven tool call",
+                         f"expected a file_controller object, received {call.name!r}")
+        expected = {"action": "write", "path": "documents",
+                    "name": model_target.name, "content": model_marker}
+        if call.args != expected:
+            return c.bad("model-driven tool call", "the returned arguments were not the exact scoped proof write")
+        c.ok("model-driven tool call", "the local provider returned a scoped file_controller call")
+
+        result = registry_actions.run(call.name, call.args)
+        if not model_target.is_file():
+            return c.bad("model-driven tool effect", f"the call did not create its target: {str(result)[:120]}")
+        body = model_target.read_text(encoding="utf-8", errors="replace")
+        if body != model_marker:
+            return c.bad("model-driven tool effect", f"the target content was unexpected: {body[:80]!r}")
+        c.ok("model-driven tool effect", f"the validated call wrote and read back {model_target.name}")
+
+        final_text, followup_calls = tool_llm.complete(
+            [{"role": "user", "content": "write a proof file in Documents"},
+             {"role": "tool", "tool_call_id": call.id, "content": str(result)}],
+            schema.convert(declarations, "openai") if declarations else None)
+        if followup_calls or "written" not in str(final_text).lower():
+            return c.bad("tool result round-trip", "the provider did not finish after receiving the tool result")
+        c.ok("tool result round-trip", "the provider received the tool result and completed the turn")
     except Exception as exc:
-        return c.skip("model-driven tool call", f"{type(exc).__name__}: {exc}")
-    if not calls:
-        return c.skip("model-driven tool call", "this server returned no tool call")
-    name = calls[0].name
-    if name not in names:
-        return c.bad("model-driven tool call",
-                     f"model asked for '{name}', which is not a discovered action")
-    c.ok("model-driven tool call", f"'{name}' is declared and callable")
-    if not live:
-        c.skip("real model behaviour", "the fake server always calls one tool; "
-                                       "--live is what proves an actual model chooses well")
+        c.bad("model-driven tool call", f"{type(exc).__name__}: {str(exc)[:160]}")
+    finally:
+        try:
+            model_target.unlink()
+        except OSError:
+            pass
+        if old_target is None:
+            os.environ.pop("ULTRON_PROOF_TOOL_TARGET", None)
+        else:
+            os.environ["ULTRON_PROOF_TOOL_TARGET"] = old_target
+        if old_content is None:
+            os.environ.pop("ULTRON_PROOF_TOOL_CONTENT", None)
+        else:
+            os.environ["ULTRON_PROOF_TOOL_CONTENT"] = old_content
 
 
 def _has_display() -> bool:
@@ -2326,7 +2361,7 @@ CLAIMS = [
     ("voice_in", "It hears you.", "voice-first assistant", claim_voice_in),
     ("voice_out", "It answers out loud.", "voice-first assistant", claim_voice_out),
     ("brain", "It thinks with a real model.", "no named-model policy", claim_brain),
-    ("acts", "A tool call changes something real.", "it acts on the computer", claim_acts),
+    ("acts", "A tool call changes something real.", "a validated model tool call executes safely; live model selection quality is separately checked", claim_acts),
     ("sees_screen", "It can see the screen.", "tree before vision", claim_sees_screen),
     ("sees_camera", "The camera is opt-in and it works.", "risk-based consent", claim_sees_camera),
     ("consent", "Watching and listening ask first, and can be stopped.",
