@@ -230,46 +230,55 @@ async def _synthesize_virtual_phrase(tts) -> bytes:
     return b"".join(chunks)
 
 
-def _select_virtual_audio_devices(sd):
-    """Select PulseAudio input/output, never ALSA's unrelated generic default."""
-    devices = sd.query_devices()
-    hostapis = sd.query_hostapis()
+def _pulse_device_catalog(devices, hostapis) -> str:
+    hostapi_names = [str(api.get("name", "unknown")) for api in hostapis]
+    device_names = [
+        f"{index}:{device.get('name', 'unknown')} (hostapi={device.get('hostapi')})"
+        for index, device in enumerate(devices)
+    ]
+    return f"hostapis={hostapi_names}; devices={device_names}"
+
+
+def _pulse_device_candidates(devices, hostapis):
     pulse_apis = {
         index for index, api in enumerate(hostapis)
         if "pulse" in str(api.get("name", "")).casefold()
     }
     if pulse_apis:
-        candidates = [
+        return [
             (index, device) for index, device in enumerate(devices)
             if int(device.get("hostapi", -1)) in pulse_apis
         ]
-    else:
-        candidates = [
-            (index, device) for index, device in enumerate(devices)
-            if "pulse" in str(device.get("name", "")).casefold()
-        ]
+    return [
+        (index, device) for index, device in enumerate(devices)
+        if "pulse" in str(device.get("name", "")).casefold()
+    ]
 
+
+def _pulse_device_pair(devices, hostapis, candidates):
     inputs = [(index, device) for index, device in candidates
               if int(device.get("max_input_channels") or 0) > 0]
     outputs = [(index, device) for index, device in candidates
                if int(device.get("max_output_channels") or 0) > 0]
     if not inputs or not outputs:
-        hostapi_names = [str(api.get("name", "unknown")) for api in hostapis]
-        device_names = [
-            f"{index}:{device.get('name', 'unknown')} (hostapi={device.get('hostapi')})"
-            for index, device in enumerate(devices)
-        ]
         raise RuntimeError(
             "PortAudio has no PulseAudio input/output; "
-            f"hostapis={hostapi_names}; devices={device_names}"
+            + _pulse_device_catalog(devices, hostapis)
         )
-
     monitor = next(
         ((index, device) for index, device in inputs
          if "monitor" in str(device.get("name", "")).casefold()),
         inputs[0],
     )
     return monitor[0], outputs[0][0], monitor[1], outputs[0][1]
+
+
+def _select_virtual_audio_devices(sd):
+    """Select PulseAudio input/output, never ALSA's unrelated generic default."""
+    devices = sd.query_devices()
+    hostapis = sd.query_hostapis()
+    candidates = _pulse_device_candidates(devices, hostapis)
+    return _pulse_device_pair(devices, hostapis, candidates)
 
 
 def _capture_virtual_audio(sd, np, samples, sample_rate: int):
