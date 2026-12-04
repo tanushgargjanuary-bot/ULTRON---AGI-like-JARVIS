@@ -47,19 +47,40 @@ The launcher:
 Requirements:
 
 - A running graphical session (X11 or Wayland).
-- PortAudio only if you want microphone/speaker input and output. On Arch/Omarchy: `sudo pacman -S portaudio`.
-- A supported Python interpreter already installed. The launcher does not install system packages or use `sudo`.
+- A supported 64-bit Python 3.11–3.13 interpreter with venv support.
+- System packages are optional and distro-specific. The launcher never installs them or uses sudo.
+- Run the read-only compatibility diagnostic with: `bash scripts/linux_compat.sh`.
 
-Audio is loaded only when microphone or speaker streams open. Text/UI startup does not require PortAudio; install it later if audio capture or playback reports that the system library is missing.
+### Debian / Ubuntu
 
-Optional semantic desktop automation (Arch/Omarchy):
+Install the venv module for the interpreter you selected. `python3-venv` tracks the distro default; a non-default interpreter may need its matching `python3.X-venv` package.
 
 ```bash
+sudo apt install python3-venv
+# Optional audio runtime:
+sudo apt install libportaudio2
+# Optional semantic desktop automation:
+sudo apt install python3-pyatspi at-spi2-core
+python scripts/verify_atspi.py
+```
+
+### Arch / Omarchy
+
+Arch's rolling system Python can be newer than ULTRON's supported 3.11–3.13 range. Do not downgrade the system interpreter. Install a separate supported interpreter (for example, `uv python install 3.13` if uv is already installed); `run.sh` checks existing uv-managed interpreters and never downloads one.
+
+```bash
+# Optional audio runtime:
+sudo pacman -S portaudio
+# Optional semantic desktop automation:
 sudo pacman -S python-atspi at-spi2-core
 python scripts/verify_atspi.py
 ```
 
-The adapter keeps the distro's `python-atspi` binding in a local worker when it is not ABI-compatible with ULTRON's isolated venv. It forwards only desktop-session variables, not provider API keys. See the [Arch `python-atspi` package](https://archlinux.org/packages/extra/any/python-atspi/).
+The AT-SPI adapter keeps the distro's Python binding in a local worker when it is not ABI-compatible with ULTRON's isolated venv. It forwards only desktop-session variables, not provider API keys.
+
+Audio is loaded only when microphone or speaker streams open. Text/UI startup does not require PortAudio; install it later if audio capture or playback reports that the system library is missing.
+
+The diagnostic detects Debian-family and Arch-family systems, reports Python/venv, PortAudio, PyAT-SPI, D-Bus and display-session state, and prints optional package names. It is read-only: it never invokes a package manager, installs dependencies, downloads code or modifies system files.
 
 **Status: preview launcher; not owner-machine verified.** This does not prove microphone/speaker behavior, camera capture, Omarchy/Wayland accessibility, desktop actions, or display scaling. The optional native Linux AT-SPI adapter is included in this prototype candidate; the actual Omarchy/Wayland application tree and semantic actions still need owner-machine proof.
 

@@ -126,6 +126,12 @@ class RunShTests(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("Unknown option", done.stderr)
 
+    def test_it_reuses_uv_managed_python_without_downloading_it(self):
+        text = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("uv python find", text)
+        self.assertNotIn("uv python install", text)
+        self.assertIn("scripts/linux_compat.sh", text)
+
     def test_it_cannot_install_system_packages_or_download_code(self):
         text = self.SCRIPT.read_text(encoding="utf-8")
         for forbidden in ("sudo", "pacman", "apt-get", "dnf", "zypper",
@@ -290,6 +296,57 @@ class EntryPointTests(unittest.TestCase):
         bootstrap.configure_console()  # must not raise on any stream shape
         with mock.patch.object(sys, "stdout", object()):
             bootstrap.configure_console()
+
+
+class LinuxCompatTests(unittest.TestCase):
+    SCRIPT = ROOT / "scripts" / "linux_compat.sh"
+
+    def _run_diagnostic(self, release_text, manager_name, guidance):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            release = root / "os-release"
+            release.write_text(release_text, encoding="utf-8")
+            fake_bin = root / "bin"
+            fake_bin.mkdir()
+            marker = root / "package-manager-was-run"
+            fake_manager = fake_bin / manager_name
+            fake_manager.write_text(
+                "#!/bin/sh\nprintf called > " + str(marker) + "\n",
+                encoding="utf-8",
+            )
+            fake_manager.chmod(0o755)
+            env = os.environ.copy()
+            env["PATH"] = str(fake_bin) + os.pathsep + env.get("PATH", "")
+            env["ULTRON_PYTHON"] = sys.executable
+            result = subprocess.run(
+                ["bash", str(self.SCRIPT), "--feature", "all",
+                 "--os-release", str(release)],
+                capture_output=True, text=True, env=env, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(guidance, result.stdout)
+            self.assertIn("No package manager", result.stdout)
+            self.assertFalse(marker.exists(), "diagnostics must not execute package managers")
+            self.assertIn(manager_name, result.stdout)
+
+    def test_debian_package_guidance_is_read_only(self):
+        self._run_diagnostic(
+            'ID=debian\nID_LIKE=debian\nPRETTY_NAME="Debian GNU/Linux"\n',
+            "apt-get", "apt install python3-pyatspi at-spi2-core",
+        )
+
+    def test_arch_and_omarchy_guidance_is_read_only(self):
+        self._run_diagnostic(
+            'ID=omarchy\nID_LIKE=arch\nPRETTY_NAME="Omarchy Linux"\n',
+            "pacman", "pacman -S python-atspi at-spi2-core",
+        )
+
+    def test_helper_shell_syntax(self):
+        for path in (self.SCRIPT, ROOT / "run.sh"):
+            result = subprocess.run(
+                ["bash", "-n", str(path)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
 
 
 class SkipBrowsersTests(unittest.TestCase):

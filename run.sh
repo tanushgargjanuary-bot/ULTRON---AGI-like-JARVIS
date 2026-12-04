@@ -57,14 +57,28 @@ else
     fi
   done
 
+  # Reuse an already-installed uv-managed interpreter on rolling Arch systems.
+  # Never download a runtime or replace the system Python from this launcher.
+  if [[ -z "$python_exe" ]] && command -v uv >/dev/null 2>&1; then
+    for version in 3.13 3.12 3.11; do
+      candidate="$(uv python find "$version" 2>/dev/null || true)"
+      if [[ -n "$candidate" ]] && supported_python "$candidate"; then
+        python_exe="$candidate"
+        break
+      fi
+    done
+  fi
+
   if [[ -z "$python_exe" ]]; then
     printf 'ULTRON needs Python 3.11, 3.12 or 3.13.\nInstall one, then run bash run.sh again.\n' >&2
+    bash "$ROOT/scripts/linux_compat.sh" --feature python || true
     exit 1
   fi
 
   printf 'Creating the private Python environment with %s\n' "$python_exe"
   if ! "$python_exe" -m venv "$ROOT/.venv"; then
     printf 'Could not create .venv. Check that your Python installation includes venv support.\n' >&2
+    bash "$ROOT/scripts/linux_compat.sh" --feature python --python "$python_exe" || true
     exit 1
   fi
   venv_python="$ROOT/.venv/bin/python"
