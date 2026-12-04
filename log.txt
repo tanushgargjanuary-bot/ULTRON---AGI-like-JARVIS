@@ -4032,3 +4032,13 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - Updated DECISIONS.md, WORKING-PHILOSOPHY.md, AGENTS.md, docs/MAINTAINERS.md and docs/INSTALL.md to define the exact exception and prohibit other launchers.
   - Added tests for Bash syntax, help, invalid options, bootstrap delegation, prohibited package/network commands and policy documentation.
   - Hosted fast/full CI for the final head is pending. No owner-machine Omarchy launch is claimed.
+
+
+=== 2026-12-04 — cross-platform Chromium proof integrated ===
+  - Ported the isolated Playwright/Chromium proof from PR #85 into PR #79's prototype candidate.
+  - Added Linux and Windows jobs to verify.yml; both require proof_gate.py --only browser to return a PROVEN verdict.
+  - Updated claim_browser to run the real browser verifier against a generated local page with a 120-second timeout.
+  - Added positive/negative browser-claim tests and workflow-contract tests for both OS jobs.
+  - No live website, user browser profile, credentials or visible browser is used.
+  - Dedicated browser evidence remains separate from the full 37-claim proof-gate totals.
+  - Exact-head fast, Reviewdog, Linux/Windows and Chromium jobs are pending.
