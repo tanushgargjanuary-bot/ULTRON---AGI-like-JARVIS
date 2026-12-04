@@ -1445,8 +1445,9 @@ def claim_ui(c: Claim) -> None:
     """The window renders and visible text passes baseline readability checks."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     try:
-        import ui
         from PyQt6.QtWidgets import QApplication
+
+        import ui
     except Exception as exc:
         return c.skip("Qt", f"{type(exc).__name__}: {exc}")
     app = QApplication.instance() or QApplication([])
