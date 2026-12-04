@@ -65,7 +65,7 @@ def _name(control: Any) -> str:
     return str(value or "")[:240]
 
 
-def _state(control: Any, module: Any, name: str, default: bool) -> bool:
+def _state(control: Any, module: Any, name: str, default: bool | None) -> bool | None:
     constant = getattr(module, name, None)
     if constant is None:
         return default
@@ -132,10 +132,11 @@ def _visible_windows(desktop: Any, module: Any, wanted: str) -> list[tuple[bool,
             title = _name(window)
             if wanted and wanted not in title.casefold() and wanted not in app_name:
                 continue
-            active = _state(window, module, "STATE_ACTIVE", False)
-            visible = (_state(window, module, "STATE_SHOWING", True)
-                       and _state(window, module, "STATE_VISIBLE", True))
-            if visible:
+            active = _state(window, module, "STATE_ACTIVE", False) is True
+            showing = _state(window, module, "STATE_SHOWING", None)
+            visible = _state(window, module, "STATE_VISIBLE", None)
+            # Missing state metadata is not evidence that a window is visible.
+            if showing is True and visible is True:
                 candidates.append((active, window))
     return candidates
 
@@ -231,11 +232,13 @@ class AtspiAdapter:
         counter[0] += 1
         role = _role(control)
         name = _name(control)
-        enabled = _state(control, module, "STATE_ENABLED", True)
-        visible = (_state(control, module, "STATE_SHOWING", True)
-                   and _state(control, module, "STATE_VISIBLE", True))
-        protected = _state(control, module, "STATE_PROTECTED", False)
-        sensitive = protected or "password" in role
+        enabled = _state(control, module, "STATE_ENABLED", None) is True
+        showing = _state(control, module, "STATE_SHOWING", None)
+        visible_state = _state(control, module, "STATE_VISIBLE", None)
+        visible = showing is True and visible_state is True
+        protected = _state(control, module, "STATE_PROTECTED", None)
+        # Unknown protection state is sensitive: do not read text or expose actions.
+        sensitive = protected is not False or "password" in role
 
         value = ""
         if not sensitive and role in {"entry", "text", "text field"}:
@@ -260,15 +263,19 @@ class AtspiAdapter:
         if depth > 0:
             count = int(_safe_call(control, "getChildCount", default=0) or 0)
             for index in range(max(0, count)):
+                if counter[0] >= MAX_WALK_NODES:
+                    break
                 child = _safe_call(control, "getChildAtIndex", index)
                 if child is None:
+                    # Failed child lookups also consume the traversal budget.
+                    counter[0] += 1
                     continue
                 node = self._build(child, module, depth - 1, counter)
                 if node is not None:
                     children.append(node)
 
         node_id = str(id(control))
-        actions = () if sensitive else _actions_for(control)
+        actions = () if sensitive or not enabled or not visible else _actions_for(control)
         node = Node(
             role=role, name=name, value=value, node_id=node_id,
             enabled=enabled, visible=visible, bounds=bounds,
@@ -337,9 +344,9 @@ class AtspiAdapter:
             return None
         try:
             module = self._module()
-            visible = (_state(control, module, "STATE_SHOWING", True)
-                       and _state(control, module, "STATE_VISIBLE", True))
-            enabled = _state(control, module, "STATE_ENABLED", True)
-            return visible, enabled
+            showing = _state(control, module, "STATE_SHOWING", None)
+            visible_state = _state(control, module, "STATE_VISIBLE", None)
+            enabled = _state(control, module, "STATE_ENABLED", None)
+            return showing is True and visible_state is True, enabled is True
         except Exception:
             return None
