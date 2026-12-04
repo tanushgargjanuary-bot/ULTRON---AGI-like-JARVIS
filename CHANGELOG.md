@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Cross-platform headless Chromium proof, 2026-12-04
+
+**What changed.** Ported PR #85's dedicated Linux and Windows browser jobs into the ULTRON prototype candidate. Each job installs Playwright + Chromium, runs `proof_gate.py --only browser`, and requires a `PROVEN` JSON verdict. The browser claim now launches Chromium against a generated local fixture and checks page load, text, click, typing and screenshot.
+
+**Safety.** No live website, user profile, credentials or visible browser is used. The main Linux/Windows regression jobs retain their lean dependency sets. Browser proof is reported separately from the 37-claim full proof-gate totals.
+
+
 ### Scoped Linux / Omarchy launcher exception, 2026-12-04
 
 **Decision.** The owner approved root `run.sh` as the sole, narrowly scoped exception to the no-new-launchers rule. It is a Linux/Omarchy preview entry point only. It delegates to the shared bootstrap and repository-local virtual environment; it does not install system packages, use `sudo`, or authorize any other launcher or installer. The Windows `run.bat` and `run.ps1` launchers remain unchanged.
