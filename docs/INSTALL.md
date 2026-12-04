@@ -45,10 +45,10 @@ The launcher:
 Requirements:
 
 - A running graphical session (X11 or Wayland).
-- The system PortAudio library. On Arch/Omarchy: `sudo pacman -S portaudio`.
+- PortAudio only if you want microphone/speaker input and output. On Arch/Omarchy: `sudo pacman -S portaudio`.
 - A supported Python interpreter already installed. The launcher does not install system packages or use `sudo`.
 
-The current Linux application path imports the audio backend at startup, so PortAudio is required even when you intend to use text first. The lazy-audio change is still a separate feature branch and is not included in this prototype branch yet.
+Audio is loaded only when microphone or speaker streams open. Text/UI startup does not require PortAudio; install it later if audio capture or playback reports that the system library is missing.
 
 **Status: preview launcher; not owner-machine verified.** This does not prove microphone/speaker behavior, camera capture, Omarchy/Wayland accessibility, desktop actions, or display scaling. The native Linux AT-SPI adapter is also still separate from this branch.
 
