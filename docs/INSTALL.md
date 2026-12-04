@@ -1,6 +1,6 @@
 # Installing Ultron
 
-Three ways, from easiest to most involved. Most people want the first one.
+Four ways, from easiest to most involved. Choose the launcher for your operating system.
 
 ---
 
@@ -10,7 +10,8 @@ Three entry points, and only one of them needs care.
 
 | How | Works? | What it does |
 |---|---|---|
-| Double-click **`run.bat`** | Yes, always | Finds a supported Python, builds `.venv` if needed, installs what is missing, starts the app. |
+| Double-click **`run.bat`** | Windows | Finds a supported Python, builds `.venv` if needed, installs what is missing, starts the app. |
+| **`bash ./run.sh`** | Linux preview | Finds Python 3.11–3.13, creates `.venv`, runs the shared bootstrap, then starts the app. |
 | **`.venv\Scripts\python.exe main.py`** | Yes | The same Python `run.bat` uses, without the checks. Fastest once the folder is set up. |
 | **`python main.py`** with any Python | Yes, once `.venv` exists | A guard notices the wrong interpreter or the missing packages and restarts the same command on `.venv\Scripts\python.exe`. If there is no `.venv`, it says so in two sentences instead of a traceback. |
 
@@ -22,6 +23,36 @@ The same rule applies to the repository's own scripts. Run them on the folder's 
 ```powershell
 .venv\Scripts\python.exe scripts\local_model.py check
 ```
+
+---
+
+## Linux / Omarchy (preview)
+
+From the repository folder:
+
+```bash
+bash ./run.sh --skip-browsers
+```
+
+The launcher:
+
+- Uses Python 3.11, 3.12 or 3.13.
+- Creates a private `.venv` inside the repository.
+- Preserves an unusable old environment instead of deleting it.
+- Runs the same dependency and startup checks as the Windows launchers.
+- Skips the optional browser download when `--skip-browsers` is set.
+
+Requirements:
+
+- A running graphical session (X11 or Wayland).
+- The system PortAudio library. On Arch/Omarchy: `sudo pacman -S portaudio`.
+- A supported Python interpreter already installed. The launcher does not install system packages or use `sudo`.
+
+The current Linux application path imports the audio backend at startup, so PortAudio is required even when you intend to use text first. The lazy-audio change is still a separate feature branch and is not included in this prototype branch yet.
+
+**Status: preview launcher; not owner-machine verified.** This does not prove microphone/speaker behavior, camera capture, Omarchy/Wayland accessibility, desktop actions, or display scaling. The native Linux AT-SPI adapter is also still separate from this branch.
+
+Use `bash ./run.sh --force-setup` to repeat dependency checks. Use `bash ./run.sh --help` to list options.
 
 ---
 
