@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import sys
 import unittest
-from unittest import mock
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -188,10 +188,12 @@ class HonestyTests(ToolTestCase):
         # is about.
         tool._ADAPTER = None
         tool._ADAPTER_REASON = "no bridge on this machine"
-        with mock.patch("core.ui_windows.available",
-                        return_value=(False, "no bridge on this machine")), \
-             mock.patch.object(tool, "_BROWSER_PAGE", None):
-            result = self.call(action="act", target="Save")
+        with patch("core.ui_windows.available",
+                        return_value=(False, "no bridge on this machine")):
+            with patch("core.ui_atspi.available",
+                            return_value=(False, "no bridge on this machine")):
+                with patch.object(tool, "_BROWSER_PAGE", None):
+                    result = self.call(action="act", target="Save")
         self.assertTrue(result.startswith("status=ask"))
         self.assertIn("cannot read", result)
         self.assertEqual(self.adapter.performed, [])
@@ -220,6 +222,59 @@ class HonestyTests(ToolTestCase):
         ref = next(part for part in first.split() if part.startswith("@"))
         result = self.call(action="drill", target=ref)
         self.assertIn("status=", result)
+
+
+class PlatformAdapterSelectionTests(unittest.TestCase):
+    def setUp(self):
+        tool._ADAPTER = None
+        tool._ADAPTER_REASON = ""
+        tool._BROWSER_PAGE = None
+        tool.reset_session()
+
+    def tearDown(self):
+        tool._ADAPTER = None
+        tool._ADAPTER_REASON = ""
+        tool._BROWSER_PAGE = None
+        tool.reset_session()
+
+    def test_linux_selects_atspi_when_the_binding_is_available(self):
+        fake = FakeAdapter(caps=("atspi",))
+        with patch.object(tool.platform, "system", return_value="Linux"):
+            with patch("core.ui_atspi.available", return_value=(True, "pyatspi")):
+                with patch("core.ui_atspi.AtspiAdapter", return_value=fake):
+                    self.assertIs(tool._adapter(), fake)
+        self.assertIn("AT-SPI", tool._ADAPTER_REASON)
+
+    def test_atspi_does_not_claim_a_keyboard_fallback(self):
+        fake = FakeAdapter(caps=("atspi",))
+        tool._ADAPTER = fake
+        context = tool._context(tool._session())
+        self.assertFalse(context.keyboard_ready)
+
+    def test_windows_still_selects_the_ui_automation_adapter(self):
+        fake = FakeAdapter(caps=("uia", "keyboard"))
+        with patch.object(tool.platform, "system", return_value="Windows"):
+            with patch("core.ui_windows.available", return_value=(True, "uiautomation")):
+                with patch("core.ui_windows.WindowsAdapter", return_value=fake):
+                    self.assertIs(tool._adapter(), fake)
+        self.assertIn("UI Automation", tool._ADAPTER_REASON)
+
+    def test_attached_browser_dom_takes_precedence_over_native_ui(self):
+        fake = FakeAdapter(caps=("dom", "keyboard"))
+        with patch.object(tool, "_BROWSER_PAGE", object()):
+            with patch("core.ui_browser.BrowserAdapter", return_value=fake):
+                self.assertIs(tool._adapter(), fake)
+        self.assertEqual(tool._ADAPTER_REASON, "browser DOM")
+
+    def test_changing_browser_page_invalidates_a_cached_native_adapter(self):
+        native = FakeAdapter(caps=("uia", "keyboard"))
+        browser = FakeAdapter(caps=("dom", "keyboard"))
+        tool._ADAPTER = native
+        tool._ADAPTER_REASON = "native"
+        with patch("core.ui_browser.BrowserAdapter", return_value=browser):
+            tool.set_browser_page(object())
+            self.assertIs(tool._adapter(), browser)
+
 
 
 if __name__ == "__main__":
