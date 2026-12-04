@@ -264,7 +264,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 140 modules, 38,751 lines
+## `tests/` — 140 modules, 38,774 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -391,7 +391,7 @@ edit the module docstring instead and run it again.
 | `test_triggers.py` | 277 | Every tool has a condition, the model reads it, and calls are counted. | test_triggers |
 | `test_tts_fallback.py` | 119 | TTS fallback tests: cloud/neural failures must not silence system speech. | — |
 | `test_ui_action.py` | 408 | tests/test_ui_action.py — acting on a ref, and refusing when you must not. | test_ui_action |
-| `test_ui_atspi.py` | 416 | The Linux AT-SPI adapter is optional, semantic and safe by default. | — |
+| `test_ui_atspi.py` | 439 | The Linux AT-SPI adapter is optional, semantic and safe by default. | — |
 | `test_ui_bridge.py` | 142 | The accessibility bridge must never advertise a backend it cannot drive. | — |
 | `test_ui_control_action.py` | 281 | tests/test_ui_control_action.py — the tool the model actually calls. | test_ui_control_action |
 | `test_ui_ladder.py` | 329 | tests/test_ui_ladder.py — the answer to "what if there is no button tree". | test_ui_ladder |
