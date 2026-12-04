@@ -8,11 +8,11 @@
 ### Prototype v0 — Linux desktop launch path (2026-12-04)
 
 - **Branch:** `prototype/omarchy-desktop-v0`, based on the capability-audit branch `bfjc/capability-audit-baseline` at `917b509ff43cdeef7f8cedb9441f410e697388a2`.
-- **Built:** root `run.sh` selects Python 3.11–3.13, creates a private `.venv`, preserves an incompatible old environment, checks X11/Wayland and PortAudio, and invokes the existing `scripts/bootstrap.py` before `main.py`. `--skip-browsers`, `--force-setup`, and `--help` are supported.
+- **Built:** root `run.sh` selects Python 3.11–3.13, creates a private `.venv`, preserves an incompatible old environment, checks X11/Wayland, and invokes the existing `scripts/bootstrap.py` before `main.py`. `--skip-browsers`, `--force-setup`, and `--help` are supported. PortAudio is optional at startup after the lazy-audio change; it is required only for microphone/speaker streams.
 - **Docs:** `docs/INSTALL.md` and `readme.md` now describe Linux/Omarchy as a preview path, not a supported/proven platform claim.
 - **Checks:** local `bash -n`, help output, and invalid-option checks passed. GitHub fast/full CI is pending. No full setup, app launch, audio capture, camera, Wayland accessibility, or desktop-control test was run.
-- **Known blocker:** current `main.py` imports `sounddevice` during startup. Linux needs system PortAudio until the lazy-audio change is integrated. PR #83 remains separate.
-- **Next:** verify this branch's CI; integrate the lazy-audio and Linux AT-SPI work into a coherent prototype candidate; then connect and acceptance-test one complete text/voice → model → plan → approval → tool → evidence → response workflow. Do not mark owner-machine capabilities proven from hosted CI.
+- **Integrated:** PR #83's lazy-audio code and import regression test are now ported into this PR #79 prototype candidate. The standalone PR #83 remains open and is not merged to `main`.
+- **Next:** verify the exact candidate head. Resolve Linux AT-SPI binding/venv compatibility before porting PR #81; the Arch `python-atspi` package is built for system Python, while ULTRON's launcher uses an isolated Python 3.11–3.13 venv. Then connect and acceptance-test one complete text/voice → model → plan → approval → tool → evidence → response workflow. Do not mark owner-machine capabilities proven from hosted CI.
 
 ### Current hosted verification
 
