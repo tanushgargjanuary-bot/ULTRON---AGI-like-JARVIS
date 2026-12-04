@@ -203,6 +203,13 @@ class SnapshotAndActionTests(unittest.TestCase):
     def test_app_filter_matches_the_application_name(self):
         self.assertEqual(self.adapter.snapshot("notes").name, "Notes")
 
+    def test_drill_resolves_public_snapshot_ref_to_native_control(self):
+        session = Session(self.adapter)
+        snapshot = session.observe()
+        search = snapshot.find("Search")
+        drilled = session.drill(search.ref)
+        self.assertEqual(drilled.root.name, "Search")
+
     def test_multiple_windows_without_active_state_are_not_guessed(self):
         first = FakeAccessible("frame", "One", states={"visible", "showing"})
         second = FakeAccessible("frame", "Two", states={"visible", "showing"})
