@@ -365,6 +365,8 @@ _ACTION_TARGETS = {
 def _set_text_value(control: Any, value: str) -> None:
     from core.ui_action import ui_error
 
+    if len(str(value or "")) > 4000:
+        raise ui_error("INVALID_ARGUMENT", "AT-SPI text value exceeds the 4000-character limit")
     editable = _query(control, "EditableText")
     if editable is None:
         raise ui_error("UNSUPPORTED_ACTION", "this control does not expose editable text")
