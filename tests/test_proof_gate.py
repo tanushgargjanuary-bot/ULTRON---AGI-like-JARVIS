@@ -27,13 +27,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
 
 
-def load():
-    spec = importlib.util.spec_from_file_location("proof_gate", SCRIPTS / "proof_gate.py")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 class BrowserProofTests(unittest.TestCase):
     def setUp(self):
         self.gate = load()
