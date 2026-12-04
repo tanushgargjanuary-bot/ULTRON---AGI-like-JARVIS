@@ -259,6 +259,16 @@ class AtspiAdapter:
                                counter)
             if root is None:
                 raise ui_error("NO_TREE", "the accessible window exposes no readable controls")
+            # Public refs are assigned by Snapshot.capture's depth-first order.
+            # Index the finished tree, not the raw AT-SPI walk: failed child
+            # lookups are omitted from the public tree and must not shift refs.
+            stack = [root]
+            index = 0
+            while stack:
+                node = stack.pop()
+                self._snapshot_refs[f"@{self._snapshot_id}:e{index}"] = str(node.node_id or "")
+                index += 1
+                stack.extend(reversed(node.children))
             return root
         except Exception as exc:
             if getattr(exc, "code", None):
@@ -302,8 +312,6 @@ class AtspiAdapter:
         children = self._build_children(control, module, depth, counter)
 
         node_id = str(id(control))
-        public_ref = f"@{self._snapshot_id}:e{counter[0] - 1}"
-        self._snapshot_refs[public_ref] = node_id
         actions = () if sensitive or not enabled or not visible else _actions_for(control)
         node = Node(
             role=role, name=name, value=value, node_id=node_id,
