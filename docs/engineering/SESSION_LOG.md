@@ -1791,3 +1791,19 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Still unproven on owner hardware.** Omarchy/Wayland AT-SPI with a real GTK application, microphone, speaker, camera, UI legibility at owner DPI, visible browser behavior and live-provider answer/tool-selection quality.
 
 **Next.** Run the approved launcher on Omarchy; verify AT-SPI against a real application; test physical audio and camera; then acceptance-test one complete text/voice → plan preview → approval → execution → evidence → response workflow.
+
+
+## 2026-12-04 — system design baseline
+
+**Goal.** Improve ULTRON's architecture without a risky wholesale rewrite.
+
+**Decision.** Keep a modular monolith with ports-and-adapters boundaries. Do not introduce microservices or move source files for appearance. Preserve the existing desktop process and optional sidecars.
+
+**Delivered.**
+- Added `docs/specifications/TARGET_SYSTEM_ARCHITECTURE.md`: system context, component ownership, canonical model-to-tool lifecycle, dependency rules, capability/execution contracts, state separation, threat boundaries, reliability requirements, native integration criteria, migration stages and definition of done.
+- Linked the target architecture from `ARCHITECTURE.md`, `docs/INDEX.md` and `docs/STRUCTURE.md`.
+- Added `tests/test_architecture_boundaries.py` to enforce that provider adapters do not depend on UI, tools, agent internals or persistence, and that the safety kernel does not depend on providers, capabilities or planners.
+
+**Scope.** This is an architecture baseline and enforceable first set of boundaries, not a claim that the full target gateway or all contracts already exist. Existing action/plugin/bridge entry points remain in place during staged migration.
+
+**Next.** Run the new fitness tests and full exact-head CI. Then inventory actual tool dispatch paths and consolidate them behind one typed descriptor/registry without weakening policy or breaking platform-specific loaders.
