@@ -98,6 +98,12 @@ class TheVerifyWorkflow(unittest.TestCase):
     def test_both_jobs_run_the_proof_gate(self):
         self.assertEqual(len(self.gates), 2, "one on Linux and one on Windows")
 
+    def test_headless_browser_proof_runs_on_linux_and_windows(self):
+        self.assertIn("browser:", self.text)
+        self.assertIn("browser-windows:", self.text)
+        self.assertIn("name: browser — headless Chromium proof (Windows)", self.text)
+        self.assertIn("name: Require browser claim to be PROVEN", self.text)
+
     def test_a_commit_on_main_is_never_cancelled_by_the_next(self):
         self.assertIn("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}", self.text)
         self.assertIn("github.ref == 'refs/heads/main' && github.sha || github.ref", self.text,
