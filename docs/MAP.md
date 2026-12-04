@@ -200,7 +200,7 @@ edit the module docstring instead and run it again.
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
-| `audio.py` | 188 | Sample rates, formats and the conversions between them. | test_background_loops, test_evolution_rubrics, test_health_center, test_live_config, test_mute_state, test_native_build_check, test_native_claims, test_native_watch, test_piper_download, test_routing_runtime, test_source_hygiene, test_suite_algorithms, test_suite_assistant, test_suite_providers, test_unified_undo, test_wake_word |
+| `audio.py` | 188 | Sample rates, formats and the conversions between them. | test_background_loops, test_evolution_rubrics, test_health_center, test_live_config, test_mute_state, test_native_build_check, test_native_claims, test_native_watch, test_piper_download, test_source_hygiene, test_suite_algorithms, test_suite_assistant, test_suite_providers, test_unified_undo, test_wake_word |
 | `base.py` | 362 | The contract every provider signs — and the only thing the rest of the app is | test_autonomy_upgrades, test_collect_install, test_cost_accounting, test_crash, test_decision_layers, test_lint_ratchet, test_live_config, test_live_transport, test_local_detector, test_mark_integration, test_metacog_service, test_migrate_legacy, test_repair_judgment, test_routing_runtime, test_shipping, test_suite_algorithms, test_suite_assistant, test_upstream_sync |
 | `connections.py` | 197 | providers/connections.py — one connection, reused, instead of one per call. | test_suite_providers, test_upstream_sync |
 | `engine_pipeline.py` | 1,363 | The second way to hold the conversation: speech in, a model, speech out. | test_audio_features, test_live_config, test_live_transport, test_routing_runtime, test_suite_assistant |
@@ -262,7 +262,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 138 modules, 38,241 lines
+## `tests/` — 139 modules, 38,281 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -331,6 +331,7 @@ edit the module docstring instead and run it again.
 | `test_local_fallback.py` | 346 | The rung after the last cloud model: Ollama on this machine. | — |
 | `test_local_model.py` | 317 | Offline checks for the local-model helper. | — |
 | `test_local_ocr.py` | 62 | Tests for on-device text reading from images. | — |
+| `test_main_import_without_audio.py` | 44 | Regression: importing the application must not initialize PortAudio. | — |
 | `test_map_claims.py` | 59 | `scripts/map.py` must not say "every module" under a list of modules that are not. | — |
 | `test_mark_integration.py` | 312 | Offline tests of actual MARK confirmation dispatch and the custom service. | — |
 | `test_mcp_client.py` | 616 | One adaptor instead of two hundred integrations. These tests talk to a real server. | — |
@@ -363,7 +364,7 @@ edit the module docstring instead and run it again.
 | `test_removed_features.py` | 144 | What the owner took out stays out. | — |
 | `test_repair_judgment.py` | 717 | Judgment gates, real file outcomes, fault injection and generated lifecycle tests. | — |
 | `test_routing.py` | 434 | Offline tests for provider routing and voice switching (core/routing.py). | — |
-| `test_routing_runtime.py` | 613 | Tests for provider routing at run time. | — |
+| `test_routing_runtime.py` | 609 | Tests for provider routing at run time. | — |
 | `test_runtime_files_ignored.py` | 213 | Every file the app can leave in the project folder is ignored by git, or this fails. | — |
 | `test_schedule_packs.py` | 354 | tests/test_schedule_packs.py — the queue, the packs, and the GitHub reminders. | test_schedule_packs |
 | `test_scroll_units.py` | 92 | `actions/computer_control.py` `_scroll`: "scroll down 3" is three wheel notches on every system. | — |
