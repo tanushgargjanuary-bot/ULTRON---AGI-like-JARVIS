@@ -41,7 +41,7 @@ PLUGIN = {
         "required": ["operation"],
     },
     "tier": "core",
-    "brief": "Workspace skills, reviewed preference insights/readiness checklists, verified files and bounded repairs.",
+    "brief": "Workspace skills, explicit plan preview/execution, reviewed preference insights, verified files and bounded repairs.",
 }
 
 

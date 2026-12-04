@@ -269,17 +269,19 @@ class Skills(Base):
 
 
 class ExplicitPlans(Base):
-    def _plan(self, operation, path="planned.txt", **extra):
-        return self.service.perform(operation, {
+    def _plan(self, operation, path="planned.txt", save_checkpoint=False):
+        payload = {
             "goal": "Create a small report file",
             "steps": [{
                 "tool_name": "write_file",
                 "description": "Write the report",
                 "tool_args": {"path": path, "content": "prototype report"},
                 "approval_recorded": True,
-                **extra,
             }],
-        })
+        }
+        if save_checkpoint:
+            payload["save_checkpoint"] = True
+        return self.service.perform(operation, payload)
 
     def test_preview_plan_does_not_execute_or_trust_prior_approval(self):
         result = self._plan("preview_plan")
