@@ -7,7 +7,7 @@ edit the module docstring instead and run it again.
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
-| `action_audit.py` | 26 | One after-action line: what risk tier applied, and what the tool reported. | test_action_audit |
+| `action_audit.py` | 26 | One after-action line: what risk tier applied, and what the tool reported. | test_action_audit, test_architecture_boundaries |
 | `action_loader.py` | 487 | Action discovery, validation, and dispatch — the built-in twin of plugin_loader. | test_edge_cases, test_leaf_reload, test_live_config, test_mcp_client, test_provider_schema, test_tool_contract, test_triggers |
 | `app_resolver.py` | 600 | core/app_resolver.py — turn "browser" into the application the user means. | test_app_resolver, test_edge_cases, test_evolve_script, test_fuzzy |
 | `appidentity.py` | 894 | core/appidentity.py — what applications this machine is running, and which of | test_app_resolver, test_suite_assistant, test_suite_providers |
@@ -26,12 +26,12 @@ edit the module docstring instead and run it again.
 | `bridges.py` | 385 | core/bridges.py — talking to big external tools without pretending to own them. | test_health_center, test_suite_providers |
 | `close_codes.py` | 87 | core/close_codes.py — reading a provider's close message without guessing. | test_provider_schema |
 | `code_checks.py` | 768 | What the coding agent knows about ANY project before it writes, and how it | test_removed_features |
-| `confirm.py` | 162 | core/confirm.py — a confirmation the model cannot forge. | test_ast_guardian_bypasses, test_boot_guard, test_gate_holds_input, test_mark_integration, test_memory_safety, test_mental, test_policy, test_prompt_editor, test_prompt_gate, test_runtime_files_ignored, test_self_change, test_self_modify_gate, test_suite_safety, test_ui_action |
+| `confirm.py` | 162 | core/confirm.py — a confirmation the model cannot forge. | test_architecture_boundaries, test_ast_guardian_bypasses, test_boot_guard, test_gate_holds_input, test_mark_integration, test_memory_safety, test_mental, test_policy, test_prompt_editor, test_prompt_gate, test_runtime_files_ignored, test_self_change, test_self_modify_gate, test_suite_safety, test_ui_action |
 | `conversation_context.py` | 39 | Bounded transcript carry-over for session changes that cannot resume server state. | test_conversation_context |
 | `cost_accounting.py` | 271 | Explicit-price token cost estimates; never guess provider prices. | test_cost_accounting |
 | `crash.py` | 466 | core/crash.py — a crash that leaves a record, instead of a window that vanishes. | test_bugfix_pass, test_child_output, test_crash, test_dispatch_smoke, test_edge_cases, test_launch_guard, test_memory_safety, test_native_watch, test_piper_download, test_provider_schema, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_selfimprove, test_tool_contract, test_verify_script, test_video_player, test_wake_word, test_web_platforms |
 | `curriculum.py` | 252 | core/curriculum.py — the eight subjects Ultron holds, from basics to advanced. | test_curriculum, test_mental |
-| `custom_gate.py` | 129 | Human-only, fail-closed action gate for both MARK voice engines. | test_display_text, test_gate_holds_input, test_mark_integration, test_policy |
+| `custom_gate.py` | 129 | Human-only, fail-closed action gate for both MARK voice engines. | test_architecture_boundaries, test_display_text, test_gate_holds_input, test_mark_integration, test_policy |
 | `digest.py` | 221 | core/digest.py — the daily digest: it tells you, and it does nothing else. | test_background_loops, test_crash, test_plugins_bundle, test_proof_gate, test_self_change, test_suite_assistant |
 | `display_text.py` | 93 | core/display_text.py — text that is shown to the owner for a decision, shown as it is. | test_display_text |
 | `echo.py` | 289 | Telling the user's voice apart from our own coming back through the speakers. | test_hybrid_ipc, test_live_transport, test_workflow_hygiene |
@@ -64,7 +64,7 @@ edit the module docstring instead and run it again.
 | `platform_support.py` | 175 | core/platform_support.py — what this particular machine can actually let the | — |
 | `platforms.py` | 134 | core/platforms.py — the other technical platforms, read-only and honest. | test_applescript_quoting, test_web_platforms |
 | `plugin_loader.py` | 407 | Plugin discovery, validation, collision detection, and dispatch. | test_dispatch_smoke, test_fast_gate_groups, test_leaf_reload, test_plugins_bundle, test_provider_schema, test_suite_safety, test_tool_contract |
-| `policy.py` | 480 | core/policy.py — risk tiers that decide whether an action needs a human. | test_action_audit, test_ast_guardian, test_ast_guardian_bypasses, test_bugfix_pass, test_fast_gate_groups, test_gate_holds_input, test_leaf_reload, test_local_detector, test_mcp_client, test_mental, test_policy, test_prompt_editor, test_prompt_gate, test_self_change, test_self_modify_gate, test_suite_assistant, test_suite_providers, test_suite_safety, test_tool_contract, test_update_releases, test_wallpaper_url |
+| `policy.py` | 480 | core/policy.py — risk tiers that decide whether an action needs a human. | test_action_audit, test_architecture_boundaries, test_ast_guardian, test_ast_guardian_bypasses, test_bugfix_pass, test_fast_gate_groups, test_gate_holds_input, test_leaf_reload, test_local_detector, test_mcp_client, test_mental, test_policy, test_prompt_editor, test_prompt_gate, test_self_change, test_self_modify_gate, test_suite_assistant, test_suite_providers, test_suite_safety, test_tool_contract, test_update_releases, test_wallpaper_url |
 | `process_watch.py` | 519 | core/process_watch.py — supervising the jobs Ultron did not start. | test_process_watch, test_sidecar |
 | `prompt_store.py` | 409 | The system prompt, as a thing the owner can read and the assistant can edit. | test_prompt_editor, test_prompt_gate |
 | `reconnect_policy.py` | 152 | core/reconnect_policy.py — why the session dropped, and what to do about it. | test_suite_providers |
@@ -107,7 +107,7 @@ edit the module docstring instead and run it again.
 | `autonomy_governor.py` | 122 | One shared, lock-protected session budget; never authorizes a tool. | test_autonomy_upgrades, test_decision_layers |
 | `brain.py` | 1,379 | Jarvis Brain - LLM reasoning, intent classification, and skill routing. | test_autonomy_upgrades, test_plan_state |
 | `compat.py` | 196 | Optional-dependency adapters; importing this module needs only Python. | test_autonomy_upgrades |
-| `decision.py` | 118 | Choose between candidate actions with arithmetic, not with a feeling. | test_decision_layers, test_display_text, test_gate_holds_input, test_glossary, test_launch_guard, test_local_detector, test_local_model, test_mcp_client, test_policy, test_removed_features, test_repair_judgment, test_self_modify_gate, test_suite_algorithms, test_suite_assistant, test_suite_safety, test_tool_contract, test_upstream_sync |
+| `decision.py` | 118 | Choose between candidate actions with arithmetic, not with a feeling. | test_architecture_boundaries, test_decision_layers, test_display_text, test_gate_holds_input, test_glossary, test_launch_guard, test_local_detector, test_local_model, test_mcp_client, test_policy, test_removed_features, test_repair_judgment, test_self_modify_gate, test_suite_algorithms, test_suite_assistant, test_suite_safety, test_tool_contract, test_upstream_sync |
 | `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
 | `failure_memory.py` | 175 | Bounded local incident signatures and cooldowns, not an authorization policy. | test_autonomy_upgrades |
 | `goal_verifier.py` | 147 | Deterministic, workspace-confined assertions; never executes project code. | test_autonomy_upgrades |
@@ -124,7 +124,7 @@ edit the module docstring instead and run it again.
 | `preflight.py` | 248 | Read-only preconditions, dependency-aware incidents and optimistic drift guards. | test_autonomy_upgrades |
 | `repair_adapter.py` | 429 | A bounded Python-shaped argument adapter language, NOT arbitrary Python exec. | test_autonomy_upgrades, test_repair_judgment, test_self_healing |
 | `repair_judgment.py` | 127 | Deterministic repair applicability, not model confidence or authorization. | test_repair_judgment |
-| `runtime.py` | 181 | Explicit execution boundaries for the native command center. | test_dispatch_smoke, test_health_center, test_repair_judgment, test_routing_runtime, test_self_healing, test_suite_providers |
+| `runtime.py` | 181 | Explicit execution boundaries for the native command center. | test_architecture_boundaries, test_dispatch_smoke, test_health_center, test_repair_judgment, test_routing_runtime, test_self_healing, test_suite_providers |
 | `schedule.py` | 153 | custom_jarvis/schedule.py — when to interrupt you, and when not to. | test_expression, test_schedule_packs, test_session_memory_search, test_suite_providers, test_upstream_sync |
 | `self_healing.py` | 531 | Bounded, evidence-driven repair orchestration and explicit provider escalation. | test_autonomy_upgrades, test_repair_judgment, test_self_healing |
 | `selfupdate.py` | 250 | custom_jarvis/selfupdate.py — update from GitHub without losing the session. | test_shipping |
@@ -145,7 +145,7 @@ edit the module docstring instead and run it again.
 | Module | Lines | What it is | Test |
 |---|---|---|---|
 | `crypto_ident.py` | 113 | crypto_ident — what is this string, and what is this file? | test_plugins_bundle, test_suite_safety |
-| `custom_jarvis.py` | 67 | Our extra evidence/repair capabilities, hosted inside the original MARK HUD. | test_autonomy_upgrades, test_bandit_weighted, test_child_output, test_decision_layers, test_dispatch_smoke, test_fast_gate_groups, test_health_center, test_local_fallback, test_mark_integration, test_mcp_client, test_metacog, test_metacog_service, test_plan_state, test_policy, test_repair_judgment, test_schedule_packs, test_self_healing, test_self_modify_gate, test_shipping, test_source_hygiene, test_suite_assistant, test_suite_safety, test_tool_contract, test_unified_undo, test_update_releases, test_upstream_sync, test_web_platforms |
+| `custom_jarvis.py` | 67 | Our extra evidence/repair capabilities, hosted inside the original MARK HUD. | test_architecture_boundaries, test_autonomy_upgrades, test_bandit_weighted, test_child_output, test_decision_layers, test_dispatch_smoke, test_fast_gate_groups, test_health_center, test_local_fallback, test_mark_integration, test_mcp_client, test_metacog, test_metacog_service, test_plan_state, test_policy, test_repair_judgment, test_schedule_packs, test_self_healing, test_self_modify_gate, test_shipping, test_source_hygiene, test_suite_assistant, test_suite_safety, test_tool_contract, test_unified_undo, test_update_releases, test_upstream_sync, test_web_platforms |
 | `dev_cron.py` | 140 | dev_cron — explain a cron expression in words, and say when it runs next. | test_plugins_bundle, test_suite_safety |
 | `dev_hash.py` | 70 | dev_hash — hashes, HMAC and base64, in one place. | test_plugins_bundle, test_suite_safety |
 | `dev_json.py` | 88 | dev_json — look at JSON properly instead of guessing. | test_plugins_bundle, test_suite_safety |
@@ -203,9 +203,9 @@ edit the module docstring instead and run it again.
 | Module | Lines | What it is | Test |
 |---|---|---|---|
 | `audio.py` | 188 | Sample rates, formats and the conversions between them. | test_background_loops, test_evolution_rubrics, test_health_center, test_live_config, test_mute_state, test_native_build_check, test_native_claims, test_native_watch, test_piper_download, test_source_hygiene, test_suite_algorithms, test_suite_assistant, test_suite_providers, test_unified_undo, test_wake_word |
-| `base.py` | 362 | The contract every provider signs — and the only thing the rest of the app is | test_autonomy_upgrades, test_collect_install, test_cost_accounting, test_crash, test_decision_layers, test_lint_ratchet, test_live_config, test_live_transport, test_local_detector, test_mark_integration, test_metacog_service, test_migrate_legacy, test_repair_judgment, test_routing_runtime, test_shipping, test_suite_algorithms, test_suite_assistant, test_upstream_sync |
+| `base.py` | 362 | The contract every provider signs — and the only thing the rest of the app is | test_architecture_boundaries, test_autonomy_upgrades, test_collect_install, test_cost_accounting, test_crash, test_decision_layers, test_lint_ratchet, test_live_config, test_live_transport, test_local_detector, test_mark_integration, test_metacog_service, test_migrate_legacy, test_repair_judgment, test_routing_runtime, test_shipping, test_suite_algorithms, test_suite_assistant, test_upstream_sync |
 | `connections.py` | 197 | providers/connections.py — one connection, reused, instead of one per call. | test_suite_providers, test_upstream_sync |
-| `engine_pipeline.py` | 1,363 | The second way to hold the conversation: speech in, a model, speech out. | test_audio_features, test_live_config, test_live_transport, test_routing_runtime, test_suite_assistant |
+| `engine_pipeline.py` | 1,363 | The second way to hold the conversation: speech in, a model, speech out. | test_architecture_boundaries, test_audio_features, test_live_config, test_live_transport, test_routing_runtime, test_suite_assistant |
 | `llm_openai.py` | 826 | One file, every OpenAI-compatible endpoint — local servers and hosted APIs alike. | test_bugfix_pass, test_edge_cases, test_routing_runtime, test_suite_providers |
 | `registry.py` | 203 | Discovery and configuration for the providers folder. | test_app_resolver, test_autonomy_upgrades, test_dispatch_smoke, test_edge_cases, test_live_config, test_live_transport, test_mark_integration, test_mcp_client, test_mental, test_plugins_bundle, test_providers_panel_reports, test_repair_judgment, test_schedule_packs, test_suite_safety, test_tool_contract, test_triggers, test_unified_undo, test_upstream_sync, test_web_platforms |
 | `schema.py` | 458 | Tool declarations, translated — and trimmed to what a small model can hold. | test_edge_cases, test_hybrid_ipc, test_live_config, test_mcp_client, test_prompt_gate, test_provider_schema, test_repair_judgment, test_self_modify_gate, test_tool_contract |
@@ -221,7 +221,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 40 modules, 12,200 lines
+## `scripts/` — 40 modules, 12,249 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -232,15 +232,15 @@ edit the module docstring instead and run it again.
 | `bench_hybrid.py` | 190 | scripts/bench_hybrid.py — what a faster language buys, measured, not argued. | — |
 | `bench_sidecar.py` | 161 | scripts/bench_sidecar.py — is the Go sidecar actually smaller and faster? | — |
 | `bench_startup.py` | 222 | scripts/bench_startup.py — what the launch actually costs, measured. | test_suite_providers |
-| `bootstrap.py` | 386 | Local setup for the Ultron launcher — everything lands inside .venv. | test_boot_guard, test_bootstrap, test_check_install, test_dependency_policy, test_launchers |
+| `bootstrap.py` | 386 | Local setup for the Ultron launcher — everything lands inside .venv. | test_boot_guard, test_bootstrap, test_check_install, test_dependency_policy, test_launchers, test_linux_launcher |
 | `branch_report.py` | 129 | Which branches exist, where each one points, and which names are the same commit. | test_branch_report |
 | `check_install.py` | 93 | Is everything in requirements.txt really installed in this environment? | test_check_install, test_dependency_policy |
 | `check_mutations.py` | 224 | Targeted seeded mutation checks; not a comprehensive mutation score. | — |
 | `collect_install.py` | 444 | scripts/collect_install.py — find the DATA in an install folder, and prove it. | test_collect_install, test_launchers |
 | `deep_scan.py` | 543 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
 | `evolve.py` | 265 | scripts/evolve.py — the missing engine for core/selfimprove.py. | test_evolve_script, test_runtime_files_ignored |
-| `fake_provider.py` | 323 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
-| `fast_verify.py` | 385 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
+| `fake_provider.py` | 340 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
+| `fast_verify.py` | 384 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
 | `github_awesome_miner.py` | 438 | scripts/github_awesome_miner.py — Miner and curation engine for @GithubAwesome videos. | — |
 | `inventory_data.py` | 233 | scripts/inventory_data.py — what data does this install actually hold? | test_suite_algorithms |
 | `lint_ratchet.py` | 247 | Lint ratchet: a change may not leave a file with MORE findings of the gate's ruff rules than it | test_lint_ratchet |
@@ -250,7 +250,7 @@ edit the module docstring instead and run it again.
 | `migrate_legacy.py` | 290 | scripts/migrate_legacy.py — carry a previous install's data into Ultron. | test_migrate_legacy |
 | `pr_readiness.py` | 256 | Audit one PR's promotion readiness; never merge or guess. | test_pr_readiness |
 | `profile_turn.py` | 254 | scripts/profile_turn.py — where the Python actually goes in one exchange. | — |
-| `proof_gate.py` | 2,513 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
+| `proof_gate.py` | 2,546 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
 | `readme_demo.py` | 72 | Deterministic, offline README tour recorded with asciinema. | — |
 | `render_asciinema_gif.py` | 135 | Render an asciinema v2 cast to a small terminal-window GIF. | — |
 | `run_test_shard.py` | 79 | Run one deterministic, module-isolated shard of the unittest suite. | test_test_sharding |
@@ -266,7 +266,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 142 modules, 39,331 lines
+## `tests/` — 144 modules, 39,510 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -277,6 +277,7 @@ edit the module docstring instead and run it again.
 | `test_agent_workspace.py` | 26 | Tests for the read-only agent workspace report helpers. | — |
 | `test_app_resolver.py` | 213 | Offline tests for capability-based application resolution (core/app_resolver.py) | — |
 | `test_applescript_quoting.py` | 164 | Model-supplied text must not be able to leave an AppleScript string (macOS paths). | — |
+| `test_architecture_boundaries.py` | 82 | Architecture fitness tests for dependency direction. | — |
 | `test_ast_guardian.py` | 47 | The AST guardian: what it approves, and every way code has tried to get past it. | — |
 | `test_ast_guardian_bypasses.py` | 296 | The AST guardian against renaming, building a name out of pieces, and odd paths. | — |
 | `test_atomic_file.py` | 76 | `core.atomic_file.replace_with_retry`: the loop both stores share. | — |
@@ -286,7 +287,7 @@ edit the module docstring instead and run it again.
 | `test_background_loops.py` | 142 | The daily digest and the process watcher must start on every machine. | test_wake_word |
 | `test_bandit_weighted.py` | 111 | Regression tests for fractional bandit evidence and decayed strategy replay. | — |
 | `test_boot_guard.py` | 739 | A change Ultron made to its own code has to survive a start, or it is put back. | — |
-| `test_bootstrap.py` | 375 | tests/test_bootstrap.py — the double-click path. | test_bootstrap, test_suite_safety |
+| `test_bootstrap.py` | 318 | tests/test_bootstrap.py — the double-click path. | test_bootstrap, test_suite_safety |
 | `test_branch_report.py` | 53 | Tests for the branch report: parsing, grouping, and the shallow-clone note. | — |
 | `test_bugfix_pass.py` | 633 | tests/test_bugfix_pass.py — defects found by reading the code, not by looking. | test_bugfix_pass |
 | `test_capability_guide.py` | 97 | Routing checks for the capability guide. | — |
@@ -330,6 +331,7 @@ edit the module docstring instead and run it again.
 | `test_leaf_generations.py` | 153 | Generation swaps happen between sessions and retain a reversible predecessor. | — |
 | `test_leaf_reload.py` | 122 | The leaf loaders can build fresh registries without touching core modules. | — |
 | `test_lint_ratchet.py` | 353 | `scripts/lint_ratchet.py`: the fast gate's lint step, compared with the base instead of with zero. | — |
+| `test_linux_launcher.py` | 139 | Regression tests for the sole approved Linux/Omarchy preview launcher. | — |
 | `test_live_config.py` | 402 | tests/test_live_config.py — can a session actually be configured, and does the | test_live_config |
 | `test_live_transport.py` | 286 | tests/test_live_transport.py — the provider path over a real socket. | test_live_transport |
 | `test_local_detector.py` | 146 | Tests for the bounded, read-only local model inventory. | — |
@@ -361,7 +363,7 @@ edit the module docstring instead and run it again.
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
-| `test_proof_gate.py` | 343 | The proof gate's verdicts must not be able to round up. | — |
+| `test_proof_gate.py` | 358 | The proof gate's verdicts must not be able to round up. | — |
 | `test_provider_schema.py` | 239 | tests/test_provider_schema.py — the exact list the provider is handed. | test_provider_schema |
 | `test_providers_panel_reports.py` | 321 | tests/test_providers_panel_reports.py — what a worker thread of the provider panel reports must reach the panel, and must not touch Qt. | test_providers_panel_reports |
 | `test_providers_panel_threads.py` | 293 | tests/test_providers_panel_threads.py — a settings panel that is gone must not be called by a thread that outlives it. | test_providers_panel_reports, test_providers_panel_threads |
