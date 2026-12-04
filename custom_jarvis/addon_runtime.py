@@ -44,6 +44,8 @@ INSPECTION_TOOLS = frozenset(
         "search_text",
         "measure_code",
         "decide",
+        # Reads only aggregate local workflow patterns; never installs anything.
+        "meta_tool_opportunities",
         # Shipping has two halves. Looking is a read; publishing and
         # updating are not, so those two stay out of this set and ask.
         "ship_status",

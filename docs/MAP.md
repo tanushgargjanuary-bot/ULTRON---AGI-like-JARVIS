@@ -96,29 +96,30 @@ edit the module docstring instead and run it again.
 | `wake_word.py` | 253 | Local wake-word detection for JARVIS ("Hey Jarvis"). | test_wake_word |
 | `webapi.py` | 159 | core/webapi.py — one bounded, cached JSON reader for the public web. | test_schedule_packs, test_web_platforms |
 
-## `custom_jarvis/` — 37 modules, 14,673 lines
+## `custom_jarvis/` — 38 modules, 15,229 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
-| `addon_runtime.py` | 690 | Optional execution evidence layer; retains the existing approval boundary. | test_autonomy_upgrades, test_repair_judgment, test_shipping, test_unified_undo |
+| `addon_runtime.py` | 692 | Optional execution evidence layer; retains the existing approval boundary. | test_autonomy_upgrades, test_repair_judgment, test_shipping, test_unified_undo |
 | `addon_tools.py` | 539 | Additive, bounded inspection skills. No imports execute projects or install packages. | test_autonomy_upgrades |
 | `autonomy_governor.py` | 122 | One shared, lock-protected session budget; never authorizes a tool. | test_autonomy_upgrades, test_decision_layers |
 | `brain.py` | 1,379 | Jarvis Brain - LLM reasoning, intent classification, and skill routing. | test_autonomy_upgrades, test_plan_state |
 | `compat.py` | 196 | Optional-dependency adapters; importing this module needs only Python. | test_autonomy_upgrades |
 | `decision.py` | 118 | Choose between candidate actions with arithmetic, not with a feeling. | test_decision_layers, test_display_text, test_gate_holds_input, test_glossary, test_launch_guard, test_local_detector, test_local_model, test_mcp_client, test_policy, test_removed_features, test_repair_judgment, test_self_modify_gate, test_suite_algorithms, test_suite_assistant, test_suite_safety, test_tool_contract, test_upstream_sync |
-| `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
+| `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_meta_tool_radar, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
 | `failure_memory.py` | 175 | Bounded local incident signatures and cooldowns, not an authorization policy. | test_autonomy_upgrades |
 | `goal_verifier.py` | 147 | Deterministic, workspace-confined assertions; never executes project code. | test_autonomy_upgrades |
 | `health_center.py` | 421 | Persistent notices for detected failures, with safe background repair proposals. | test_health_center |
 | `hot_repair.py` | 664 | Versioned hot adapters: contract testing, atomic activation and safe rollback. | test_autonomy_upgrades, test_repair_judgment, test_self_healing |
-| `knowledge.py` | 350 | Local, transactional operational memory. Never executes learned content. | test_autonomy_upgrades, test_capability_guide, test_collect_install, test_repair_judgment, test_suite_algorithms, test_unified_undo |
+| `knowledge.py` | 468 | Local, transactional operational memory. Never executes learned content. | test_autonomy_upgrades, test_capability_guide, test_collect_install, test_meta_tool_radar, test_repair_judgment, test_suite_algorithms, test_unified_undo |
 | `local_fallback.py` | 396 | Prepare an explicitly approved, small local model as a temporary fallback. | test_child_output, test_gemini_resilience, test_local_fallback |
 | `mcp_client.py` | 743 | One client for every MCP server on this machine, instead of two hundred adaptors. | test_mcp_client |
+| `meta_tool_radar.py` | 229 | Find repeated tool workflows that can become safe, reusable meta-tool skills. | test_meta_tool_radar |
 | `metacog.py` | 497 | custom_jarvis/metacog.py — knowing what it knows, and learning how it learns. | test_autonomy_upgrades, test_bandit_weighted, test_decision_layers, test_metacog, test_metacog_service |
-| `metacog_tools.py` | 241 | custom_jarvis/metacog_tools.py — the metacognitive tools, as tools. | test_autonomy_upgrades |
+| `metacog_tools.py` | 404 | custom_jarvis/metacog_tools.py — the metacognitive tools, as tools. | test_autonomy_upgrades |
 | `pack_tools.py` | 89 | custom_jarvis/pack_tools.py — the handles that let Ultron extend itself. | test_schedule_packs |
 | `plan_state.py` | 319 | One plan on disk, so a restart does not lose the work. | test_autonomy_upgrades, test_metacog_service, test_plan_state |
-| `planner.py` | 920 | Open-Manus style Autonomous Planner & Orchestrator for Custom Jarvis. | test_autonomy_upgrades, test_metacog_service, test_plan_state, test_self_healing |
+| `planner.py` | 937 | Open-Manus style Autonomous Planner & Orchestrator for Custom Jarvis. | test_autonomy_upgrades, test_metacog_service, test_plan_state, test_self_healing |
 | `preflight.py` | 248 | Read-only preconditions, dependency-aware incidents and optimistic drift guards. | test_autonomy_upgrades |
 | `repair_adapter.py` | 429 | A bounded Python-shaped argument adapter language, NOT arbitrary Python exec. | test_autonomy_upgrades, test_repair_judgment, test_self_healing |
 | `repair_judgment.py` | 127 | Deterministic repair applicability, not model confidence or authorization. | test_repair_judgment |
@@ -126,24 +127,24 @@ edit the module docstring instead and run it again.
 | `schedule.py` | 153 | custom_jarvis/schedule.py — when to interrupt you, and when not to. | test_expression, test_schedule_packs, test_session_memory_search, test_suite_providers, test_upstream_sync |
 | `self_healing.py` | 531 | Bounded, evidence-driven repair orchestration and explicit provider escalation. | test_autonomy_upgrades, test_repair_judgment, test_self_healing |
 | `selfupdate.py` | 250 | custom_jarvis/selfupdate.py — update from GitHub without losing the session. | test_shipping |
-| `service.py` | 710 | MARK-hosted service: deterministic skills and evidence-scoped repair. | test_autonomy_upgrades, test_decision_layers, test_gemini_api_version, test_hud_fixes, test_mark_integration, test_metacog_service, test_schedule_packs, test_shipping, test_suite_assistant |
+| `service.py` | 737 | MARK-hosted service: deterministic skills and evidence-scoped repair. | test_autonomy_upgrades, test_decision_layers, test_gemini_api_version, test_hud_fixes, test_mark_integration, test_metacog_service, test_schedule_packs, test_shipping, test_suite_assistant |
 | `settings.py` | 17 | Isolated deterministic-engine defaults; MARK owns all provider configuration. | test_collect_install, test_config_safety, test_curriculum, test_file_controller_hardening, test_fuzzy, test_local_fallback, test_migrate_legacy, test_mute_state, test_persona_switch_settings, test_providers_panel_reports, test_providers_panel_threads, test_repair_judgment, test_routing_runtime, test_runtime_files_ignored, test_tool_usage_loop, test_triggers, test_ui_settings_writes, test_upstream_sync, test_verify_script |
 | `ship.py` | 431 | custom_jarvis/ship.py — sending the work to GitHub without sending a secret. | test_installer, test_readme, test_runtime_files_ignored, test_shipping |
 | `ship_tools.py` | 146 | custom_jarvis/ship_tools.py — the four handles for shipping and updating. | test_shipping |
 | `shortlist.py` | 132 | BM25 ranking: pick the few stored rules that match what was just said. | test_decision_layers |
-| `skillpacks.py` | 227 | custom_jarvis/skillpacks.py — Ultron writes new skills itself, as data. | test_schedule_packs |
-| `skills.py` | 585 | Auditable skill recipes: deterministic tool plans, never generated Python code. | test_agent_playbook, test_autonomy_upgrades, test_capability_guide, test_curriculum, test_glossary, test_mark_integration, test_metacog_service, test_schedule_packs, test_shipping, test_skill_docs |
+| `skillpacks.py` | 227 | custom_jarvis/skillpacks.py — Ultron writes new skills itself, as data. | test_meta_tool_radar, test_schedule_packs |
+| `skills.py` | 585 | Auditable skill recipes: deterministic tool plans, never generated Python code. | test_agent_playbook, test_autonomy_upgrades, test_capability_guide, test_curriculum, test_glossary, test_mark_integration, test_meta_tool_radar, test_metacog_service, test_schedule_packs, test_shipping, test_skill_docs |
 | `telemetry.py` | 105 | Notice when Ultron itself gets slower, without a threshold that goes stale. | test_decision_layers |
-| `tools.py` | 1,791 | Core tools for Custom Jarvis Desktop Agent. | test_autonomy_upgrades, test_edge_cases, test_live_config, test_live_transport, test_mcp_client, test_metacog_service, test_mute_state, test_personas, test_provider_schema, test_repair_judgment, test_routing_runtime, test_schedule_packs, test_self_modify_gate, test_shipping, test_suite_assistant, test_suite_safety, test_tool_contract, test_tool_usage_loop, test_triggers, test_unified_undo, test_upstream_sync, test_web_platforms |
+| `tools.py` | 1,791 | Core tools for Custom Jarvis Desktop Agent. | test_autonomy_upgrades, test_edge_cases, test_live_config, test_live_transport, test_mcp_client, test_meta_tool_radar, test_metacog_service, test_mute_state, test_personas, test_provider_schema, test_repair_judgment, test_routing_runtime, test_schedule_packs, test_self_modify_gate, test_shipping, test_suite_assistant, test_suite_safety, test_tool_contract, test_tool_usage_loop, test_triggers, test_unified_undo, test_upstream_sync, test_web_platforms |
 | `update_releases.py` | 262 | Validate signed release metadata before a future staged updater uses it. | test_update_releases |
-| `vision.py` | 139 | Optional OpenAI-compatible vision transport; disabled until explicitly configured. | test_autonomy_upgrades, test_edge_cases, test_live_config, test_live_transport, test_local_detector, test_native_claims, test_routing_runtime, test_ui_bridge, test_ui_ladder |
+| `vision.py` | 139 | Optional OpenAI-compatible vision transport; disabled until explicitly configured. | test_autonomy_upgrades, test_edge_cases, test_live_config, test_live_transport, test_local_detector, test_metacog_service, test_native_claims, test_routing_runtime, test_ui_bridge, test_ui_ladder |
 
 ## `plugins/` — 15 modules, 1,524 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
 | `crypto_ident.py` | 113 | crypto_ident — what is this string, and what is this file? | test_plugins_bundle, test_suite_safety |
-| `custom_jarvis.py` | 65 | Our extra evidence/repair capabilities, hosted inside the original MARK HUD. | test_autonomy_upgrades, test_bandit_weighted, test_child_output, test_decision_layers, test_dispatch_smoke, test_fast_gate_groups, test_health_center, test_local_fallback, test_mark_integration, test_mcp_client, test_metacog, test_metacog_service, test_plan_state, test_policy, test_repair_judgment, test_schedule_packs, test_self_healing, test_self_modify_gate, test_shipping, test_source_hygiene, test_suite_assistant, test_suite_safety, test_tool_contract, test_unified_undo, test_update_releases, test_upstream_sync, test_web_platforms |
+| `custom_jarvis.py` | 65 | Our extra evidence/repair capabilities, hosted inside the original MARK HUD. | test_autonomy_upgrades, test_bandit_weighted, test_child_output, test_decision_layers, test_dispatch_smoke, test_fast_gate_groups, test_health_center, test_local_fallback, test_mark_integration, test_mcp_client, test_meta_tool_radar, test_metacog, test_metacog_service, test_plan_state, test_policy, test_repair_judgment, test_schedule_packs, test_self_healing, test_self_modify_gate, test_shipping, test_source_hygiene, test_suite_assistant, test_suite_safety, test_tool_contract, test_unified_undo, test_update_releases, test_upstream_sync, test_web_platforms |
 | `dev_cron.py` | 140 | dev_cron — explain a cron expression in words, and say when it runs next. | test_plugins_bundle, test_suite_safety |
 | `dev_hash.py` | 70 | dev_hash — hashes, HMAC and base64, in one place. | test_plugins_bundle, test_suite_safety |
 | `dev_json.py` | 88 | dev_json — look at JSON properly instead of guessing. | test_plugins_bundle, test_suite_safety |
@@ -262,7 +263,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 138 modules, 38,184 lines
+## `tests/` — 139 modules, 38,564 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -337,8 +338,9 @@ edit the module docstring instead and run it again.
 | `test_memory_changes.py` | 116 | A fact that changed must leave a trace of what it was. | — |
 | `test_memory_safety.py` | 315 | What the user asked to be remembered must survive a crash, a bad file and a busy file. | — |
 | `test_mental.py` | 380 | The syllabus doing work: every citation true, every algorithm answering. | — |
+| `test_meta_tool_radar.py` | 231 | Tests for evidence-led, privacy-minimal meta-tool discovery and building. | — |
 | `test_metacog.py` | 280 | tests/test_metacog.py — knowing what it knows, and learning how it learns. | test_metacog, test_metacog_service |
-| `test_metacog_service.py` | 271 | tests/test_metacog_service.py — the metacognitive tools and skills, in the app. | test_metacog_service |
+| `test_metacog_service.py` | 420 | tests/test_metacog_service.py — the metacognitive tools and skills, in the app. | test_metacog_service |
 | `test_migrate_legacy.py` | 178 | Offline tests for scripts/migrate_legacy.py. | — |
 | `test_mute_state.py` | 324 | `actions/computer_settings.py`: "mute" means muted, "unmute" means not muted, and the answer says what was read back. | — |
 | `test_native_build_check.py` | 241 | The check that builds `native/ultron-core`, and what it is allowed to claim. | — |

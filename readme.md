@@ -15,7 +15,7 @@
 
 <p align="center">
   <strong>A voice-first, agentic desktop environment running natively on your personal computer.</strong><br/>
-  Real-time voice streaming • Autonomous computer control • Self-healing runtime • Isolated multi-agent tool execution
+  Real-time voice streaming • Autonomous computer control • Self-healing runtime • Evidence-led meta-tool discovery • Isolated multi-agent tool execution
 </p>
 
 </div>
@@ -163,6 +163,7 @@ python scripts/verify.py
 - [`docs/AGENT_MAINTENANCE.md`](docs/AGENT_MAINTENANCE.md) — Mandatory documentation and repository hygiene workflow
 - [`docs/AGENT_PLAYBOOK.md`](docs/AGENT_PLAYBOOK.md) — Step-by-step task, implementation, test, and review workflow
 - [`docs/TEST_AUTOMATION.md`](docs/TEST_AUTOMATION.md) — Fast branch-push tests, full Linux/Windows gates, and merge-check limits
+- [`docs/META_TOOL_RADAR.md`](docs/META_TOOL_RADAR.md) — Detect repeated workflows and build approval-gated read-only meta-tool recipes
 - [`docs/HEALTH_CENTER.md`](docs/HEALTH_CENTER.md) — Notices and background repairs
 - [`docs/SELF-CHANGE.md`](docs/SELF-CHANGE.md) — Guarded source changes
 - [`docs/UPDATE_ARCHITECTURE.md`](docs/UPDATE_ARCHITECTURE.md) — Private development/public promotion and update design

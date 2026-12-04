@@ -34,6 +34,7 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 |---|---|
 | [`CAPABILITIES.md`](CAPABILITIES.md) | Candidate capabilities that are designed but not necessarily built |
 | [`SKILLS.md`](SKILLS.md) | Skill recipes, the written `skills/*/SKILL.md` layer, bounded learning, and extension limits |
+| [`META_TOOL_RADAR.md`](META_TOOL_RADAR.md) | Evidence-led detection and approval-gated construction of reusable meta-tool recipes |
 | [`TOOL_SUGGESTIONS.md`](TOOL_SUGGESTIONS.md) | Tools considered, accepted, or refused, with reasons |
 | [`CURRICULUM.md`](CURRICULUM.md) | Subjects, syllabus sources, units, and reading paths |
 | [`MENTAL.md`](MENTAL.md) | Curriculum topics implemented as algorithms and their code locations |
