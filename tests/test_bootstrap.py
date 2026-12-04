@@ -298,6 +298,7 @@ class EntryPointTests(unittest.TestCase):
             bootstrap.configure_console()
 
 
+@unittest.skipIf(os.name == "nt", "Linux shell diagnostics are exercised in Linux CI")
 class LinuxCompatTests(unittest.TestCase):
     SCRIPT = ROOT / "scripts" / "linux_compat.sh"
 

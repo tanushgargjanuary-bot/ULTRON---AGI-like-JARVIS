@@ -1807,3 +1807,16 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Scope.** This is an architecture baseline and enforceable first set of boundaries, not a claim that the full target gateway or all contracts already exist. Existing action/plugin/bridge entry points remain in place during staged migration.
 
 **Next.** Run the new fitness tests and full exact-head CI. Then inventory actual tool dispatch paths and consolidate them behind one typed descriptor/registry without weakening policy or breaking platform-specific loaders.
+
+
+---
+
+## 2026-12-04 — Debian/Arch integration and Windows CI correction
+
+**Asked for.** Continue the ULTRON prototype toward the 90% milestone, using DEVKIT guidance and preserving owner decisions.
+
+**Built.** PR #90 was squash-merged into the PR #79 feature branch. The branch now contains read-only Debian/Ubuntu and Arch/Omarchy diagnostics, existing uv-managed Python discovery, Linux compatibility tests, installation guidance and the generated module map. A fresh full CI run exposed three Windows failures in Linux-only shell tests. Marked those tests to skip on Windows; Linux CI remains responsible for executing them.
+
+**Evidence before this correction.** On exact head `2fe64e29af9e981ef8c20c42c1e663ecccf55ac0`, fast gates passed, the Linux full suite passed with 27/37 proof claims PROVEN, and both dedicated Chromium jobs passed. The Windows full suite ran 1,622 tests and 1,000 stress scenarios but failed exactly three Bash-based Linux diagnostic tests; its proof gate did not run. Reviewdog passed. CodeFactor reported 1 major and 3 minor findings, not yet triaged. No local checkout was available for running `scripts/agent_workspace.py` or local tests; hosted CI is the verification path.
+
+**Next.** Verify the Windows skip correction on a new exact head. Then triage CodeFactor's four findings, rerun the full matrix, and close hosted-testable proof gaps without mislabeling owner hardware or live-provider tests. The 90% target is 67/74 OS-specific proof claims on one exact head.

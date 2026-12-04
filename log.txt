@@ -1,3 +1,27 @@
+=== 2026-12-04 — Debian/Arch compatibility integration and Windows CI fix ===
+
+DONE
+  - Squash-merged PR #90 into PR #79's feature branch; no merge to main.
+  - Recorded current exact-head CI: fast gates, Linux full suite and both Chromium jobs passed; Windows suite failed three Bash-dependent Linux compatibility tests.
+  - Marked Linux shell diagnostics to skip on Windows; Linux CI continues to execute them.
+  - Set a measurable 90% milestone: at least 67/74 OS-specific proof claims PROVEN on one exact head.
+  - Updated the current handoff, capability matrix and session records. Kept the previous 60/74 figure historical rather than reusing stale evidence.
+
+CHECKS
+  - Before correction, current head 2fe64e29af9e981ef8c20c42c1e663ecccf55ac0: fast gate PASS; Linux full suite PASS (27/37 proof claims); Windows suite FAIL (3 Linux-shell test failures, 1,622 tests run, 1,000 stress scenarios passed); Linux and Windows dedicated Chromium jobs PASS; Reviewdog PASS; CodeFactor FAIL (1 major, 3 minor).
+  - The Windows skip correction is committed next; its new CI result is pending.
+
+LIMITS
+  - No owner Omarchy/Wayland, physical audio/camera, visible desktop, owner DPI or live-provider quality proof.
+  - CodeFactor findings remain to triage. CodeRabbit review was skipped for manual review; Kilo review lacked credits.
+  - No merge to main.
+
+NEXT
+  - Confirm the Windows suite and proof gate pass on the corrected exact head.
+  - Triage CodeFactor's four findings.
+  - Close hosted-testable proof gaps toward 67/74 without counting simulations or stale results.
+  - Obtain owner-machine evidence for real hardware and Omarchy.
+
 === 2026-12-04 — breadth-first capability baseline and machine status slice ===
 
 DONE
