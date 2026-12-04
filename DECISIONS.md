@@ -61,11 +61,11 @@ new visual language need to be asked for, not assumed.
   claimed.
 - **Keep the workspace clean**: `log.txt` (the engineering log), `readme.md` (the guide),
   `HANDOFF.md` (state and takeover). One of each.
-- **One narrowly scoped launcher exception (approved 2026-12-04).** Root `run.sh` is
-  allowed only as the Linux/Omarchy preview entry point for this prototype. It must use the
-  shared `scripts/bootstrap.py`, a repository-local `.venv`, and the existing `main.py`; it
-  must not install system packages, use `sudo`, change credentials, or bypass existing
-  approvals and safety checks. This does not authorize any other launcher or installer.
+- **The sole exception (approved 2026-12-04) is the narrowly scoped root `run.sh`
+  Linux/Omarchy preview launcher.** It must use the shared `scripts/bootstrap.py`, a
+  repository-local `.venv`, and the existing `main.py`; it must not install system packages,
+  use `sudo`, change credentials, or bypass existing approvals and safety checks. This does
+  not authorize any other launcher or installer.
   `run.bat` and `run.ps1` remain unchanged and remain the Windows launchers.
 - **Don't ask about trivia.** A confirmation prompt for something reversible and obvious is
   friction, and it teaches you to click through the ones that matter.
