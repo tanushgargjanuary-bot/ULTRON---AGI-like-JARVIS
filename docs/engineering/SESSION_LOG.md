@@ -1769,3 +1769,18 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Not proven.** Exact-head CI is pending. A hosted headless browser does not prove interaction with the owner's visible browser profile or logged-in sessions.
 
 **Next.** Verify the exact branch head across fast checks, Reviewdog, full Linux/Windows suites and both dedicated Chromium jobs. Close PR #85 as superseded only after the combined candidate passes.
+
+
+## 2026-12-04 — Debian / Arch compatibility follow-up
+
+**Asked for.** Continue the Linux compatibility work across Debian-family and Arch-family distributions without modifying the host or replacing its system Python.
+
+**Built.** Added a read-only Bash diagnostic for Debian/Ubuntu and Arch/Omarchy. It reports Python/venv support, package-manager presence, PortAudio, PyAT-SPI, D-Bus and display-session state, with distro-specific optional package guidance. The Linux launcher now searches already-installed uv-managed Python 3.11–3.13 interpreters before failing and invokes the diagnostic on interpreter/venv failures.
+
+**Safety.** No package manager, network command, sudo or system installer is run by the diagnostic or launcher. The system Python is not downgraded or replaced. The diagnostic reads os-release without sourcing it.
+
+**Tests added.** Debian and Omarchy package guidance, package-manager non-execution using fake executables, and Bash syntax checks for both launcher scripts. The generated module/test map was refreshed from the actual runner output.
+
+**Not proven.** No real Debian host or owner-machine Omarchy run has been completed. Fast verification on the map-regenerated head is queued; the branch depends on PR #79 and is not merged.
+
+**Next.** Complete exact-head CI, then perform real-host checks on Debian and Omarchy before integrating this follow-up into the stabilized parent branch.

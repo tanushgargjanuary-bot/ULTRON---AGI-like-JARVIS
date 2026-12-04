@@ -1,4 +1,13 @@
 ## Current continuation point — 2026-12-04
+### Debian / Arch compatibility follow-up — 2026-12-04
+
+- **Branch:** `bfjc/debian-arch-compat`, based on PR #79 head `12b7cc5`. This is a dependent follow-up branch, not merged into `main`.
+- **Built:** `scripts/linux_compat.sh` detects Debian/Ubuntu and Arch/Omarchy, reports Python/venv, PortAudio, PyAT-SPI, D-Bus and display-session state, and prints distro-specific optional package names.
+- **Launcher:** `run.sh` reuses an already-installed uv-managed Python 3.11–3.13 interpreter when the distro system Python is outside the supported range. It does not download Python or alter the system interpreter. Failure paths invoke the read-only diagnostic.
+- **Tests:** Added Debian and Omarchy package-guidance tests, a fake package-manager non-execution check, and shell syntax checks. The generated module/test map was regenerated from the runner's actual `scripts/map.py --write` output.
+- **Not proven:** No real Debian VM or owner-machine Omarchy acceptance run has been performed. The branch remains dependent on PR #79 and is not a production merge candidate.
+- **Next:** Pass the exact-head fast gate, run on an actual Omarchy host and a Debian-family host, then port the follow-up onto the stabilized parent integration branch.
+
 
 **Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
 **Integration branch:** `main`

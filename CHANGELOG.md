@@ -15,6 +15,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Safety.** No live website, user profile, credentials or visible browser is used. The main Linux/Windows regression jobs retain their lean dependency sets. Browser proof is reported separately from the 37-claim full proof-gate totals.
 
 
+### Debian / Arch compatibility diagnostics, 2026-12-04
+
+**What changed.** Added read-only Debian/Ubuntu and Arch/Omarchy detection, optional package guidance for Python venv, PortAudio and AT-SPI, and a launcher fallback that discovers existing uv-managed Python 3.11–3.13 interpreters.
+
+**Safety.** The diagnostic does not source os-release, execute package managers, install dependencies, download runtimes or change system Python. The launcher only discovers existing interpreters.
+
+**Verification boundary.** Unit and shell checks are added. Real Debian and Omarchy host verification remains pending; this is a dependent follow-up branch, not a merged production capability.
+
+
 ### Scoped Linux / Omarchy launcher exception, 2026-12-04
 
 **Decision.** The owner approved root `run.sh` as the sole, narrowly scoped exception to the no-new-launchers rule. It is a Linux/Omarchy preview entry point only. It delegates to the shared bootstrap and repository-local virtual environment; it does not install system packages, use `sudo`, or authorize any other launcher or installer. The Windows `run.bat` and `run.ps1` launchers remain unchanged.

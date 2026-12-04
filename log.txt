@@ -4042,3 +4042,20 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - No live website, user browser profile, credentials or visible browser is used.
   - Dedicated browser evidence remains separate from the full 37-claim proof-gate totals.
   - Exact-head fast, Reviewdog, Linux/Windows and Chromium jobs are pending.
+
+
+=== 2026-12-04 — Debian / Arch compatibility diagnostics ===
+DONE
+  - Added scripts/linux_compat.sh: read-only Debian/Ubuntu and Arch/Omarchy detection with Python/venv, PortAudio, PyAT-SPI, D-Bus and display-session diagnostics.
+  - Added distro-specific optional package guidance without executing package managers or using sudo.
+  - Updated run.sh to discover already-installed uv-managed Python 3.11–3.13 interpreters before failing; no automatic runtime download or system Python replacement.
+  - Added tests for Debian and Omarchy package hints, fake package-manager non-execution and shell syntax.
+  - Regenerated docs/MAP.md from the actual runner output of scripts/map.py --write.
+
+CHECKS
+  - Fast gate on the first code head failed at the generated-map comparison; the exact runner-generated map was committed.
+  - A fresh fast branch check on the map-corrected head is queued. Do not claim exact-head CI success until it completes.
+
+REMAINING
+  - Run the compatibility diagnostic and launcher on a real Omarchy host and a Debian-family host.
+  - Integrate this dependent follow-up after PR #79 stabilizes; no merge to main is claimed.
