@@ -2139,13 +2139,17 @@ class JarvisLive:
         except Exception as e:
             # Audio is optional for text/UI sessions. A missing PortAudio
             # backend or microphone must not cancel the provider TaskGroup.
-            message = f"SYS: Microphone unavailable — audio input disabled: {type(e).__name__}: {e}"
-            print(f"[JARVIS] ⚠️  {message}")
-            try:
-                self.ui.write_log(message)
-            except Exception:
-                pass
+            self._report_audio_unavailable(e)
             return
+
+    def _report_audio_unavailable(self, error: Exception) -> None:
+        message = f"SYS: Microphone unavailable — audio input disabled: {type(error).__name__}: {error}"
+        print(f"[JARVIS] ⚠️  {message}")
+        try:
+            self.ui.write_log(message)
+        except Exception as log_error:
+            from core import failures
+            failures.note("audio.listen.log", log_error)
 
     async def _flush_pending_vision(self) -> bool:
         """Send a captured frame immediately after its tool response.
