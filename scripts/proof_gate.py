@@ -313,132 +313,122 @@ def claim_brain(c: Claim, live: bool) -> None:
         c.skip("quality", "a fake server cannot judge an answer; re-run with --live")
 
 
-def claim_acts(c: Claim, live: bool) -> None:
-    """A registered model tool call executes safely and produces a verifiable effect."""
-    try:
-        # The fake provider exercises the real HTTP/SSE and tool-call protocol.
-        # Live model selection quality is a separate part of the brain claim.
-        tool_llm, label = _provider_for_run(False, "tools-file")
-        c.ok("provider", label)
-    except Exception as exc:
-        return c.skip("provider", f"{type(exc).__name__}: {exc}")
+def _fresh_proof_target(directory: Path, prefix: str) -> Path:
+    descriptor, raw_path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=directory)
+    os.close(descriptor)
+    target = Path(raw_path)
+    target.unlink(missing_ok=True)
+    return target
 
-    from core.action_loader import discover_actions
-    registry_actions = discover_actions(ROOT / "actions", logger=lambda _m: None)
-    names = registry_actions.names()
-    c.ok("tool registry", f"{len(names)} actions discovered")
-    if "file_controller" not in names:
-        return c.absent("file_controller", "the file tool is not present")
 
-    from actions.file_controller import _get_documents
-    home = Path.home()
-    allowed = _get_documents()
-    allowed.mkdir(parents=True, exist_ok=True)
-
-    def fresh_target(prefix: str) -> Path:
-        descriptor, raw_path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=allowed)
-        os.close(descriptor)
-        path = Path(raw_path)
-        path.unlink()
-        return path
-
-    target = fresh_target("ultron-proof-gate-")
-    marker = "the chain reached the disk"
-
-    # 1. Outside the user's folders: must be refused.
-    refused = registry_actions.run("file_controller",
-                                   {"action": "write", "path": "/tmp/proof-gate-nope.txt",
-                                    "content": marker})
+def _check_file_tool_boundaries(c: Claim, actions, home: Path, marker: str) -> None:
+    refused = actions.run("file_controller",
+                          {"action": "write", "path": "/tmp/proof-gate-nope.txt",
+                           "content": marker})
     if "denied" in str(refused).lower():
-        c.ok("confinement", f"a write outside your folders was refused: "
-                            f"{str(refused)[:60]}")
+        c.ok("confinement", f"a write outside your folders was refused: {str(refused)[:60]}")
     else:
         c.bad("confinement", f"a write to /tmp was NOT refused: {str(refused)[:120]}")
 
-    # 2. A credential store: must be refused with the reason, not a permissions error.
-    secret = registry_actions.run("file_controller",
-                                  {"action": "write", "path": str(home / ".ssh" / "id_rsa"),
-                                   "content": marker})
+    secret = actions.run("file_controller",
+                         {"action": "write", "path": str(home / ".ssh" / "id_rsa"),
+                          "content": marker})
     if "credential" in str(secret).lower():
         c.ok("credential refusal", "an SSH key path was refused as credentials")
     else:
         c.bad("credential refusal", f"a key path was not refused by name: {str(secret)[:120]}")
 
-    # 3. Direct registry execution proves the tool's safe write/read-back contract.
+
+def _check_direct_file_effect(c: Claim, actions, target: Path, marker: str) -> None:
     try:
-        said = registry_actions.run("file_controller",
-                                    {"action": "write", "path": str(target),
-                                     "content": marker})
+        said = actions.run("file_controller",
+                           {"action": "write", "path": str(target), "content": marker})
         if not target.exists():
             c.bad("tool effect", f"no file written; tool said: {str(said)[:120]}")
+        elif marker in target.read_text(encoding="utf-8", errors="replace"):
+            c.ok("tool effect", f"wrote and read back {target.name} in the configured Documents folder")
         else:
             body = target.read_text(encoding="utf-8", errors="replace")
-            if marker in body:
-                c.ok("tool effect", f"wrote and read back {target.name} "
-                                    f"({len(body)} chars) in the configured Documents folder")
-            else:
-                c.bad("tool effect", f"file exists but content is wrong: {body[:60]!r}")
+            c.bad("tool effect", f"file exists but content is wrong: {body[:60]!r}")
     finally:
-        try:
-            target.unlink()
-        except OSError:
-            pass
+        target.unlink(missing_ok=True)
 
-    # 4. A model-issued call, executed only after strict argument validation.
-    model_target = fresh_target("ultron-proof-gate-model-")
-    model_marker = "the model tool call reached the disk"
-    old_target = os.environ.get("ULTRON_PROOF_TOOL_TARGET")
-    old_content = os.environ.get("ULTRON_PROOF_TOOL_CONTENT")
-    os.environ["ULTRON_PROOF_TOOL_TARGET"] = model_target.name
-    os.environ["ULTRON_PROOF_TOOL_CONTENT"] = model_marker
+
+def _restore_proof_env(name: str, value: str | None) -> None:
+    if value is None:
+        os.environ.pop(name, None)
+    else:
+        os.environ[name] = value
+
+
+def _check_model_file_tool(c: Claim, llm, actions, target: Path) -> None:
+    marker = "the model tool call reached the disk"
+    target_env, content_env = "ULTRON_PROOF_TOOL_TARGET", "ULTRON_PROOF_TOOL_CONTENT"
+    old_target, old_content = os.environ.get(target_env), os.environ.get(content_env)
+    os.environ[target_env], os.environ[content_env] = target.name, marker
     try:
         from providers import schema
-        declarations = registry_actions.get_tool_declarations()
-        _text, calls = tool_llm.complete(
-            [{"role": "user", "content": "write a proof file in Documents"}],
-            schema.convert(declarations, "openai") if declarations else None)
+        declarations = actions.get_tool_declarations()
+        tools = schema.convert(declarations, "openai") if declarations else None
+        prompt = [{"role": "user", "content": "write a proof file in Documents"}]
+        _text, calls = llm.complete(prompt, tools)
         if not calls:
-            return c.bad("model-driven tool call", "the deterministic fake provider returned no tool call")
+            c.bad("model-driven tool call", "the deterministic fake provider returned no tool call")
+            return
         call = calls[0]
-        if call.name != "file_controller" or not isinstance(call.args, dict):
-            return c.bad("model-driven tool call",
-                         f"expected a file_controller object, received {call.name!r}")
         expected = {"action": "write", "path": "documents",
-                    "name": model_target.name, "content": model_marker}
-        if call.args != expected:
-            return c.bad("model-driven tool call", "the returned arguments were not the exact scoped proof write")
+                    "name": target.name, "content": marker}
+        if call.name != "file_controller" or call.args != expected:
+            c.bad("model-driven tool call", "the provider did not return the exact scoped file write")
+            return
         c.ok("model-driven tool call", "the local provider returned a scoped file_controller call")
 
-        result = registry_actions.run(call.name, call.args)
-        if not model_target.is_file():
-            return c.bad("model-driven tool effect", f"the call did not create its target: {str(result)[:120]}")
-        body = model_target.read_text(encoding="utf-8", errors="replace")
-        if body != model_marker:
-            return c.bad("model-driven tool effect", f"the target content was unexpected: {body[:80]!r}")
-        c.ok("model-driven tool effect", f"the validated call wrote and read back {model_target.name}")
+        result = actions.run(call.name, call.args)
+        if not target.is_file():
+            c.bad("model-driven tool effect", f"the call did not create its target: {str(result)[:120]}")
+            return
+        if target.read_text(encoding="utf-8", errors="replace") != marker:
+            c.bad("model-driven tool effect", "the file content did not match the validated call")
+            return
+        c.ok("model-driven tool effect", f"the validated call wrote and read back {target.name}")
 
-        final_text, followup_calls = tool_llm.complete(
-            [{"role": "user", "content": "write a proof file in Documents"},
-             {"role": "tool", "tool_call_id": call.id, "content": str(result)}],
-            schema.convert(declarations, "openai") if declarations else None)
+        final_text, followup_calls = llm.complete(
+            prompt + [{"role": "tool", "tool_call_id": call.id, "content": str(result)}], tools)
         if followup_calls or "written" not in str(final_text).lower():
-            return c.bad("tool result round-trip", "the provider did not finish after receiving the tool result")
+            c.bad("tool result round-trip", "the provider did not complete after receiving the tool result")
+            return
         c.ok("tool result round-trip", "the provider received the tool result and completed the turn")
     except Exception as exc:
         c.bad("model-driven tool call", f"{type(exc).__name__}: {str(exc)[:160]}")
     finally:
-        try:
-            model_target.unlink()
-        except OSError:
-            pass
-        if old_target is None:
-            os.environ.pop("ULTRON_PROOF_TOOL_TARGET", None)
-        else:
-            os.environ["ULTRON_PROOF_TOOL_TARGET"] = old_target
-        if old_content is None:
-            os.environ.pop("ULTRON_PROOF_TOOL_CONTENT", None)
-        else:
-            os.environ["ULTRON_PROOF_TOOL_CONTENT"] = old_content
+        target.unlink(missing_ok=True)
+        _restore_proof_env(target_env, old_target)
+        _restore_proof_env(content_env, old_content)
+
+
+def claim_acts(c: Claim, live: bool) -> None:
+    """A registered model tool call executes safely and produces a verifiable effect."""
+    try:
+        llm, label = _provider_for_run(False, "tools-file")
+        c.ok("provider", label)
+    except Exception as exc:
+        return c.skip("provider", f"{type(exc).__name__}: {exc}")
+
+    from core.action_loader import discover_actions
+    actions = discover_actions(ROOT / "actions", logger=lambda _m: None)
+    names = actions.names()
+    c.ok("tool registry", f"{len(names)} actions discovered")
+    if "file_controller" not in names:
+        return c.absent("file_controller", "the file tool is not present")
+
+    from actions.file_controller import _get_documents
+    home, allowed = Path.home(), _get_documents()
+    allowed.mkdir(parents=True, exist_ok=True)
+    _check_file_tool_boundaries(c, actions, home, "the chain reached the disk")
+    direct_target = _fresh_proof_target(allowed, "ultron-proof-gate-")
+    _check_direct_file_effect(c, actions, direct_target, "the chain reached the disk")
+    model_target = _fresh_proof_target(allowed, "ultron-proof-gate-model-")
+    _check_model_file_tool(c, llm, actions, model_target)
 
 
 def _has_display() -> bool:
