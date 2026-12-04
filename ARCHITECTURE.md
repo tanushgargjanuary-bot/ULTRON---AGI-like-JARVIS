@@ -1,7 +1,8 @@
 # Architecture — read this before you change anything
 
 One page, in the order a change travels: what the layers are, where each kind of
-addition belongs, and which test refuses a mistake. `docs/MAP.md` is the generated
+addition belongs, and which test refuses a mistake. The target design, trust boundaries,
+contracts and staged migration are specified in [Target System Architecture](docs/specifications/TARGET_SYSTEM_ARCHITECTURE.md). `docs/MAP.md` is the generated
 module-by-module version of this; `docs/INDEX.md` lists every document.
 
 ## The six layers
