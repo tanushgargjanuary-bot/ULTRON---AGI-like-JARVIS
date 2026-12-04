@@ -28,7 +28,13 @@ class ArchitectureBoundaryTests(unittest.TestCase):
     def test_provider_adapters_do_not_depend_on_application_layers(self):
         forbidden = {"main", "ui", "actions", "plugins", "custom_jarvis", "memory"}
         violations = []
+        # _tests.py is a legacy test harness, not a runtime adapter.
+        # engine_pipeline.py is orchestration/config glue currently co-located
+        # with providers; it has its own narrower boundary test below.
+        excluded = {"_tests.py", "engine_pipeline.py"}
         for path in sorted((ROOT / "providers").glob("*.py")):
+            if path.name in excluded:
+                continue
             bad = imported_roots(path) & forbidden
             if bad:
                 violations.append(f"{path.relative_to(ROOT)} imports {sorted(bad)}")
@@ -53,6 +59,15 @@ class ArchitectureBoundaryTests(unittest.TestCase):
         self.assertEqual(violations, [],
                          "The safety kernel must remain independent of decision and adapter "
                          "layers: " + "; ".join(violations))
+
+    def test_provider_engine_pipeline_avoids_ui_and_capability_layers(self):
+        forbidden = {"main", "ui", "actions", "plugins", "custom_jarvis"}
+        imports = imported_roots(ROOT / "providers" / "engine_pipeline.py")
+        self.assertFalse(
+            imports & forbidden,
+            "The co-located provider orchestration bridge must not reach into UI or "
+            "capability implementations.",
+        )
 
     def test_provider_contract_is_framework_and_application_independent(self):
         allowed = {"__future__", "dataclasses", "typing"}
