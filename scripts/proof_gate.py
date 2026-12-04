@@ -230,12 +230,53 @@ async def _synthesize_virtual_phrase(tts) -> bytes:
     return b"".join(chunks)
 
 
+def _select_virtual_audio_devices(sd):
+    """Select PulseAudio input/output, never ALSA's unrelated generic default."""
+    devices = sd.query_devices()
+    hostapis = sd.query_hostapis()
+    pulse_apis = {
+        index for index, api in enumerate(hostapis)
+        if "pulse" in str(api.get("name", "")).casefold()
+    }
+    if pulse_apis:
+        candidates = [
+            (index, device) for index, device in enumerate(devices)
+            if int(device.get("hostapi", -1)) in pulse_apis
+        ]
+    else:
+        candidates = [
+            (index, device) for index, device in enumerate(devices)
+            if "pulse" in str(device.get("name", "")).casefold()
+        ]
+
+    inputs = [(index, device) for index, device in candidates
+              if int(device.get("max_input_channels") or 0) > 0]
+    outputs = [(index, device) for index, device in candidates
+               if int(device.get("max_output_channels") or 0) > 0]
+    if not inputs or not outputs:
+        hostapi_names = [str(api.get("name", "unknown")) for api in hostapis]
+        device_names = [
+            f"{index}:{device.get('name', 'unknown')} (hostapi={device.get('hostapi')})"
+            for index, device in enumerate(devices)
+        ]
+        raise RuntimeError(
+            "PortAudio has no PulseAudio input/output; "
+            f"hostapis={hostapi_names}; devices={device_names}"
+        )
+
+    monitor = next(
+        ((index, device) for index, device in inputs
+         if "monitor" in str(device.get("name", "")).casefold()),
+        inputs[0],
+    )
+    return monitor[0], outputs[0][0], monitor[1], outputs[0][1]
+
+
 def _capture_virtual_audio(sd, np, samples, sample_rate: int):
-    """Play the fixture into PulseAudio and record its monitor source."""
+    """Play the fixture into the named PulseAudio sink and capture its monitor."""
     padding = np.zeros(int(sample_rate * 1.0), dtype=np.int16)
     playback = np.concatenate((padding, samples, padding))
-    input_device = sd.query_devices(kind="input")
-    output_device = sd.query_devices(kind="output")
+    input_index, output_index, input_device, output_device = _select_virtual_audio_devices(sd)
     if int(input_device.get("max_input_channels") or 0) < 1:
         raise RuntimeError(f"virtual input has no capture channel: {input_device.get('name')}")
     if int(output_device.get("max_output_channels") or 0) < 1:
@@ -246,6 +287,7 @@ def _capture_virtual_audio(sd, np, samples, sample_rate: int):
         channels=1,
         dtype="int16",
         blocking=True,
+        device=(input_index, output_index),
     )
     captured = np.asarray(recorded).reshape(-1)
     if not captured.size:

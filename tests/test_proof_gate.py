@@ -189,12 +189,17 @@ class VirtualAudioProofTests(unittest.TestCase):
 
         class FakeSoundDevice:
             @staticmethod
-            def query_devices(kind=None):
-                return {
-                    "name": "ULTRON virtual monitor" if kind == "input" else "ULTRON virtual sink",
-                    "max_input_channels": 1,
-                    "max_output_channels": 1,
-                }
+            def query_devices():
+                return [
+                    {"name": "default", "hostapi": 0,
+                     "max_input_channels": 1, "max_output_channels": 1},
+                    {"name": "pulse", "hostapi": 0,
+                     "max_input_channels": 1, "max_output_channels": 1},
+                ]
+
+            @staticmethod
+            def query_hostapis():
+                return [{"name": "ALSA"}]
 
             @staticmethod
             def playrec(samples, **kwargs):
@@ -226,6 +231,7 @@ class VirtualAudioProofTests(unittest.TestCase):
         self.assertEqual(evidence["transcript"], "The audio proof is ready")
         self.assertEqual(evidence["input_peak"], 1024)
         self.assertEqual(evidence["source"], "ultron_ci.monitor")
+        self.assertEqual(FakeSoundDevice.playrec_kwargs["device"], (1, 1))
         self.assertEqual(stt.sample_rate, 24_000)
         self.assertEqual(stt.language, "en")
         self.assertTrue(FakeSoundDevice.playrec_kwargs["blocking"])
