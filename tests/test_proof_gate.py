@@ -210,7 +210,7 @@ class VirtualAudioProofTests(unittest.TestCase):
 
         class FakeTTS:
             async def speak(self, _text):
-                yield b"\x10\x00" * 2400
+                yield b"\x00\x04" * 2400
 
         class FakeSTT:
             async def transcribe(self, _pcm, sample_rate):

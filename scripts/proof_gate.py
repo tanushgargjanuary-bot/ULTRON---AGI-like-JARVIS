@@ -193,7 +193,74 @@ def claim_mcp(c: Claim) -> None:
 
 
 
+
 _VIRTUAL_AUDIO_EVIDENCE: dict | None = None
+
+
+def _virtual_audio_route() -> tuple[str, str]:
+    """Require the named PulseAudio sink and monitor source."""
+    sink = subprocess.run(["pactl", "get-default-sink"], capture_output=True,
+                          text=True, timeout=10, check=True).stdout.strip()
+    source = subprocess.run(["pactl", "get-default-source"], capture_output=True,
+                            text=True, timeout=10, check=True).stdout.strip()
+    if sink != "ultron_ci" or source != "ultron_ci.monitor":
+        raise RuntimeError(f"unexpected virtual audio route: sink={sink!r}, source={source!r}")
+    return sink, source
+
+
+def _virtual_audio_providers(registry):
+    """Build the existing local system-TTS and Whisper providers."""
+    if not any(row.get("id") == "system_tts" for row in registry.discover("tts")):
+        raise RuntimeError("System TTS provider is unavailable; install espeak-ng")
+    if not any(row.get("id") == "whisper" for row in registry.discover("stt")):
+        raise RuntimeError("Whisper STT provider is unavailable")
+    tts = registry.build("system_tts", registry.defaults("system_tts"))
+    stt = registry.build("whisper", {
+        "backend": "local",
+        "model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
+        "device": "cpu",
+    })
+    return tts, stt
+
+
+async def _synthesize_virtual_phrase(tts) -> bytes:
+    chunks = []
+    async for chunk in tts.speak("The audio proof is ready"):
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _capture_virtual_audio(sd, np, samples, sample_rate: int):
+    """Play the fixture into PulseAudio and record its monitor source."""
+    padding = np.zeros(int(sample_rate * 0.35), dtype=np.int16)
+    playback = np.concatenate((padding, samples, padding))
+    input_device = sd.query_devices(kind="input")
+    output_device = sd.query_devices(kind="output")
+    if int(input_device.get("max_input_channels") or 0) < 1:
+        raise RuntimeError(f"virtual input has no capture channel: {input_device.get('name')}")
+    if int(output_device.get("max_output_channels") or 0) < 1:
+        raise RuntimeError(f"virtual output has no playback channel: {output_device.get('name')}")
+    recorded = sd.rec(len(playback), samplerate=sample_rate, channels=1, dtype="int16")
+    sd.play(playback, samplerate=sample_rate)
+    sd.wait()
+    captured = np.asarray(recorded).reshape(-1)
+    if not captured.size:
+        raise RuntimeError("PulseAudio monitor returned no samples")
+    peak = int(np.max(np.abs(captured.astype(np.int32))))
+    if peak < 100:
+        raise RuntimeError(f"PulseAudio monitor captured silence (peak={peak})")
+    return input_device, output_device, captured, peak
+
+
+def _transcribe_virtual_audio(stt, captured, sample_rate: int) -> str:
+    import asyncio
+    import re
+
+    transcript = asyncio.run(stt.transcribe(captured.tobytes(), sample_rate=sample_rate))
+    words = set(re.findall(r"[a-z]+", str(transcript).casefold()))
+    if not {"audio", "proof", "ready"}.issubset(words):
+        raise RuntimeError(f"Whisper transcript did not match the spoken fixture: {transcript!r}")
+    return str(transcript)
 
 
 def _virtual_audio_roundtrip() -> dict:
@@ -207,40 +274,13 @@ def _virtual_audio_roundtrip() -> dict:
         return _VIRTUAL_AUDIO_EVIDENCE
 
     import asyncio
-    import re
-
     import numpy as np
     import sounddevice as sd
     from providers import registry
 
-    sink = subprocess.run(["pactl", "get-default-sink"], capture_output=True,
-                          text=True, timeout=10, check=True).stdout.strip()
-    source = subprocess.run(["pactl", "get-default-source"], capture_output=True,
-                            text=True, timeout=10, check=True).stdout.strip()
-    if sink != "ultron_ci" or source != "ultron_ci.monitor":
-        raise RuntimeError(f"unexpected virtual audio route: sink={sink!r}, source={source!r}")
-
-    tts_rows = registry.discover("tts")
-    stt_rows = registry.discover("stt")
-    if not any(row.get("id") == "system_tts" for row in tts_rows):
-        raise RuntimeError("System TTS provider is unavailable; install espeak-ng")
-    if not any(row.get("id") == "whisper" for row in stt_rows):
-        raise RuntimeError("Whisper STT provider is unavailable")
-
-    tts = registry.build("system_tts", registry.defaults("system_tts"))
-    stt = registry.build("whisper", {
-        "backend": "local",
-        "model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
-        "device": "cpu",
-    })
-
-    async def synthesize() -> bytes:
-        chunks = []
-        async for chunk in tts.speak("The audio proof is ready"):
-            chunks.append(chunk)
-        return b"".join(chunks)
-
-    pcm = asyncio.run(synthesize())
+    sink, source = _virtual_audio_route()
+    tts, stt = _virtual_audio_providers(registry)
+    pcm = asyncio.run(_synthesize_virtual_phrase(tts))
     if not pcm:
         raise RuntimeError("System TTS returned no PCM samples")
     samples = np.frombuffer(pcm, dtype=np.int16)
@@ -248,30 +288,9 @@ def _virtual_audio_roundtrip() -> dict:
         raise RuntimeError("System TTS returned digital silence")
 
     sample_rate = 24_000
-    padding = np.zeros(int(sample_rate * 0.35), dtype=np.int16)
-    playback = np.concatenate((padding, samples, padding))
-    input_device = sd.query_devices(kind="input")
-    output_device = sd.query_devices(kind="output")
-    if int(input_device.get("max_input_channels") or 0) < 1:
-        raise RuntimeError(f"virtual input has no capture channel: {input_device.get('name')}")
-    if int(output_device.get("max_output_channels") or 0) < 1:
-        raise RuntimeError(f"virtual output has no playback channel: {output_device.get('name')}")
-
-    recorded = sd.rec(len(playback), samplerate=sample_rate, channels=1, dtype="int16")
-    sd.play(playback, samplerate=sample_rate)
-    sd.wait()
-    captured = np.asarray(recorded).reshape(-1)
-    if not captured.size:
-        raise RuntimeError("PulseAudio monitor returned no samples")
-    input_peak = int(np.max(np.abs(captured.astype(np.int32))))
-    if input_peak < 100:
-        raise RuntimeError(f"PulseAudio monitor captured silence (peak={input_peak})")
-
-    transcript = asyncio.run(stt.transcribe(captured.tobytes(), sample_rate=sample_rate))
-    words = set(re.findall(r"[a-z]+", str(transcript).casefold()))
-    if not {"audio", "proof", "ready"}.issubset(words):
-        raise RuntimeError(f"Whisper transcript did not match the spoken fixture: {transcript!r}")
-
+    input_device, output_device, captured, input_peak = _capture_virtual_audio(
+        sd, np, samples, sample_rate)
+    transcript = _transcribe_virtual_audio(stt, captured, sample_rate)
     _VIRTUAL_AUDIO_EVIDENCE = {
         "sink": sink,
         "source": source,
@@ -281,7 +300,7 @@ def _virtual_audio_roundtrip() -> dict:
         "input_samples": int(captured.size),
         "input_peak": input_peak,
         "output_samples": int(samples.size),
-        "transcript": str(transcript),
+        "transcript": transcript,
         "stt_model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
     }
     return _VIRTUAL_AUDIO_EVIDENCE
@@ -1336,61 +1355,85 @@ def claim_budgets(c: Claim, args) -> None:
 
 
 
-def _ui_readability_report(window) -> tuple[int, float, list[str]]:
-    """Check visible text size and clipping at the standard 1280×800 viewport."""
+
+def _readable_widget_text(widget, Qt) -> str:
+    """Extract visible user-facing text without measuring markup."""
     import html
     import re
 
+    from PyQt6.QtWidgets import QAbstractButton, QComboBox, QLabel, QLineEdit
+
+    if isinstance(widget, QLabel):
+        text = widget.text()
+        if widget.textFormat() == Qt.TextFormat.RichText or "<" in text:
+            text = html.unescape(re.sub(r"<[^>]*>", " ", text))
+    elif isinstance(widget, QAbstractButton):
+        text = widget.text()
+    elif isinstance(widget, QLineEdit):
+        text = widget.placeholderText()
+    elif isinstance(widget, QComboBox):
+        text = widget.currentText()
+    else:
+        text = ""
+    return " ".join(str(text or "").split())
+
+
+def _widget_font_points(widget) -> float:
+    """Convert the widget font to points when Qt exposes a measurable size."""
+    font = widget.font()
+    points = float(font.pointSizeF())
+    if points <= 0 and font.pixelSize() > 0:
+        points = float(font.pixelSize() * 72 / max(1, widget.logicalDpiY()))
+    return points
+
+
+def _widget_readability_issues(widget, text: str, Qt, QFontMetrics):
+    """Return measured font size and any viewport clipping issues for one widget."""
+    rect = widget.contentsRect()
+    if rect.width() <= 0 or rect.height() <= 0:
+        return None, []
+    points = _widget_font_points(widget)
+    if points <= 0:
+        return None, [f"{type(widget).__name__}: font size is not measurable"]
+    issues = []
+    if points < 8.0:
+        issues.append(f"{type(widget).__name__}: {points:.1f}pt text is below 8pt")
+    metrics = QFontMetrics(widget.font())
+    from PyQt6.QtWidgets import QAbstractButton, QLabel
+    if isinstance(widget, QLabel) and widget.wordWrap():
+        bounds = metrics.boundingRect(rect, Qt.TextFlag.TextWordWrap, text)
+        if bounds.height() > rect.height() + 2:
+            issues.append(f"QLabel: wrapped text needs {bounds.height()}px, has {rect.height()}px")
+    else:
+        if metrics.height() > rect.height() + 2:
+            issues.append(f"{type(widget).__name__}: text height {metrics.height()}px exceeds {rect.height()}px")
+        if isinstance(widget, (QLabel, QAbstractButton)):
+            width = metrics.horizontalAdvance(text)
+            if width > rect.width() + 12:
+                issues.append(f"{type(widget).__name__}: text width {width}px exceeds {rect.width()}px")
+    return points, issues
+
+
+def _ui_readability_report(window) -> tuple[int, float, list[str]]:
+    """Check visible text size and clipping at the standard 1280×800 viewport."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QFontMetrics
-    from PyQt6.QtWidgets import QAbstractButton, QComboBox, QLabel, QLineEdit, QWidget
 
     checked = 0
     minimum = float("inf")
     issues: list[str] = []
-    for widget in window.findChildren(QWidget):
+    for widget in window.findChildren(__import__("PyQt6.QtWidgets", fromlist=["QWidget"]).QWidget):
         if not widget.isVisible():
             continue
-        text = ""
-        if isinstance(widget, QLabel):
-            text = widget.text()
-            if widget.textFormat() == Qt.TextFormat.RichText or "<" in text:
-                text = html.unescape(re.sub(r"<[^>]*>", " ", text))
-        elif isinstance(widget, QAbstractButton):
-            text = widget.text()
-        elif isinstance(widget, QLineEdit):
-            text = widget.placeholderText()
-        elif isinstance(widget, QComboBox):
-            text = widget.currentText()
-        text = " ".join(str(text or "").split())
-        rect = widget.contentsRect()
-        if not text or rect.width() <= 0 or rect.height() <= 0:
+        text = _readable_widget_text(widget, Qt)
+        if not text:
             continue
-
-        font = widget.font()
-        points = float(font.pointSizeF())
-        if points <= 0 and font.pixelSize() > 0:
-            points = float(font.pixelSize() * 72 / max(1, widget.logicalDpiY()))
-        if points <= 0:
-            issues.append(f"{type(widget).__name__}: font size is not measurable")
+        points, widget_issues = _widget_readability_issues(widget, text, Qt, QFontMetrics)
+        issues.extend(widget_issues)
+        if points is None:
             continue
         minimum = min(minimum, points)
         checked += 1
-        if points < 8.0:
-            issues.append(f"{type(widget).__name__}: {points:.1f}pt text is below 8pt")
-
-        metrics = QFontMetrics(font)
-        if isinstance(widget, QLabel) and widget.wordWrap():
-            bounds = metrics.boundingRect(rect, Qt.TextFlag.TextWordWrap, text)
-            if bounds.height() > rect.height() + 2:
-                issues.append(f"QLabel: wrapped text needs {bounds.height()}px, has {rect.height()}px")
-        else:
-            if metrics.height() > rect.height() + 2:
-                issues.append(f"{type(widget).__name__}: text height {metrics.height()}px exceeds {rect.height()}px")
-            if isinstance(widget, (QLabel, QAbstractButton)):
-                width = metrics.horizontalAdvance(text)
-                if width > rect.width() + 12:
-                    issues.append(f"{type(widget).__name__}: text width {width}px exceeds {rect.width()}px")
     if not checked:
         issues.append("no visible text-bearing widgets were measured")
     return checked, (minimum if minimum != float("inf") else 0.0), issues[:8]
@@ -1401,8 +1444,8 @@ def claim_ui(c: Claim) -> None:
     """The window renders and visible text passes baseline readability checks."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     try:
-        from PyQt6.QtWidgets import QApplication
         import ui
+        from PyQt6.QtWidgets import QApplication
     except Exception as exc:
         return c.skip("Qt", f"{type(exc).__name__}: {exc}")
     app = QApplication.instance() or QApplication([])

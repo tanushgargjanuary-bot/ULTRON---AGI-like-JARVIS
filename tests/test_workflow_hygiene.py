@@ -111,9 +111,13 @@ class TheVerifyWorkflow(unittest.TestCase):
 
     @unittest.skipUnless(a_bash_we_can_drive(), "no POSIX bash to drive here (Windows skips; Linux runs it)")
     def test_a_failing_gate_fails_the_step_and_the_summary_is_still_written(self):
+        wrapper_source = (ROOT / "scripts" / "ci_linux_proof.sh").read_text(encoding="utf-8")
+        self.assertIn("proof_gate.py", wrapper_source)
         for gate in self.gates:
             script = run_script(gate)
-            self.assertIn("proof_gate.py", script)
+            delegated = "ci_linux_proof.sh" in script
+            if not delegated:
+                self.assertIn("proof_gate.py", script)
             for gate_exit in (0, 3):
                 with tempfile.TemporaryDirectory() as folder:
                     work = Path(folder)
@@ -121,6 +125,10 @@ class TheVerifyWorkflow(unittest.TestCase):
                     (work / "verification").mkdir()      # the Windows job's earlier step makes it
                     (work / "scripts" / "proof_gate.py").write_text(
                         f"import sys\nprint('the gate says so')\nsys.exit({gate_exit})\n", encoding="utf-8")
+                    if delegated:
+                        (work / "scripts" / "ci_linux_proof.sh").write_text(
+                            "#!/usr/bin/env bash\nset -Eeuo pipefail\n"
+                            "python scripts/proof_gate.py --json \"$1\"\n", encoding="utf-8")
                     summary = work / "summary.md"
                     summary.write_text("", encoding="utf-8")
                     # The flags GitHub runs `shell: bash` with.
