@@ -232,7 +232,7 @@ async def _synthesize_virtual_phrase(tts) -> bytes:
 
 def _capture_virtual_audio(sd, np, samples, sample_rate: int):
     """Play the fixture into PulseAudio and record its monitor source."""
-    padding = np.zeros(int(sample_rate * 0.35), dtype=np.int16)
+    padding = np.zeros(int(sample_rate * 1.0), dtype=np.int16)
     playback = np.concatenate((padding, samples, padding))
     input_device = sd.query_devices(kind="input")
     output_device = sd.query_devices(kind="output")
@@ -263,7 +263,7 @@ def _transcribe_virtual_audio(stt, captured, sample_rate: int) -> str:
     import numpy as np
 
     signal = np.asarray(captured, dtype=np.int32).reshape(-1)
-    padding = int(sample_rate * 0.2)
+    padding = int(sample_rate * 0.5)
     if signal.size <= padding * 2:
         raise RuntimeError(f"captured audio is too short: {signal.size} samples")
     speech = signal[padding:-padding]
@@ -318,7 +318,19 @@ def _virtual_audio_roundtrip() -> dict:
     sample_rate = 24_000
     input_device, output_device, captured, input_peak = _capture_virtual_audio(
         sd, np, samples, sample_rate)
-    transcript = _transcribe_virtual_audio(stt, captured, sample_rate)
+    try:
+        transcript = _transcribe_virtual_audio(stt, captured, sample_rate)
+    except RuntimeError as exc:
+        try:
+            hostapis = sd.query_hostapis()
+            input_api = hostapis[int(input_device.get("hostapi") or 0)].get("name", "unknown")
+            output_api = hostapis[int(output_device.get("hostapi") or 0)].get("name", "unknown")
+        except Exception:
+            input_api = output_api = "unknown"
+        raise RuntimeError(
+            f"{exc}; input={input_device.get('name')!r} ({input_api}), "
+            f"output={output_device.get('name')!r} ({output_api})"
+        ) from exc
     _VIRTUAL_AUDIO_EVIDENCE = {
         "sink": sink,
         "source": source,
