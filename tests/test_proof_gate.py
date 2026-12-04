@@ -68,6 +68,21 @@ class BrowserProofTests(unittest.TestCase):
         self.assertEqual(claim.verdict(), self.gate.FAILED)
 
 
+class ProviderSwitchProofTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = load()
+
+    def test_transcribed_provider_switch_changes_and_persists_route(self):
+        claim = self.gate.Claim("provider_switch", "provider switch", "route switch")
+        self.gate.claim_provider_switch(claim)
+        self.assertEqual(claim.verdict(), self.gate.PROVEN,
+                         [(name, status, detail) for name, status, detail in claim.steps])
+        self.assertTrue(any(name == "transcribed command" and status == self.gate.PROVEN
+                            for name, status, _detail in claim.steps))
+        self.assertTrue(any(name == "persistence" and status == self.gate.PROVEN
+                            for name, status, _detail in claim.steps))
+
+
 class VerdictTests(unittest.TestCase):
     def setUp(self):
         self.gate = load()
