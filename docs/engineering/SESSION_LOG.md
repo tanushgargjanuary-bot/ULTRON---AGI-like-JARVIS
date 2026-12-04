@@ -1741,3 +1741,16 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Checks.** Exact-head fast/full CI is pending. The end-to-end hosted tests exercise the real service and workspace tool registry; owner-machine UI approval and full Omarchy interaction remain unverified.
 
 **Next.** Run exact-head verification, then execute the complete voice/text → plan preview → approval → tool → evidence → response workflow on Omarchy.
+
+
+## 2026-12-04 — scoped Linux launcher exception
+
+**Asked for.** The owner approved a narrowly scoped, documented exception for the existing root `run.sh`, solely as the Linux/Omarchy preview launcher. All other repository governance must remain in force.
+
+**Changed.** Recorded the decision in `DECISIONS.md`; narrowed the no-launcher rule in `WORKING-PHILOSOPHY.md` and `docs/MAINTAINERS.md`; added the precise boundary to `AGENTS.md` and `docs/INSTALL.md`. The exception does not authorize any other launcher or installer. The Windows `run.bat` and `run.ps1` files are unchanged. The shell launcher continues to use the shared bootstrap and repository-local virtual environment and does not install system packages or use `sudo`.
+
+**Tests added.** `tests/test_bootstrap.py` now checks Bash syntax, help output, invalid-option rejection, shared-bootstrap delegation, absence of system-package/download commands, and the exact documented exception.
+
+**Not proven.** Hosted checks on the latest branch head are pending. No complete dependency setup, live ULTRON launch, or owner Omarchy/Wayland hardware proof was run. Do not promote the Linux platform claim based on static launcher tests alone.
+
+**Next.** Read exact-head fast, Reviewdog and full Linux/Windows CI; fix any failures. Then run `bash ./run.sh --skip-browsers` on the owner's Omarchy machine and record the actual result.
