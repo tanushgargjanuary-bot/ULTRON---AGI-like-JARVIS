@@ -67,15 +67,25 @@ case " $distro_id $distro_like " in
 esac
 
 package_manager="unknown"
-if command -v apt-get >/dev/null 2>&1; then
-  package_manager="apt"
-elif command -v pacman >/dev/null 2>&1; then
-  package_manager="pacman"
-elif command -v dnf >/dev/null 2>&1; then
-  package_manager="dnf"
-elif command -v zypper >/dev/null 2>&1; then
-  package_manager="zypper"
-fi
+case "$family" in
+  debian)
+    if command -v apt-get >/dev/null 2>&1; then package_manager="apt"; fi
+    ;;
+  arch)
+    if command -v pacman >/dev/null 2>&1; then package_manager="pacman"; fi
+    ;;
+  *)
+    if command -v apt-get >/dev/null 2>&1; then
+      package_manager="apt"
+    elif command -v pacman >/dev/null 2>&1; then
+      package_manager="pacman"
+    elif command -v dnf >/dev/null 2>&1; then
+      package_manager="dnf"
+    elif command -v zypper >/dev/null 2>&1; then
+      package_manager="zypper"
+    fi
+    ;;
+esac
 
 python_version="missing"
 python_supported="no"
