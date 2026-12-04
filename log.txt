@@ -4000,3 +4000,12 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - Updated docs/INSTALL.md and readme.md. Linux is labelled preview, not owner-proven.
   - bash -n, help and invalid-option checks passed. Full setup/GUI not run; no local checkout or desktop available.
   - Next: verify CI; integrate lazy audio + AT-SPI; then test a complete conversation → plan → approval → tool → evidence path.
+
+
+=== 2026-12-04 — prototype v0: lazy audio startup ===
+  - Ported PR #83's lazy sounddevice imports into PR #79's prototype candidate.
+  - main.py now imports sounddevice only when microphone/speaker streams open; text/UI startup no longer requires PortAudio.
+  - Added tests/test_main_import_without_audio.py; updated bootstrap and routing regression tests.
+  - Removed PortAudio preflight from run.sh and updated README/install docs: PortAudio is optional until audio is used.
+  - Original PR #83 passed full CI; combined candidate requires fresh exact-head fast, Reviewdog and Linux/Windows CI.
+  - AT-SPI PR #81 has a likely Python ABI/venv integration blocker on Arch; resolve before porting.
