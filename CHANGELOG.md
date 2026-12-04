@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### ULTRON prototype v0 — hosted verification reaches 81.1%, 2026-12-04
+
+**Candidate:** PR #79, head `d2e103209462b626923c019a18e9d93b934816aa`.
+
+**Verification:** Fast checks, Reviewdog and full Linux/Windows verification passed in run [47309387129](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47309387129). The standard proof gate reports Linux 27/37 and Windows 31/37 PROVEN (58/74). Dedicated Linux and Windows Chromium jobs both report browser PROVEN; consolidated hosted evidence is 60/74 (81.1%). The combined figure replaces the two standard-gate browser PARTIAL results with dedicated browser evidence; it does not represent owner-machine or total product completion.
+
+**Proof improvements:** Safe model-to-tool execution now validates a deterministic tool call, executes the scoped file action, reads it back and verifies the tool-result round trip. Provider switching now exercises the real post-transcription route handler, persistence callback, logging and unknown-provider rejection.
+
+**Governance and review:** The owner-approved root `run.sh` exception is documented and regression-tested. PR #88 is integrated into the PR #79 feature branch; 13/13 inline review threads are resolved. PRs #85 and #87 are closed as superseded after porting their changes. No merge to `main` was performed.
+
+**Remaining boundary:** Real microphone/speaker/camera, Omarchy/Wayland accessibility, visible desktop/browser behavior, UI legibility and live-provider quality still require owner-machine or configured-provider proof.
+
+
 ### Cross-platform headless Chromium proof, 2026-12-04
 
 **What changed.** Ported PR #85's dedicated Linux and Windows browser jobs into the ULTRON prototype candidate. Each job installs Playwright + Chromium, runs `proof_gate.py --only browser`, and requires a `PROVEN` JSON verdict. The browser claim now launches Chromium against a generated local fixture and checks page load, text, click, typing and screenshot.
