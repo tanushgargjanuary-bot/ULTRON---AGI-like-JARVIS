@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Scoped Linux / Omarchy launcher exception, 2026-12-04
+
+**Decision.** The owner approved root `run.sh` as the sole, narrowly scoped exception to the no-new-launchers rule. It is a Linux/Omarchy preview entry point only. It delegates to the shared bootstrap and repository-local virtual environment; it does not install system packages, use `sudo`, or authorize any other launcher or installer. The Windows `run.bat` and `run.ps1` launchers remain unchanged.
+
+**Tests.** Added regression checks for Bash syntax, help output, invalid-option rejection, shared-bootstrap delegation, no system-package installation/download commands, and exact policy documentation. Hosted checks are pending on the updated head.
+
+
 ### Explicit plan execution through JARVIS, 2026-12-04
 
 **What changed.** Added `preview_plan` and `execute_plan` operations to the existing `custom_jarvis` tool. The model can propose a bounded list of registered tools and JSON arguments, preview without execution, then execute through the existing planner, workspace restrictions, and per-action on-screen approval gate.
@@ -34,9 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Linux / Omarchy preview launcher, 2026-12-04
 
-**What changed.** Added `run.sh` for Linux desktop sessions. It selects Python 3.11–3.13, creates a repository-local `.venv`, preserves an incompatible environment instead of deleting it, checks for a graphical session and PortAudio, then uses the existing bootstrap and app entry point. Browser downloads can be skipped.
+**What changed.** Added `run.sh` for Linux desktop sessions. It selects Python 3.11–3.13, creates a repository-local `.venv`, preserves an incompatible environment instead of deleting it, checks for a graphical session, then uses the existing bootstrap and app entry point. Browser downloads can be skipped.
 
-**Checked.** `bash -n run.sh`, `bash run.sh --help`, and invalid-option handling passed in the available shell. Full setup and GUI launch were not run; this session has no mounted repository checkout or owner desktop.
+**Checked.** `bash -n run.sh`, `bash run.sh --help`, and invalid-option handling passed in the available shell. New hosted regression tests cover those paths and the launcher policy boundary. Full setup and GUI launch were not run; owner desktop proof remains outstanding.
 
 **Boundary.** Linux launch is a preview, not an owner-proven platform claim. Current `main.py` still imports `sounddevice` at startup, so PortAudio is required. Audio hardware, camera, AT-SPI/Wayland, desktop interaction and display scaling remain unverified.
 
