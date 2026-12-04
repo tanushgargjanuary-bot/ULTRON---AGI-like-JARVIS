@@ -208,7 +208,7 @@ class SnapshotAndActionTests(unittest.TestCase):
         snapshot = session.observe()
         search = snapshot.find("Search")
         drilled = session.drill(search.ref)
-        self.assertEqual(drilled.root.name, "Search")
+        self.assertEqual(next(iter(drilled.entries.values())).name, "Search")
 
     def test_multiple_windows_without_active_state_are_not_guessed(self):
         first = FakeAccessible("frame", "One", states={"visible", "showing"})
