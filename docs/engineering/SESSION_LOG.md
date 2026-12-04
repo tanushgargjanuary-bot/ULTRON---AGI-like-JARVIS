@@ -1706,3 +1706,14 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Not proven.** No owner Omarchy launch, microphone/speaker, camera, Wayland/AT-SPI, browser-profile, desktop action, or DPI proof. PortAudio remains required because the current main branch imports `sounddevice` at startup; PR #83 is not integrated into this branch.
 
 **Next.** Verify exact branch CI. Then integrate lazy audio and AT-SPI into the prototype candidate, followed by a complete conversation-to-tool-to-evidence acceptance scenario. Keep all owner-machine claims marked unverified until run on the target PC.
+
+
+## 2026-12-04 — prototype v0: lazy audio startup
+
+**Built.** Ported the lazy-audio change from PR #83 into the prototype candidate: `main.py` no longer imports `sounddevice` at module import; microphone and speaker stream methods import it only when audio is requested. Added `tests/test_main_import_without_audio.py`, updated bootstrap's critical-import expectation, removed the obsolete test-time audio mock, and updated the Linux launcher/docs so PortAudio is optional for text/UI startup.
+
+**Reason.** The original Linux launch path unnecessarily initialized PortAudio before the user requested audio. A missing audio backend should disable audio use, not prevent the desktop assistant from starting.
+
+**Checks.** The original PR #83 head passed full Linux/Windows CI. The combined PR #79 candidate now needs fresh exact-head fast, Reviewdog, Linux and Windows checks. The shell launcher syntax/help checks passed earlier; no owner-machine audio or GUI test was run.
+
+**Next.** Verify the combined candidate. Investigate the Python ABI boundary for Linux AT-SPI before integrating PR #81: Arch's system `python-atspi` package is installed for the system Python, while ULTRON uses an isolated Python 3.11–3.13 environment. Then build the complete end-to-end acceptance workflow.
