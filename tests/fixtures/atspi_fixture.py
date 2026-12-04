@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Small GTK window used only to prove the Linux AT-SPI and X11 desktop path."""
+import gi
+
+gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
 
 def main() -> int:
-    window = Gtk.Window(title="ULTRON CI Accessibility Fixture")
+    window = Gtk.Window()
+    window.set_title("ULTRON CI Accessibility Fixture")
     window.set_default_size(720, 420)
     window.set_position(Gtk.WindowPosition.CENTER)
     window.set_accept_focus(True)
@@ -21,6 +25,7 @@ def main() -> int:
     window.add(layout)
     window.connect("destroy", Gtk.main_quit)
     window.show_all()
+    window.present()
     Gtk.main()
     return 0
 

@@ -27,6 +27,16 @@ xvfb-run -a dbus-run-session -- bash -Eeuo pipefail -c '
 
   openbox --sm-disable >/tmp/ultron-openbox.log 2>&1 &
   wm_pid=$!
+  for attempt in $(seq 1 20); do
+    if wmctrl -m >/dev/null 2>&1; then break; fi
+    sleep 1
+  done
+  if ! wmctrl -m >/dev/null 2>&1; then
+    echo "Openbox did not become available" >&2
+    cat /tmp/ultron-openbox.log >&2 || true
+    exit 1
+  fi
+
   /usr/bin/python3 tests/fixtures/atspi_fixture.py >/tmp/ultron-atspi-fixture.log 2>&1 &
   fixture_pid=$!
   cleanup() {
@@ -34,19 +44,22 @@ xvfb-run -a dbus-run-session -- bash -Eeuo pipefail -c '
   }
   trap cleanup EXIT
 
-  ready=0
+  fixture_window=""
   for attempt in $(seq 1 30); do
-    if xdotool search --onlyvisible --name "ULTRON CI Accessibility Fixture" >/dev/null 2>&1; then
-      ready=1
-      break
-    fi
+    fixture_window="$(xdotool search --name "ULTRON CI Accessibility Fixture" 2>/dev/null | head -n 1 || true)"
+    if [ -n "$fixture_window" ]; then break; fi
     sleep 1
   done
-  if [ "$ready" -ne 1 ]; then
+  if [ -z "$fixture_window" ]; then
+    echo "GTK fixture window did not appear in the X11 window tree" >&2
+    wmctrl -l >&2 || true
+    xwininfo -root -tree >&2 || true
     cat /tmp/ultron-openbox.log /tmp/ultron-atspi-fixture.log >&2 || true
     exit 1
   fi
-  wmctrl -a "ULTRON CI Accessibility Fixture"
+  xdotool windowmap "$fixture_window"
+  xdotool windowraise "$fixture_window"
+  wmctrl -ia "$fixture_window" || xdotool windowfocus "$fixture_window"
   sleep 1
   xprop -root _NET_ACTIVE_WINDOW
   python scripts/verify_atspi.py --app "ULTRON CI Accessibility Fixture" --depth 6
