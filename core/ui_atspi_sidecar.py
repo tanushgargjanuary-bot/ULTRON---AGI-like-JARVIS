@@ -294,6 +294,9 @@ class SystemPythonAtspiAdapter:
             return
         if self._process.poll() is not None:
             self._closed = True
+            if getattr(self, "_atexit_registered", False):
+                atexit.unregister(self.close)
+                self._atexit_registered = False
             return
         try:
             self._process.terminate()
@@ -311,6 +314,9 @@ class SystemPythonAtspiAdapter:
             except (OSError, subprocess.TimeoutExpired) as exc:
                 logger.warning("AT-SPI worker did not exit after kill: %s", exc)
         self._closed = True
+        if getattr(self, "_atexit_registered", False):
+            atexit.unregister(self.close)
+            self._atexit_registered = False
 
     def close(self) -> None:
         with self._lock:
