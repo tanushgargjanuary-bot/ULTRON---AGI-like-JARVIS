@@ -390,6 +390,28 @@ def claim_voice_out(c: Claim) -> None:
                         "hosted virtual-loopback evidence is recorded separately")
 
 
+def _provider_for_run(live: bool, model: str = "echo"):
+    """A provider to talk to: yours with --live, a local fake server otherwise."""
+    if live:
+        from memory.config_manager import get_provider_config, get_provider_mode
+        mode = get_provider_mode()
+        cfg = get_provider_config(mode) if mode else {}
+        if not cfg:
+            raise RuntimeError("no provider is configured — paste a key or start a "
+                               "local server, then re-run")
+        from providers import registry
+        llm = registry.build(f"{mode}:{cfg.get('model', '')}", cfg)
+        return llm, f"configured {mode}"
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from fake_provider import FakeProvider
+    fake = FakeProvider()
+    fake.start()
+    from providers.llm_openai import _make
+    return (_make(fake.config(model)),
+            f"local fake server, '{model}' model (proves the wire, not the account)")
+
+
+
 def claim_brain(c: Claim, live: bool) -> None:
     """It thinks with a real model — not just a socket that opens."""
     try:
