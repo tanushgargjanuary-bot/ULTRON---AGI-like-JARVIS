@@ -1017,6 +1017,27 @@ def claim_provider_switch(c: Claim) -> None:
     c.skip("by voice", "say 'switch to <provider> twice and watch the log'")
 
 
+def _memory_usage_mb() -> tuple[float, str, bool]:
+    """Return (MiB, source, is_peak); never label a current RSS as a peak."""
+    if platform.system() != "Windows":
+        try:
+            import resource
+            raw = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            # macOS reports bytes; Linux and other supported Unix hosts report KiB.
+            scale = 1024 * 1024 if sys.platform == "darwin" else 1024
+            return raw / scale, "resource.getrusage", True
+        except Exception:
+            # An unavailable or broken resource API falls through to psutil.
+            pass
+
+    try:
+        import psutil
+        rss = psutil.Process().memory_info().rss
+        return rss / (1024 * 1024), "psutil.Process RSS", False
+    except ImportError as exc:
+        raise RuntimeError("psutil is required for current-RSS fallback") from exc
+
+
 def claim_budgets(c: Claim, args) -> None:
     """Performance, against numbers, not adjectives."""
     started = time.monotonic()
@@ -1040,13 +1061,14 @@ def claim_budgets(c: Claim, args) -> None:
         c.bad("startup import", f"{import_time:.1f} s exceeds the {limit:.0f} s budget")
 
     try:
-        import resource
-        rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+        rss_mb, source, is_peak = _memory_usage_mb()
+        measurement = "peak RSS" if is_peak else "current RSS"
         if rss_mb <= args.budget_ram:
-            c.ok("memory", f"this process peaked at {rss_mb:.0f} MB (budget "
-                           f"{args.budget_ram:.0f} MB) — the app's own usage is higher")
+            c.ok("memory", f"{measurement} {rss_mb:.0f} MiB via {source} "
+                           f"(budget {args.budget_ram:.0f} MiB)")
         else:
-            c.bad("memory", f"{rss_mb:.0f} MB exceeds the {args.budget_ram:.0f} MB budget")
+            c.bad("memory", f"{measurement} {rss_mb:.0f} MiB via {source} "
+                            f"exceeds the {args.budget_ram:.0f} MiB budget")
     except Exception as exc:
         c.skip("memory", f"{type(exc).__name__}: {exc}")
 
