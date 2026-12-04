@@ -19,7 +19,7 @@ better without me babysitting it.
 - Send a message and call it sent without reading it back.
 - Change its own safety rules, or the files that decide what needs approval.
 - Hardcode a provider, a model or a feature list and pretend it is a choice.
-- Add launcher files. The installer already has `run.ps1`.
+- Add launchers other than the root `run.sh` explicitly approved on 2026-12-04 for the Linux/Omarchy preview. This is the sole exception; `run.bat` and `run.ps1` remain unchanged, and no other launcher or installer is authorized.
 - ~~Grow the folder past 100 MB.~~ **Superseded 2026-11-07.** The owner withdrew the 100 MB / 5,000-file ceiling. Keep generated artifacts, caches, and machine state out of Git, but do not enforce a repository size cap. See `../docs/SPACE.md` and `../docs/AGENT_MAINTENANCE.md`.
 - Claim something works when it has not been run. No fabricated claims in the
   readme, ever.
