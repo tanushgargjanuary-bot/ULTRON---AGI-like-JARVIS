@@ -1011,7 +1011,7 @@ def claim_self_modify(c: Claim) -> None:
 
 
 def claim_provider_switch(c: Claim) -> None:
-    """You can switch provider without editing a file."""
+    """A transcribed switch command changes and persists the active provider route."""
     try:
         from providers import registry
         kinds = registry.discover("llm") or registry.discover("")
@@ -1019,18 +1019,59 @@ def claim_provider_switch(c: Claim) -> None:
         return c.skip("registry", f"{type(exc).__name__}: {exc}")
     if not kinds:
         return c.bad("registry", "nothing is discoverable — no provider could be chosen")
-    c.ok("registry", f"{len(kinds)} provider(s) discoverable")
+    c.ok("registry", f"{len(kinds)} provider declaration(s) discoverable")
     try:
         from memory import config_manager
-        modes = [f for f in dir(config_manager) if "provider" in f and f.startswith("get")]
+        if not callable(getattr(config_manager, "get_provider_mode", None)):
+            return c.bad("config", "the config layer cannot read a provider mode")
+        if not callable(getattr(config_manager, "get_provider_config", None)):
+            return c.bad("config", "the config layer cannot read per-provider settings")
     except Exception as exc:
         return c.skip("config", f"{type(exc).__name__}: {exc}")
-    if "get_provider_mode" not in modes:
-        return c.bad("config", "the config layer cannot read a provider mode")
-    c.ok("config", "provider mode, pipeline and per-provider settings are readable")
-    c.skip("by voice", "say 'switch to <provider> twice and watch the log'")
+    c.ok("config", "provider mode and per-provider settings are readable")
 
+    # Exercise the same post-transcription route handler used by the conversation
+    # loop. Acoustic capture is proved separately by voice_in; this test must not
+    # pretend that a hosted runner has a microphone.
+    try:
+        from types import SimpleNamespace
+        from core.routing import Provider, Purpose, RoutingTable
+        from core.routing_runtime import RoutedLLM
+        table = RoutingTable()
+        table.add_provider(Provider("Primary"))
+        table.add_provider(Provider("Secondary"))
+        table.set_route(Purpose.CONVERSATION, "Primary", "primary-model")
+        persisted: list[str] = []
+        events: list[str] = []
+        runtime = RoutedLLM(
+            table,
+            {"primary": SimpleNamespace(model="primary-model"),
+             "secondary": SimpleNamespace(model="secondary-model")},
+            {"primary": "openai_compat@primary",
+             "secondary": "openai_compat@secondary"},
+            log=events.append,
+            persist=persisted.append,
+        )
+        response = runtime.handle_switch("switch to Secondary")
+        active = table.route_for(Purpose.CONVERSATION)
+        if active is None or active.provider != "Secondary" or active.model != "secondary-model":
+            return c.bad("transcribed command", f"route was not switched: {active!r}; {response!r}")
+        c.ok("transcribed command", response or "route switched")
+        if persisted != ["openai_compat@secondary"]:
+            return c.bad("persistence", f"wrong provider slot persisted: {persisted!r}")
+        c.ok("persistence", "the selected provider ID was persisted through the runtime callback")
+        if not events or "Secondary/secondary-model" not in events[-1]:
+            return c.bad("route log", f"missing route-change event: {events!r}")
+        c.ok("route log", "the route change was recorded")
 
+        before = table.route_for(Purpose.CONVERSATION)
+        unknown = runtime.handle_switch("switch to Unconfigured")
+        after = table.route_for(Purpose.CONVERSATION)
+        if unknown is not None or after != before:
+            return c.bad("unknown provider", f"unknown provider changed the route: {unknown!r}")
+        c.ok("unknown provider", "an unconfigured provider is ignored; the active route stays unchanged")
+    except Exception as exc:
+        c.bad("runtime switch", f"{type(exc).__name__}: {str(exc)[:160]}")
 def _memory_usage_mb() -> tuple[float, str, bool]:
     """Return (MiB, source, is_peak); never label a current RSS as a peak."""
     if platform.system() != "Windows":
@@ -2309,7 +2350,8 @@ CLAIMS = [
     ("crash_record", "A crash leaves a file, and the next run reads it.",
      "a failure that vanishes is unfixable", claim_crash_record),
     ("provider_switch", "You can switch provider without editing a file.",
-     "no hardcoded provider", claim_provider_switch),
+     "a transcribed command changes and persists the configured route; acoustic input is separate",
+     claim_provider_switch),
     ("budgets", "The performance numbers hold.", "zero performance issues", claim_budgets),
     ("ui", "The window is legible and the size control works.",
      "interface too small / adjustable", claim_ui),
