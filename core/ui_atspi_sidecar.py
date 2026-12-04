@@ -233,9 +233,13 @@ class SystemPythonAtspiAdapter:
         if not node_id:
             from core.ui_action import ui_error
             raise ui_error("STALE_REF", "the accessible object has no retained system reference")
+        text_value = str(value or "")
+        if str(action or "").strip().lower() in {"type", "set_value"} and len(text_value) > 4000:
+            from core.ui_action import ui_error
+            raise ui_error("INVALID_ARGUMENT", "AT-SPI text value exceeds the 4000-character limit")
         self._request({
             "op": "perform", "node_id": node_id[:128],
-            "action": str(action or "")[:40], "value": str(value or "")[:4000],
+            "action": str(action or "")[:40], "value": text_value,
         })
 
     def probe(self, entry) -> tuple[bool, bool] | None:
