@@ -19,6 +19,7 @@ import os
 import subprocess
 import sys
 import unittest
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
 from pathlib import Path
 
@@ -31,6 +32,40 @@ def load():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+class BrowserProofTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = load()
+
+    def test_browser_claim_runs_headless_local_page_proof(self):
+        result = SimpleNamespace(returncode=0, stdout="", stderr="")
+        modules = {
+            "playwright": ModuleType("playwright"),
+            "actions.browser_control": ModuleType("actions.browser_control"),
+        }
+        claim = self.gate.Claim("browser", "browser", "real browser")
+        with patch.dict(sys.modules, modules):
+            with patch.object(self.gate.subprocess, "run", return_value=result) as run:
+                self.gate.claim_browser(claim)
+        self.assertEqual(claim.verdict(), self.gate.PROVEN)
+        self.assertTrue(any(step[0] == "page" and step[1] == self.gate.PROVEN
+                            for step in claim.steps))
+        self.assertEqual(run.call_args.kwargs["timeout"], 120)
+        self.assertIn("--browser", run.call_args.args[0])
+        self.assertIn("chromium", run.call_args.args[0])
+
+    def test_browser_claim_fails_when_chromium_proof_fails(self):
+        result = SimpleNamespace(returncode=1, stdout="", stderr="Chromium did not launch")
+        modules = {
+            "playwright": ModuleType("playwright"),
+            "actions.browser_control": ModuleType("actions.browser_control"),
+        }
+        claim = self.gate.Claim("browser", "browser", "real browser")
+        with patch.dict(sys.modules, modules):
+            with patch.object(self.gate.subprocess, "run", return_value=result):
+                self.gate.claim_browser(claim)
+        self.assertEqual(claim.verdict(), self.gate.FAILED)
 
 
 class VerdictTests(unittest.TestCase):
