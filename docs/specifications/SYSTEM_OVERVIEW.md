@@ -9,15 +9,17 @@
 - Feature code on PR #79 head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78` passed fast gates, Reviewdog, CodeFactor, Linux and Windows. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof: 24 PROVEN / 13 PARTIAL; Windows: 28 PROVEN / 9 PARTIAL.
 - Docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` also passed fast gates, Reviewdog, CodeFactor, full Linux and full Windows verification.
 - Linux optional instruments: 17 passed, 2 non-blocking environment failures (no display and no PulseAudio), 15 skipped. Windows: 24 passed, 0 failed, 12 skipped.
-- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a separate draft. It adds semantic native Linux UI control, integrates AT-SPI into Linux `sees_screen` proof, and adds a read-only diagnostic. Fast checks pass; full Linux/Windows verification is running.
-- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) is a draft. It moves `sounddevice` imports into actual microphone/speaker operations and adds a subprocess test that blocks audio imports while importing `main`. Fast checks pass; full Linux/Windows verification is pending.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) adds semantic native Linux UI control, integrates AT-SPI into Linux `sees_screen` proof, and adds a read-only diagnostic. Full Linux/Windows CI passed on head `2c162efe5b58663934a228e037bcc3fb7978507a` (run [47190317054](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190317054)): 3,192 tests per OS, 1,000 stress scenarios and 15 seeded mutations per OS. Owner Omarchy/Wayland and accessible-app proof remain open.
+- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) moves `sounddevice` imports into actual microphone/speaker operations and adds a subprocess regression that blocks audio imports while importing `main`. Full Linux/Windows CI passed on head `8f8c8b60451ab48682884bbca7d65b89aed6ae90` (run [47190113436](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190113436)): 3,163 tests per OS; Linux 25 PROVEN / 12 PARTIAL, Windows 28 PROVEN / 9 PARTIAL. Real microphone/speaker operation remains owner-hardware proof.
 - [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks AT-SPI. [Issue #82](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/82) tracks lazy audio initialization.
-- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Its explicit owner-approval gate still applies.
+- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Two stale hard-coded head references in its handoff were corrected and the review threads resolved; current-head full verification is running. Independent review and explicit owner approval are still required.
+- [PR #85 — isolated Chromium proof](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/85) adds a separate Playwright/Chromium job. Fast checks, Reviewdog, full Linux/Windows verification and the dedicated browser proof passed on run [47272172190](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47272172190); the isolated browser claim was explicitly required to be PROVEN. Visible desktop/profile integration is not covered.
+- [PR #87 — Windows memory metric](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/87) passed fast, Reviewdog and full Linux/Windows verification on head `b7dfb5688ad50a11e2e23fb108c3a9cc6f555203` (run [47273421686](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47273421686)): 3,166 tests per OS; Linux 24 PROVEN / 13 PARTIAL, Windows 29 PROVEN / 8 PARTIAL. Windows `budgets` is PROVEN using current RSS, not peak RSS. Issue #86 remains open until review and merge.
 
 ### Highest-priority proof gaps
 
-- Linux startup import failed on audited `main` because PortAudio could not connect to PulseAudio. PR #83 fixes the import boundary; hosted verification is pending.
-- Browser proof is skipped because Playwright and browser engines are absent.
+- Linux startup import failed on audited `main` because PortAudio could not connect to PulseAudio. PR #83 passes hosted verification, but `main` is unchanged until the PR is reviewed and merged. Real audio hardware remains owner-proven work.
+- The standard Linux/Windows jobs intentionally omit browser binaries. PR #85's separate headless Chromium job passed and reported the browser claim PROVEN; visible desktop/profile behavior remains untested.
 - Camera proof is skipped because OpenCV is absent; keep it optional and consent-gated.
 - Real-model quality, tool choice and voice-based provider switching require a `--live` run with owner credentials and voice hardware.
 - Microphone/speaker/camera, actual screen capture, UI legibility and interactive desktop behavior still require owner-machine proof.
@@ -29,13 +31,13 @@
 - No local checkout was mounted in this session. No local tests or owner-machine checks were run.
 
 **Next actions**
-1. Keep PR #79 draft pending owner review and explicit approval; hosted verification is complete on both recorded heads.
-2. Verify PR #81's latest fast, Linux, Windows and Reviewdog checks; then run `python scripts/verify_atspi.py` on Omarchy.
-3. Verify PR #83's Linux/Windows no-audio import regression and confirm real audio behavior remains intact when available.
-4. Enable Playwright/browser-engine verification in CI and exercise the browser tool.
+1. Obtain independent review of PR #79's final head, then wait for the docs-only rerun on that exact head before seeking owner approval.
+2. Obtain independent review for PR #81, then run `python scripts/verify_atspi.py` on Omarchy and test a real accessible GTK application.
+3. Obtain independent review for PR #83, then confirm microphone/speaker behavior on real owner hardware.
+4. Test visible browser/profile interaction on the owner's desktop; keep the isolated Chromium CI proof separate.
 5. Add the optional OpenCV camera dependency and preserve consent gates.
 6. Complete Linux AT-SPI, focus-safety and WhatsApp integration.
-7. Schedule owner `--live` model/voice/hardware proof; measure budgets and UI legibility on the actual machine.
+7. Run owner `--live` model/voice/hardware proof; measure memory, audio, camera, display, UI legibility and provider switching on the actual machines.
 
 ---
 
