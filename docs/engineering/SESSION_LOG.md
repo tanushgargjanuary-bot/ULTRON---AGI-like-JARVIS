@@ -1781,6 +1781,6 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 
 **Tests added.** Debian and Omarchy package guidance, package-manager non-execution using fake executables, and Bash syntax checks for both launcher scripts. The generated module/test map was refreshed from the actual runner output.
 
-**Not proven.** No real Debian host or owner-machine Omarchy run has been completed. Fast offline gate run 47308662792 completed regression groups and generated-map verification successfully on code head 1e06b2d. GitHub marked the overall run cancelled despite every listed step succeeding; the later 96cbcf0 commit is documentation-only. The branch depends on PR #79 and is not merged.
+**Not proven.** No real Debian host or owner-machine Omarchy run has been completed. Fast offline gate run 47309892874 passed on code head 12feca4, including the Linux launcher/Debian–Arch regression group (37 tests) and generated module/test map check. Local Debian and Omarchy simulations passed, and fake package managers were not executed. The branch is based on PR #79 head 12b7cc5; the parent PR remains open and has advanced to d2e1032, so this follow-up is not yet integrated.
 
 **Next.** Complete exact-head CI, then perform real-host checks on Debian and Omarchy before integrating this follow-up into the stabilized parent branch.
