@@ -313,6 +313,95 @@ class SnapshotAndActionTests(unittest.TestCase):
         self.assertEqual(self.adapter.probe(entry), (True, True))
 
 
+class UnknownStateAccessible(FakeAccessible):
+    def getState(self):
+        return None
+
+
+class CountingAccessible(FakeAccessible):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.child_queries = 0
+
+    def getChildAtIndex(self, index):
+        self.child_queries += 1
+        return super().getChildAtIndex(index)
+
+
+class FailClosedAndTraversalTests(unittest.TestCase):
+    def setUp(self):
+        self.module = fake_module()
+        self.modules = mock.patch.dict(sys.modules, {"pyatspi": self.module})
+        self.platform = mock.patch.object(ui_atspi.platform, "system", return_value="Linux")
+        self.binding = mock.patch.object(
+            ui_atspi.importlib.util, "find_spec", return_value=object()
+        )
+        self.modules.start()
+        self.platform.start()
+        self.binding.start()
+        self.addCleanup(self.binding.stop)
+        self.addCleanup(self.platform.stop)
+        self.addCleanup(self.modules.stop)
+
+    def test_unknown_window_visibility_is_not_selected(self):
+        hidden = UnknownStateAccessible("frame", "Unknown", states=())
+        app = FakeAccessible("application", "notes", children=(hidden,))
+        FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
+        adapter = ui_atspi.AtspiAdapter()
+        with self.assertRaises(UiError) as caught:
+            adapter.snapshot()
+        self.assertEqual(caught.exception.code, "NO_TREE")
+
+    def test_unknown_control_state_is_not_visible_enabled_or_actionable(self):
+        save = UnknownStateAccessible(
+            "push button", "Save", actions=("click",)
+        )
+        frame = FakeAccessible(
+            "frame", "Notes", children=(save,),
+            states={"enabled", "visible", "showing", "active"},
+        )
+        app = FakeAccessible("application", "notes", children=(frame,))
+        FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
+        adapter = ui_atspi.AtspiAdapter()
+        root = adapter.snapshot()
+        node = root.children[0]
+        self.assertFalse(node.enabled)
+        self.assertFalse(node.visible)
+        self.assertEqual(node.actions, ())
+        result = Session(adapter).observe()
+        self.assertIsNotNone(result)
+
+    def test_unknown_protection_state_redacts_text(self):
+        secret = UnknownStateAccessible("entry", "Field", text="private-value")
+        frame = FakeAccessible(
+            "frame", "Notes", children=(secret,),
+            states={"enabled", "visible", "showing", "active"},
+        )
+        app = FakeAccessible("application", "notes", children=(frame,))
+        FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
+        node = ui_atspi.AtspiAdapter().snapshot().children[0]
+        self.assertTrue(node.sensitive)
+        self.assertEqual(node.value, "")
+        self.assertEqual(node.actions, ())
+
+    def test_child_queries_stop_at_the_global_walk_limit(self):
+        children = [
+            FakeAccessible("label", f"item-{index}", states={"enabled", "visible", "showing"})
+            for index in range(ui_atspi.MAX_WALK_NODES + 500)
+        ]
+        frame = CountingAccessible(
+            "frame", "Notes", children=children,
+            states={"enabled", "visible", "showing", "active"},
+        )
+        app = FakeAccessible("application", "notes", children=(frame,))
+        FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
+        adapter = ui_atspi.AtspiAdapter()
+        root = adapter.snapshot()
+        self.assertEqual(root.name, "Notes")
+        self.assertLessEqual(frame.child_queries, ui_atspi.MAX_WALK_NODES - 1)
+        self.assertEqual(len(root.children), ui_atspi.MAX_WALK_NODES - 1)
+
+
 class RoleMappingTests(unittest.TestCase):
     def test_common_atspi_roles_normalise_to_shared_roles(self):
         from core.ui_tree import Node
