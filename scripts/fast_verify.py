@@ -307,6 +307,21 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
             60,                     # it takes about two seconds; a hang is the only way to 60
         ),
         (
+            "Linux launcher and Debian/Arch compatibility regressions",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_bootstrap.py",
+                "-q",
+            ],
+            90,
+        ),
+        (
             "seeded repair and boundary stress",
             [sys.executable, "scripts/stress_custom.py"],
             180,
