@@ -536,7 +536,7 @@ def claim_focus_safe(c: Claim) -> None:
 
 
 def claim_browser(c: Claim) -> None:
-    """It drives a real browser page."""
+    """It drives a real headless browser page against a local fixture."""
     try:
         import playwright  # noqa: F401
     except Exception as exc:
@@ -546,8 +546,22 @@ def claim_browser(c: Claim) -> None:
     except Exception as exc:
         return c.skip("browser_control", f"{type(exc).__name__}: {str(exc)[:120]}")
     c.ok("browser_control", "imports, so the tool is in the session")
-    c.skip("page", "run scripts/verify_browser.py — it launches a browser and "
-                   "clicks a button; opening a window is opt-in here")
+    try:
+        with tempfile.TemporaryDirectory(prefix="ultron-browser-proof-") as folder:
+            report = os.path.join(folder, "browser-report.json")
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "verify_browser.py"),
+                 "--browser", "chromium", "--json", report],
+                cwd=ROOT, capture_output=True, text=True, timeout=120,
+            )
+        if result.returncode:
+            detail = (result.stderr or result.stdout or "no diagnostic output").strip()
+            return c.bad("page", f"headless Chromium proof failed: {detail[-180:]}")
+        c.ok("page", "headless Chromium loaded a local page and passed text, click, type and screenshot checks")
+    except subprocess.TimeoutExpired:
+        c.bad("page", "headless Chromium proof timed out after 120 seconds")
+    except Exception as exc:
+        c.bad("page", f"{type(exc).__name__}: {str(exc)[:160]}")
 
 
 def claim_memory_approval(c: Claim) -> None:
