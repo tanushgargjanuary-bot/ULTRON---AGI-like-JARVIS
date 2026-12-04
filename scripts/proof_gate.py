@@ -1005,7 +1005,8 @@ def _memory_usage_mb() -> tuple[float, str, bool]:
             # macOS reports bytes; Linux and the other supported Unix hosts report KiB.
             scale = 1024 * 1024 if sys.platform == "darwin" else 1024
             return raw / scale, "resource.getrusage", True
-        except (ImportError, AttributeError, OSError):
+        except Exception:
+            # An unavailable or broken resource API falls through to psutil.
             pass
 
     try:
