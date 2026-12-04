@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest import mock
 
-from core import ui_atspi
+from core import ui_atspi, ui_atspi_sidecar
 from core.ui_atspi_sidecar import SystemPythonAtspiAdapter, _node_from_payload, _worker_env
 
 
@@ -84,11 +84,11 @@ class SidecarProtocolTests(unittest.TestCase):
             {"ok": True}, {"ok": True, "node": node}, {"ok": True},
             {"ok": True, "probe": [True, False]}, {"ok": True}, {"ok": True},
         ]]
-        with mock.patch("core.ui_atspi_sidecar.subprocess.Popen", return_value=process), \
-             mock.patch("core.ui_atspi_sidecar.select.select", side_effect=lambda r, w, x, t: (r, [], [])), \
-             mock.patch("core.ui_atspi_sidecar.os.read", side_effect=lambda _fd, _size: frames.pop(0)), \
-             mock.patch("core.ui_atspi_sidecar.atexit.register"), \
-             mock.patch("core.ui_atspi_sidecar.atexit.unregister"):
+        with mock.patch.object(ui_atspi_sidecar.subprocess, "Popen", return_value=process), \
+             mock.patch.object(ui_atspi_sidecar.select, "select", side_effect=lambda r, w, x, t: (r, [], [])), \
+             mock.patch.object(ui_atspi_sidecar.os, "read", side_effect=lambda _fd, _size: frames.pop(0)), \
+             mock.patch.object(ui_atspi_sidecar.atexit, "register"), \
+             mock.patch.object(ui_atspi_sidecar.atexit, "unregister"):
             adapter = SystemPythonAtspiAdapter("system-python")
             root = adapter.snapshot("Notes", max_depth=4)
             adapter.perform(SimpleNamespace(node_id="button-1"), "invoke")
@@ -103,12 +103,12 @@ class SidecarProtocolTests(unittest.TestCase):
     def test_response_size_limit_aborts_the_worker(self):
         process = _Process([{"ok": True}])
         frames = [b'{"ok":true}\n', b"x" * 101]
-        with mock.patch("core.ui_atspi_sidecar.subprocess.Popen", return_value=process), \
-             mock.patch("core.ui_atspi_sidecar.select.select", side_effect=lambda r, w, x, t: (r, [], [])), \
-             mock.patch("core.ui_atspi_sidecar.os.read", side_effect=lambda _fd, _size: frames.pop(0)), \
-             mock.patch("core.ui_atspi_sidecar._MAX_RESPONSE_CHARS", 100), \
-             mock.patch("core.ui_atspi_sidecar.atexit.register"), \
-             mock.patch("core.ui_atspi_sidecar.atexit.unregister"):
+        with mock.patch.object(ui_atspi_sidecar.subprocess, "Popen", return_value=process), \
+             mock.patch.object(ui_atspi_sidecar.select, "select", side_effect=lambda r, w, x, t: (r, [], [])), \
+             mock.patch.object(ui_atspi_sidecar.os, "read", side_effect=lambda _fd, _size: frames.pop(0)), \
+             mock.patch.object(ui_atspi_sidecar, "_MAX_RESPONSE_CHARS", 100), \
+             mock.patch.object(ui_atspi_sidecar.atexit, "register"), \
+             mock.patch.object(ui_atspi_sidecar.atexit, "unregister"):
             adapter = SystemPythonAtspiAdapter("system-python")
             with self.assertRaisesRegex(RuntimeError, "oversized response"):
                 adapter._request({"op": "snapshot"})
@@ -117,13 +117,13 @@ class SidecarProtocolTests(unittest.TestCase):
     def test_partial_response_times_out_and_aborts_the_worker(self):
         process = _Process([{"ok": True}])
         frames = [b'{"ok":true}\n']
-        with mock.patch("core.ui_atspi_sidecar.subprocess.Popen", return_value=process), \
-             mock.patch("core.ui_atspi_sidecar.select.select", side_effect=[
+        with mock.patch.object(ui_atspi_sidecar.subprocess, "Popen", return_value=process), \
+             mock.patch.object(ui_atspi_sidecar.select, "select", side_effect=[
                  ([123], [], []), ([], [], [])
              ]), \
-             mock.patch("core.ui_atspi_sidecar.os.read", side_effect=lambda _fd, _size: frames.pop(0)), \
-             mock.patch("core.ui_atspi_sidecar.atexit.register"), \
-             mock.patch("core.ui_atspi_sidecar.atexit.unregister"):
+             mock.patch.object(ui_atspi_sidecar.os, "read", side_effect=lambda _fd, _size: frames.pop(0)), \
+             mock.patch.object(ui_atspi_sidecar.atexit, "register"), \
+             mock.patch.object(ui_atspi_sidecar.atexit, "unregister"):
             adapter = SystemPythonAtspiAdapter("system-python")
             with self.assertRaisesRegex(RuntimeError, "timed out"):
                 adapter._request({"op": "snapshot"})
@@ -138,7 +138,7 @@ class SidecarProtocolTests(unittest.TestCase):
     def test_atspi_availability_can_use_system_python_sidecar(self):
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
              mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None), \
-             mock.patch("core.ui_atspi_sidecar.system_python_available",
+             mock.patch.object(ui_atspi_sidecar, "system_python_available",
                         return_value=(True, "system-Python sidecar")):
             self.assertEqual(ui_atspi.available(), (True, "system-Python sidecar"))
 
