@@ -109,3 +109,8 @@ Every arrow is a file you can open. Nothing happens "inside the model".
 4. `DECISIONS.md` — what the owner decided, and where it is enforced.
 5. `GATEKEEPERS.md` — what is proven, and what is not.
 6. `HANDOFF.md` — how the last build was made and what it cost.
+
+
+## Linux AT-SPI system-Python boundary
+
+The application venv does not import distro site-packages. On Arch, `python-atspi` is built for the system interpreter, so the optional AT-SPI adapter probes the system Python and starts `scripts/atspi_worker.py` only when the direct venv import is unavailable. The worker uses a bounded JSON-line protocol, keeps native accessibility object references inside the worker process, and forwards only desktop-session environment variables. Provider API keys and other process secrets are excluded. The main application retains policy, approval, target visibility, and action validation; the worker exposes only the existing semantic adapter operations.
