@@ -5,6 +5,15 @@
 **Audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
 **Integration status:** No PR from this workstream has been merged. Do not treat feature-branch evidence as proof of `main`.
 
+### Prototype v0 — Linux desktop launch path (2026-12-04)
+
+- **Branch:** `prototype/omarchy-desktop-v0`, based on the capability-audit branch `bfjc/capability-audit-baseline` at `917b509ff43cdeef7f8cedb9441f410e697388a2`.
+- **Built:** root `run.sh` selects Python 3.11–3.13, creates a private `.venv`, preserves an incompatible old environment, checks X11/Wayland and PortAudio, and invokes the existing `scripts/bootstrap.py` before `main.py`. `--skip-browsers`, `--force-setup`, and `--help` are supported.
+- **Docs:** `docs/INSTALL.md` and `readme.md` now describe Linux/Omarchy as a preview path, not a supported/proven platform claim.
+- **Checks:** local `bash -n`, help output, and invalid-option checks passed. GitHub fast/full CI is pending. No full setup, app launch, audio capture, camera, Wayland accessibility, or desktop-control test was run.
+- **Known blocker:** current `main.py` imports `sounddevice` during startup. Linux needs system PortAudio until the lazy-audio change is integrated. PR #83 remains separate.
+- **Next:** verify this branch's CI; integrate the lazy-audio and Linux AT-SPI work into a coherent prototype candidate; then connect and acceptance-test one complete text/voice → model → plan → approval → tool → evidence → response workflow. Do not mark owner-machine capabilities proven from hosted CI.
+
 ### Current hosted verification
 
 The latest verified candidate baseline is **53/74 OS-specific checks PROVEN (71.6%)** on PR #87. PR #81 independently confirms 52/74 (24 Linux + 28 Windows) on its exact head. These are hosted proof metrics, not overall ULTRON completion. They do not include owner-machine checks, end-to-end product acceptance or pending integrations.
