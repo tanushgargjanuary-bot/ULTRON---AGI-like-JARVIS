@@ -211,6 +211,21 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
             120,
         ),
         (
+            "architecture dependency boundaries",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_architecture_boundaries.py",
+                "-q",
+            ],
+            60,
+        ),
+        (
             "quota and routing accounting regressions",
             [
                 sys.executable,
