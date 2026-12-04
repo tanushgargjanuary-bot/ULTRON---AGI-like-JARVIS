@@ -71,6 +71,7 @@ else
 
   if [[ -z "$python_exe" ]]; then
     printf 'ULTRON needs Python 3.11, 3.12 or 3.13.\nInstall one, then run bash run.sh again.\n' >&2
+    # This helper only reports optional packages; it never installs system dependencies.
     bash "$ROOT/scripts/linux_compat.sh" --feature python || true
     exit 1
   fi
