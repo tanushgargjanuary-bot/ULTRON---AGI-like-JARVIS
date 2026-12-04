@@ -221,7 +221,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 40 modules, 12,119 lines
+## `scripts/` — 40 modules, 12,232 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -239,7 +239,7 @@ edit the module docstring instead and run it again.
 | `collect_install.py` | 444 | scripts/collect_install.py — find the DATA in an install folder, and prove it. | test_collect_install, test_launchers |
 | `deep_scan.py` | 543 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
 | `evolve.py` | 265 | scripts/evolve.py — the missing engine for core/selfimprove.py. | test_evolve_script, test_runtime_files_ignored |
-| `fake_provider.py` | 300 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
+| `fake_provider.py` | 336 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
 | `fast_verify.py` | 369 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
 | `github_awesome_miner.py` | 438 | scripts/github_awesome_miner.py — Miner and curation engine for @GithubAwesome videos. | — |
 | `inventory_data.py` | 233 | scripts/inventory_data.py — what data does this install actually hold? | test_suite_algorithms |
@@ -250,7 +250,7 @@ edit the module docstring instead and run it again.
 | `migrate_legacy.py` | 290 | scripts/migrate_legacy.py — carry a previous install's data into Ultron. | test_migrate_legacy |
 | `pr_readiness.py` | 256 | Audit one PR's promotion readiness; never merge or guess. | test_pr_readiness |
 | `profile_turn.py` | 254 | scripts/profile_turn.py — where the Python actually goes in one exchange. | — |
-| `proof_gate.py` | 2,471 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
+| `proof_gate.py` | 2,548 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
 | `readme_demo.py` | 72 | Deterministic, offline README tour recorded with asciinema. | — |
 | `render_asciinema_gif.py` | 135 | Render an asciinema v2 cast to a small terminal-window GIF. | — |
 | `run_test_shard.py` | 79 | Run one deterministic, module-isolated shard of the unittest suite. | test_test_sharding |
@@ -266,7 +266,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 142 modules, 39,259 lines
+## `tests/` — 142 modules, 39,289 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -361,7 +361,7 @@ edit the module docstring instead and run it again.
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
-| `test_proof_gate.py` | 328 | The proof gate's verdicts must not be able to round up. | — |
+| `test_proof_gate.py` | 358 | The proof gate's verdicts must not be able to round up. | — |
 | `test_provider_schema.py` | 239 | tests/test_provider_schema.py — the exact list the provider is handed. | test_provider_schema |
 | `test_providers_panel_reports.py` | 321 | tests/test_providers_panel_reports.py — what a worker thread of the provider panel reports must reach the panel, and must not touch Qt. | test_providers_panel_reports |
 | `test_providers_panel_threads.py` | 293 | tests/test_providers_panel_threads.py — a settings panel that is gone must not be called by a thread that outlives it. | test_providers_panel_reports, test_providers_panel_threads |
