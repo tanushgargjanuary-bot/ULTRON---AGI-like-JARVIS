@@ -60,7 +60,7 @@ edit the module docstring instead and run it again.
 | `outcome.py` | 274 | core/outcome.py — what a tool tells the model when it is done. | test_action_audit, test_autonomy_upgrades, test_boot_guard, test_bugfix_pass, test_hybrid_ipc, test_memory_safety, test_metacog, test_metacog_service, test_upstream_sync |
 | `paths.py` | 26 | core/paths.py — where Ultron keeps its own state, decided in one place. | test_applescript_quoting, test_ast_guardian_bypasses, test_bugfix_pass, test_crash, test_edge_cases, test_file_processor_safety, test_native_build_check, test_removed_features, test_upstream_sync, test_wallpaper_url |
 | `personas.py` | 96 | Assistant personas: behavior and face animation, independent of appearance. | test_personas |
-| `philosophy.py` | 399 | core/philosophy.py — the minds Ultron thinks with. | test_philosophy |
+| `philosophy.py` | 399 | core/philosophy.py — the minds Ultron thinks with. | test_bootstrap, test_philosophy |
 | `platform_support.py` | 175 | core/platform_support.py — what this particular machine can actually let the | — |
 | `platforms.py` | 134 | core/platforms.py — the other technical platforms, read-only and honest. | test_applescript_quoting, test_web_platforms |
 | `plugin_loader.py` | 407 | Plugin discovery, validation, collision detection, and dispatch. | test_dispatch_smoke, test_fast_gate_groups, test_leaf_reload, test_plugins_bundle, test_provider_schema, test_suite_safety, test_tool_contract |
@@ -165,7 +165,7 @@ edit the module docstring instead and run it again.
 | Module | Lines | What it is | Test |
 |---|---|---|---|
 | `background_monitor.py` | 199 | BackgroundMonitor — user-configured topic watching. | test_memory_safety, test_unified_undo |
-| `browser_control.py` | 1,416 | The browser tool: opens, drives and reads web pages in a real browser through Playwright. | test_capability_guide, test_policy, test_suite_providers, test_tool_contract |
+| `browser_control.py` | 1,416 | The browser tool: opens, drives and reads web pages in a real browser through Playwright. | test_capability_guide, test_policy, test_proof_gate, test_suite_providers, test_tool_contract |
 | `capability_guide.py` | 183 | Map a user's goal to existing tools and skills, including common synonyms. | test_capability_guide |
 | `code_helper.py` | 715 | The coding helper tool: writes, edits, explains, runs, optimises and builds code, and debugs from a | test_tool_contract, test_unified_undo |
 | `computer_control.py` | 858 | The desktop-control tool: moves the mouse, clicks, types, presses keys, scrolls, drags, uses the | test_applescript_quoting, test_capability_guide, test_computer_capability, test_gate_holds_input, test_policy, test_scroll_units, test_tool_contract, test_ui_control_action |
@@ -180,7 +180,7 @@ edit the module docstring instead and run it again.
 | `github_repo_scout.py` | 105 | Find public GitHub projects for a capability gap; inspect only, never install. | — |
 | `health_center.py` | 158 | Detected issue inbox with persistent ignore controls and background repair proposals. | test_health_center |
 | `open_app.py` | 477 | JARVIS action — open an application, and know whether it actually opened. | test_action_audit, test_app_resolver, test_collect_install, test_live_config, test_live_transport, test_policy, test_self_change, test_suite_safety |
-| `philosophy.py` | 290 | The minds Ultron thinks with, reachable by voice. | test_philosophy |
+| `philosophy.py` | 290 | The minds Ultron thinks with, reachable by voice. | test_bootstrap, test_philosophy |
 | `proactive.py` | 133 | ProactiveEngine 2.0 — context-aware, time-aware, non-repetitive background prompting. | test_suite_assistant, test_suite_providers |
 | `prompt_editor.py` | 336 | The system prompt, reachable by voice: read it, change it, go back. | test_philosophy, test_prompt_editor, test_prompt_gate, test_self_modify_gate |
 | `reasoning.py` | 333 | Ultron thinking with the syllabus, out loud. | test_mental |
@@ -221,7 +221,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 40 modules, 12,105 lines
+## `scripts/` — 40 modules, 12,119 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -250,7 +250,7 @@ edit the module docstring instead and run it again.
 | `migrate_legacy.py` | 290 | scripts/migrate_legacy.py — carry a previous install's data into Ultron. | test_migrate_legacy |
 | `pr_readiness.py` | 256 | Audit one PR's promotion readiness; never merge or guess. | test_pr_readiness |
 | `profile_turn.py` | 254 | scripts/profile_turn.py — where the Python actually goes in one exchange. | — |
-| `proof_gate.py` | 2,457 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
+| `proof_gate.py` | 2,471 | PROOF GATE — does the claim hold, end to end, on this machine? | test_ast_guardian_bypasses, test_background_loops, test_glossary, test_proof_gate, test_self_change, test_suite_safety, test_tool_usage_loop, test_ui_bridge, test_workflow_hygiene |
 | `readme_demo.py` | 72 | Deterministic, offline README tour recorded with asciinema. | — |
 | `render_asciinema_gif.py` | 135 | Render an asciinema v2 cast to a small terminal-window GIF. | — |
 | `run_test_shard.py` | 79 | Run one deterministic, module-isolated shard of the unittest suite. | test_test_sharding |
@@ -266,7 +266,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 142 modules, 39,160 lines
+## `tests/` — 142 modules, 39,259 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -286,7 +286,7 @@ edit the module docstring instead and run it again.
 | `test_background_loops.py` | 142 | The daily digest and the process watcher must start on every machine. | test_wake_word |
 | `test_bandit_weighted.py` | 111 | Regression tests for fractional bandit evidence and decayed strategy replay. | — |
 | `test_boot_guard.py` | 739 | A change Ultron made to its own code has to survive a start, or it is put back. | — |
-| `test_bootstrap.py` | 260 | tests/test_bootstrap.py — the double-click path. | test_bootstrap, test_suite_safety |
+| `test_bootstrap.py` | 318 | tests/test_bootstrap.py — the double-click path. | test_bootstrap, test_suite_safety |
 | `test_branch_report.py` | 53 | Tests for the branch report: parsing, grouping, and the shallow-clone note. | — |
 | `test_bugfix_pass.py` | 633 | tests/test_bugfix_pass.py — defects found by reading the code, not by looking. | test_bugfix_pass |
 | `test_capability_guide.py` | 97 | Routing checks for the capability guide. | — |
@@ -361,7 +361,7 @@ edit the module docstring instead and run it again.
 | `test_process_watch.py` | 388 | tests/test_process_watch.py — the supervisor must watch, not touch. | test_background_loops, test_process_watch |
 | `test_prompt_editor.py` | 242 | The system prompt as a thing the owner can read, and instruct the assistant to edit. | test_prompt_editor |
 | `test_prompt_gate.py` | 379 | The system prompt's gate, and the file names it builds. | test_prompt_editor, test_prompt_gate, test_self_modify_gate |
-| `test_proof_gate.py` | 293 | The proof gate's verdicts must not be able to round up. | — |
+| `test_proof_gate.py` | 328 | The proof gate's verdicts must not be able to round up. | — |
 | `test_provider_schema.py` | 239 | tests/test_provider_schema.py — the exact list the provider is handed. | test_provider_schema |
 | `test_providers_panel_reports.py` | 321 | tests/test_providers_panel_reports.py — what a worker thread of the provider panel reports must reach the panel, and must not touch Qt. | test_providers_panel_reports |
 | `test_providers_panel_threads.py` | 293 | tests/test_providers_panel_threads.py — a settings panel that is gone must not be called by a thread that outlives it. | test_providers_panel_reports, test_providers_panel_threads |
@@ -411,7 +411,7 @@ edit the module docstring instead and run it again.
 | `test_wallpaper_url.py` | 454 | `desktop_control wallpaper_url` downloads a picture from the public web, and only that. | — |
 | `test_web_platforms.py` | 325 | tests/test_web_platforms.py — the web layer, with no network in the room. | test_web_platforms |
 | `test_web_read.py` | 80 | The page reader refuses unsafe targets and extracts only bounded public text. | — |
-| `test_workflow_hygiene.py` | 151 | The workflows: a gate that cannot fail is not a gate, and a job gets only the access it needs. | test_upstream_sync |
+| `test_workflow_hygiene.py` | 157 | The workflows: a gate that cannot fail is not a gate, and a job gets only the access it needs. | test_upstream_sync |
 
 ## Inherited, and reported not fixed
 
