@@ -65,7 +65,7 @@ new visual language need to be asked for, not assumed.
   allowed only as the Linux/Omarchy preview entry point for this prototype. It must use the
   shared `scripts/bootstrap.py`, a repository-local `.venv`, and the existing `main.py`; it
   must not install system packages, use `sudo`, change credentials, or bypass existing
-  approvals and safety checks. This does not authorize any other launcher or installer.
+  approvals and safety checks. This is the sole exception; it does not authorize any other launcher or installer.
   `run.bat` and `run.ps1` remain unchanged and remain the Windows launchers.
 - **Don't ask about trivia.** A confirmation prompt for something reversible and obvious is
   friction, and it teaches you to click through the ones that matter.
