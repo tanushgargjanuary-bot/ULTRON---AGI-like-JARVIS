@@ -1769,3 +1769,25 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Not proven.** Exact-head CI is pending. A hosted headless browser does not prove interaction with the owner's visible browser profile or logged-in sessions.
 
 **Next.** Verify the exact branch head across fast checks, Reviewdog, full Linux/Windows suites and both dedicated Chromium jobs. Close PR #85 as superseded only after the combined candidate passes.
+
+
+## 2026-12-04 — ULTRON prototype v0 reaches 81.1% hosted proof coverage
+
+**Candidate.** PR #79, exact head `d2e103209462b626923c019a18e9d93b934816aa`.
+
+**Completed.**
+- Owner-approved, narrowly scoped root `run.sh` Linux/Omarchy exception is implemented, documented and regression-tested. Other launcher restrictions remain active.
+- PR #88 review hardening is integrated into the prototype branch. All 13/13 inline review threads are resolved.
+- PR #85 Chromium proof is integrated as separate Linux and Windows jobs. Both jobs require a `PROVEN` browser verdict against a local fixture.
+- PR #87 Windows memory fallback is integrated; Windows current RSS is labelled accurately and not misrepresented as peak RSS.
+- The deterministic fake provider now issues a scoped `file_controller` call; the proof validates exact arguments, executes the action, reads back the result and checks the tool-result round trip.
+- Provider switching exercises the real post-transcription `RoutedLLM.handle_switch` path, provider-ID persistence, route logging and fail-closed unknown-provider handling.
+- The proof refactor was split into focused helpers. Existing complexity and exception-debt ceilings were preserved.
+
+**Exact-head verification.** Run [47309387129](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47309387129) passed fast checks, Reviewdog, full Linux and Windows suites, and both Chromium jobs. Standard proof gate: Linux 27/37 PROVEN; Windows 31/37 PROVEN. Dedicated browser jobs add one proven browser claim per OS, yielding consolidated hosted evidence of 60/74 (81.1%). This is not overall product completion or owner-machine proof.
+
+**Review and delivery.** PR #88 was squash-merged into PR #79's feature branch. PR #85 and #87 were closed as superseded. PR #79 remains open; no merge to `main` was performed.
+
+**Still unproven on owner hardware.** Omarchy/Wayland AT-SPI with a real GTK application, microphone, speaker, camera, UI legibility at owner DPI, visible browser behavior and live-provider answer/tool-selection quality.
+
+**Next.** Run the approved launcher on Omarchy; verify AT-SPI against a real application; test physical audio and camera; then acceptance-test one complete text/voice → plan preview → approval → execution → evidence → response workflow.
