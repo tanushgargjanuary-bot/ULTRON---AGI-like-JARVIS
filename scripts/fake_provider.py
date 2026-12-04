@@ -24,7 +24,8 @@ USED BY
 BEHAVIOURS, chosen by the model name the client asks for
     echo            streams a short answer in several SSE chunks
     slow            the same, with a delay between chunks
-    tools           first request returns a tool call, later requests answer
+    tools           first request returns an open_app call, later requests answer
+    tools-file      returns a bounded file_controller write and a completion after its result
     truncate        closes the stream in the middle of a word
     garbage         sends bytes that are not SSE at all
     unauth          401 with an HTML body, the way a proxy does
