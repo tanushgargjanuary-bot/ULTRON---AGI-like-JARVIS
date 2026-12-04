@@ -164,22 +164,25 @@ class _Handler(BaseHTTPRequestHandler):
             # The "tools" model has to be able to answer a NON-streamed request
             # too, or a caller that asks once and gets no tool call cannot tell
             # "this server has no tools" from "this server only speaks SSE".
-            if model.startswith("tools-file") and not any(
-                    m.get("role") == "tool" for m in messages):
-                target_name = os.path.basename(
-                    os.environ.get("ULTRON_PROOF_TOOL_TARGET", "proof-gate-tool-call.txt")
-                )
-                content = os.environ.get(
-                    "ULTRON_PROOF_TOOL_CONTENT", "the model tool call reached the disk"
-                )[:1024]
-                args = {"action": "write", "path": "documents",
-                        "name": target_name,
-                        "content": content}
-                message = {"role": "assistant", "content": "",
-                           "tool_calls": [{"id": "call-file-1", "type": "function",
-                                           "function": {"name": "file_controller",
-                                                        "arguments": json.dumps(args)}}]}
-                finish = "tool_calls"
+            if model.startswith("tools-file"):
+                if any(m.get("role") == "tool" for m in messages):
+                    message = {"role": "assistant", "content": "The file was written."}
+                    finish = "stop"
+                else:
+                    target_name = os.path.basename(
+                        os.environ.get("ULTRON_PROOF_TOOL_TARGET", "proof-gate-tool-call.txt")
+                    )
+                    content = os.environ.get(
+                        "ULTRON_PROOF_TOOL_CONTENT", "the model tool call reached the disk"
+                    )[:1024]
+                    args = {"action": "write", "path": "documents",
+                            "name": target_name,
+                            "content": content}
+                    message = {"role": "assistant", "content": "",
+                               "tool_calls": [{"id": "call-file-1", "type": "function",
+                                               "function": {"name": "file_controller",
+                                                            "arguments": json.dumps(args)}}]}
+                    finish = "tool_calls"
             elif model.startswith("tools") and not any(
                     m.get("role") == "tool" for m in messages):
                 message = {"role": "assistant", "content": "",
