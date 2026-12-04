@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Safety.** The diagnostic does not source os-release, execute package managers, install dependencies, download runtimes or change system Python. The launcher only discovers existing interpreters.
 
-**Verification boundary.** Unit and shell checks are added. Real Debian and Omarchy host verification remains pending; this is a dependent follow-up branch, not a merged production capability.
+**Verification boundary.** Fast offline regression groups and the generated-map check completed successfully on code head 1e06b2d (run 47308662792; GitHub marked the overall run cancelled despite successful steps). Real Debian and Omarchy host verification remains pending; this is a dependent follow-up branch, not a merged production capability.
 
 
 ### Scoped Linux / Omarchy launcher exception, 2026-12-04

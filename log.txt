@@ -4054,7 +4054,7 @@ DONE
 
 CHECKS
   - Fast gate on the first code head failed at the generated-map comparison; the exact runner-generated map was committed.
-  - A fresh fast branch check on the map-corrected head is queued. Do not claim exact-head CI success until it completes.
+  - Fast run 47308662792 on code head 1e06b2d completed regression groups and generated-map verification successfully; GitHub marked the overall run cancelled despite every listed step succeeding. The later 96cbcf0 commit is documentation-only.
 
 REMAINING
   - Run the compatibility diagnostic and launcher on a real Omarchy host and a Debian-family host.

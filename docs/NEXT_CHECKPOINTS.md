@@ -6,7 +6,8 @@
 - **Launcher:** `run.sh` reuses an already-installed uv-managed Python 3.11–3.13 interpreter when the distro system Python is outside the supported range. It does not download Python or alter the system interpreter. Failure paths invoke the read-only diagnostic.
 - **Tests:** Added Debian and Omarchy package-guidance tests, a fake package-manager non-execution check, and shell syntax checks. The generated module/test map was regenerated from the runner's actual `scripts/map.py --write` output.
 - **Not proven:** No real Debian VM or owner-machine Omarchy acceptance run has been performed. The branch remains dependent on PR #79 and is not a production merge candidate.
-- **Next:** Pass the exact-head fast gate, run on an actual Omarchy host and a Debian-family host, then port the follow-up onto the stabilized parent integration branch.
+- **Verification:** Fast offline gate run 47308662792 completed regression groups and generated-map verification successfully on code head 1e06b2d. GitHub marked the overall run cancelled despite every listed step succeeding; the later 96cbcf0 commit is documentation-only.
+- **Next:** Run on an actual Omarchy host and a Debian-family host, then port the follow-up onto the stabilized parent integration branch.
 
 
 **Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
