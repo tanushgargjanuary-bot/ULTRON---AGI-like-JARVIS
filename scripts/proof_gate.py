@@ -1418,11 +1418,12 @@ def _ui_readability_report(window) -> tuple[int, float, list[str]]:
     """Check visible text size and clipping at the standard 1280×800 viewport."""
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QFontMetrics
+    from PyQt6.QtWidgets import QWidget
 
     checked = 0
     minimum = float("inf")
     issues: list[str] = []
-    for widget in window.findChildren(__import__("PyQt6.QtWidgets", fromlist=["QWidget"]).QWidget):
+    for widget in window.findChildren(QWidget):
         if not widget.isVisible():
             continue
         text = _readable_widget_text(widget, Qt)
