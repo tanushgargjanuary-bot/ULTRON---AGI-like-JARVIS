@@ -262,7 +262,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 138 modules, 38,220 lines
+## `tests/` — 138 modules, 38,226 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -403,7 +403,7 @@ edit the module docstring instead and run it again.
 | `test_wallpaper_url.py` | 454 | `desktop_control wallpaper_url` downloads a picture from the public web, and only that. | — |
 | `test_web_platforms.py` | 325 | tests/test_web_platforms.py — the web layer, with no network in the room. | test_web_platforms |
 | `test_web_read.py` | 80 | The page reader refuses unsafe targets and extracts only bounded public text. | — |
-| `test_workflow_hygiene.py` | 151 | The workflows: a gate that cannot fail is not a gate, and a job gets only the access it needs. | test_upstream_sync |
+| `test_workflow_hygiene.py` | 157 | The workflows: a gate that cannot fail is not a gate, and a job gets only the access it needs. | test_upstream_sync |
 
 ## Inherited, and reported not fixed
 
