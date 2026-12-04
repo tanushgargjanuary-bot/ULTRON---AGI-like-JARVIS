@@ -91,7 +91,7 @@ On Linux / Omarchy (preview):
 ```bash
 bash ./run.sh --skip-browsers
 ```
-The Linux launcher creates a private Python environment and runs the shared setup checks. It requires a graphical session; PortAudio is optional until microphone/speaker use. See [Linux installation notes](docs/INSTALL.md#linux--omarchy-preview). Linux desktop, audio and accessibility behavior still need owner-machine proof.
+The Linux launcher creates a private Python environment and runs the shared setup checks. It requires a graphical session; PortAudio is optional until microphone/speaker use. See [Linux installation notes](docs/INSTALL.md#linux--omarchy-preview). Optional semantic desktop access on Arch/Omarchy: `sudo pacman -S python-atspi at-spi2-core`, then `python scripts/verify_atspi.py`. Linux desktop, audio and accessibility behavior still need owner-machine proof.
 
 ### 3. Configure Your Provider Keys
 Configure your preferred AI provider in `config/api_keys.json` (or via the interactive HUD settings):

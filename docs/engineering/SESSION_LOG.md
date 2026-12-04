@@ -1717,3 +1717,14 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Checks.** The original PR #83 head passed full Linux/Windows CI. The combined PR #79 candidate now needs fresh exact-head fast, Reviewdog, Linux and Windows checks. The shell launcher syntax/help checks passed earlier; no owner-machine audio or GUI test was run.
 
 **Next.** Verify the combined candidate. Investigate the Python ABI boundary for Linux AT-SPI before integrating PR #81: Arch's system `python-atspi` package is installed for the system Python, while ULTRON uses an isolated Python 3.11–3.13 environment. Then build the complete end-to-end acceptance workflow.
+
+
+## 2026-12-04 — prototype v0: Linux AT-SPI integration
+
+**Built.** Ported the Linux AT-SPI2 semantic adapter, adapter selection, proof-gate evidence, read-only diagnostic, and regression tests into the PR #79 prototype candidate. Added a system-Python sidecar because Arch's distro `python-atspi` binding is tied to the system Python ABI while ULTRON runs an isolated Python 3.11–3.13 venv. The sidecar exchanges bounded JSON-line messages, forwards only desktop-session variables, and does not inherit provider API keys.
+
+**Safety.** Semantic actions only; no coordinate or keyboard fallback. Hidden/disabled controls expose no actions; unknown visibility/protection metadata fails closed; password values are redacted. Existing policy/approval gates remain authoritative.
+
+**Checks.** Exact-head CI is pending. No real Omarchy/Wayland desktop or GTK application was available in this session. Run `python scripts/verify_atspi.py` on the owner machine after installing `python-atspi` and `at-spi2-core`.
+
+**Next.** Verify exact-head fast, Linux and Windows workflows; then test a real GTK app and a full conversation → plan → approval → semantic action → evidence path.

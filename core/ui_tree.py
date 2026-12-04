@@ -50,6 +50,12 @@ from dataclasses import dataclass, field
 # UI Automation's ControlType names and ARIA roles — and a caller should not have
 # to know which produced a node.
 ROLE_ALIASES = {
+    "push button": "button",
+    "entry": "text_field",
+    "password text": "password_field",
+    "frame": "window",
+    "dialog": "window",
+    "alert": "window",
     "button": "button",
     "splitbutton": "button",
     "hyperlink": "link",

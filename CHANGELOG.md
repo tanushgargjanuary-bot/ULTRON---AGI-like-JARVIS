@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Linux semantic desktop access, 2026-12-04
+
+**What changed.** Added an optional AT-SPI2 adapter for Linux applications. It reads accessible control trees and invokes only actions published by those controls. Password values are redacted; hidden or disabled controls expose no actions; missing visibility metadata fails closed. The proof gate now probes Linux AT-SPI rather than relying on Windows UI Automation.
+
+**Python ABI handling.** Arch's distro `python-atspi` binding is installed for the system Python, while ULTRON uses an isolated venv. A local system-Python worker bridges the two with bounded JSON-line messages and a desktop-session-only environment allowlist. It does not receive provider API keys, use a shell, or persist UI data.
+
+**Boundary.** The adapter is optional and application support varies. The actual Omarchy/Wayland tree, semantic actions, and hardware remain owner-machine proof.
+
 ### Headless-safe audio startup, 2026-12-04
 
 **What changed.** Removed the module-level `sounddevice` import from `main.py`; PortAudio now loads only when microphone or speaker streams are opened. Added a subprocess regression test that blocks all `sounddevice` imports and proves `import main` succeeds without initializing audio. Updated bootstrap and routing tests to enforce the lazy boundary. The Linux launcher no longer requires PortAudio for text/UI startup.

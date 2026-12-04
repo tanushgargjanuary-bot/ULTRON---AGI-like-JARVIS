@@ -50,7 +50,16 @@ Requirements:
 
 Audio is loaded only when microphone or speaker streams open. Text/UI startup does not require PortAudio; install it later if audio capture or playback reports that the system library is missing.
 
-**Status: preview launcher; not owner-machine verified.** This does not prove microphone/speaker behavior, camera capture, Omarchy/Wayland accessibility, desktop actions, or display scaling. The native Linux AT-SPI adapter is also still separate from this branch.
+Optional semantic desktop automation (Arch/Omarchy):
+
+```bash
+sudo pacman -S python-atspi at-spi2-core
+python scripts/verify_atspi.py
+```
+
+The adapter keeps the distro's `python-atspi` binding in a local worker when it is not ABI-compatible with ULTRON's isolated venv. It forwards only desktop-session variables, not provider API keys. See the [Arch `python-atspi` package](https://archlinux.org/packages/extra/any/python-atspi/).
+
+**Status: preview launcher; not owner-machine verified.** This does not prove microphone/speaker behavior, camera capture, Omarchy/Wayland accessibility, desktop actions, or display scaling. The optional native Linux AT-SPI adapter is included in this prototype candidate; the actual Omarchy/Wayland application tree and semantic actions still need owner-machine proof.
 
 Use `bash ./run.sh --force-setup` to repeat dependency checks. Use `bash ./run.sh --help` to list options.
 

@@ -4009,3 +4009,10 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - Removed PortAudio preflight from run.sh and updated README/install docs: PortAudio is optional until audio is used.
   - Original PR #83 passed full CI; combined candidate requires fresh exact-head fast, Reviewdog and Linux/Windows CI.
   - AT-SPI PR #81 has a likely Python ABI/venv integration blocker on Arch; resolve before porting.
+
+
+=== 2026-12-04 — prototype v0: Linux AT-SPI integration ===
+  - Ported the Linux AT-SPI2 semantic adapter, adapter selection, proof-gate probe, diagnostic, and regression tests into PR #79's prototype candidate.
+  - Added a system-Python sidecar for Arch's python-atspi package versus ULTRON's isolated Python 3.11–3.13 venv. Bounded JSON-line protocol; only desktop-session env vars are forwarded; provider API keys are excluded.
+  - Semantic actions only. Hidden/disabled and unknown-visibility controls fail closed; password values redacted; existing approval policy remains.
+  - Exact-head CI pending. Real Omarchy/Wayland GTK proof not run; owner should install python-atspi + at-spi2-core and run scripts/verify_atspi.py.
