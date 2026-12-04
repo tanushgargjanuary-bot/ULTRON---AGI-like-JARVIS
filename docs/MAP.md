@@ -221,7 +221,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 40 modules, 12,249 lines
+## `scripts/` — 40 modules, 12,265 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -240,7 +240,7 @@ edit the module docstring instead and run it again.
 | `deep_scan.py` | 543 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
 | `evolve.py` | 265 | scripts/evolve.py — the missing engine for core/selfimprove.py. | test_evolve_script, test_runtime_files_ignored |
 | `fake_provider.py` | 340 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
-| `fast_verify.py` | 384 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
+| `fast_verify.py` | 400 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
 | `github_awesome_miner.py` | 438 | scripts/github_awesome_miner.py — Miner and curation engine for @GithubAwesome videos. | — |
 | `inventory_data.py` | 233 | scripts/inventory_data.py — what data does this install actually hold? | test_suite_algorithms |
 | `lint_ratchet.py` | 247 | Lint ratchet: a change may not leave a file with MORE findings of the gate's ruff rules than it | test_lint_ratchet |
@@ -266,7 +266,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 144 modules, 39,510 lines
+## `tests/` — 144 modules, 39,567 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -287,7 +287,7 @@ edit the module docstring instead and run it again.
 | `test_background_loops.py` | 142 | The daily digest and the process watcher must start on every machine. | test_wake_word |
 | `test_bandit_weighted.py` | 111 | Regression tests for fractional bandit evidence and decayed strategy replay. | — |
 | `test_boot_guard.py` | 739 | A change Ultron made to its own code has to survive a start, or it is put back. | — |
-| `test_bootstrap.py` | 318 | tests/test_bootstrap.py — the double-click path. | test_bootstrap, test_suite_safety |
+| `test_bootstrap.py` | 375 | tests/test_bootstrap.py — the double-click path. | test_bootstrap, test_suite_safety |
 | `test_branch_report.py` | 53 | Tests for the branch report: parsing, grouping, and the shallow-clone note. | — |
 | `test_bugfix_pass.py` | 633 | tests/test_bugfix_pass.py — defects found by reading the code, not by looking. | test_bugfix_pass |
 | `test_capability_guide.py` | 97 | Routing checks for the capability guide. | — |
