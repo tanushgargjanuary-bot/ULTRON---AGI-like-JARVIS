@@ -301,7 +301,7 @@ class EntryPointTests(unittest.TestCase):
 class LinuxCompatTests(unittest.TestCase):
     SCRIPT = ROOT / "scripts" / "linux_compat.sh"
 
-    def _run_diagnostic(self, release_text, manager_name, guidance):
+    def _run_diagnostic(self, release_text, manager_executable, manager_label, guidance):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             release = root / "os-release"
@@ -309,7 +309,7 @@ class LinuxCompatTests(unittest.TestCase):
             fake_bin = root / "bin"
             fake_bin.mkdir()
             marker = root / "package-manager-was-run"
-            fake_manager = fake_bin / manager_name
+            fake_manager = fake_bin / manager_executable
             fake_manager.write_text(
                 "#!/bin/sh\nprintf called > " + str(marker) + "\n",
                 encoding="utf-8",
@@ -327,18 +327,18 @@ class LinuxCompatTests(unittest.TestCase):
             self.assertIn(guidance, result.stdout)
             self.assertIn("No package manager", result.stdout)
             self.assertFalse(marker.exists(), "diagnostics must not execute package managers")
-            self.assertIn(manager_name, result.stdout)
+            self.assertIn("Package manager detected: " + manager_label, result.stdout)
 
     def test_debian_package_guidance_is_read_only(self):
         self._run_diagnostic(
             'ID=debian\nID_LIKE=debian\nPRETTY_NAME="Debian GNU/Linux"\n',
-            "apt-get", "apt install python3-pyatspi at-spi2-core",
+            "apt-get", "apt", "apt install python3-pyatspi at-spi2-core",
         )
 
     def test_arch_and_omarchy_guidance_is_read_only(self):
         self._run_diagnostic(
             'ID=omarchy\nID_LIKE=arch\nPRETTY_NAME="Omarchy Linux"\n',
-            "pacman", "pacman -S python-atspi at-spi2-core",
+            "pacman", "pacman", "pacman -S python-atspi at-spi2-core",
         )
 
     def test_helper_shell_syntax(self):
