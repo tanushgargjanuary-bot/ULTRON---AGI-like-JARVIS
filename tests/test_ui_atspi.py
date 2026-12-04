@@ -149,7 +149,9 @@ class AvailabilityTests(unittest.TestCase):
 
     def test_missing_binding_is_not_advertised(self):
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
-             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None):
+             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None), \
+             mock.patch("core.ui_atspi_sidecar.system_python_available",
+                        return_value=(False, "system Python unavailable")):
             usable, reason = ui_atspi.available()
         self.assertFalse(usable)
         self.assertIn("pyatspi", reason)
@@ -169,8 +171,10 @@ class AvailabilityTests(unittest.TestCase):
         )
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"):
             with mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
-                with mock.patch.dict(sys.modules, {"pyatspi": module}):
-                    usable, reason = ui_atspi.available()
+                with mock.patch("core.ui_atspi_sidecar.system_python_available",
+                                return_value=(False, "system Python unavailable")):
+                    with mock.patch.dict(sys.modules, {"pyatspi": module}):
+                        usable, reason = ui_atspi.available()
         self.assertFalse(usable)
         self.assertIn("session is unavailable", reason)
 
