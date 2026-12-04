@@ -260,10 +260,34 @@ def _transcribe_virtual_audio(stt, captured, sample_rate: int) -> str:
     import asyncio
     import re
 
-    transcript = asyncio.run(stt.transcribe(captured.tobytes(), sample_rate=sample_rate))
+    import numpy as np
+
+    signal = np.asarray(captured, dtype=np.int32).reshape(-1)
+    padding = int(sample_rate * 0.2)
+    if signal.size <= padding * 2:
+        raise RuntimeError(f"captured audio is too short: {signal.size} samples")
+    speech = signal[padding:-padding]
+    noise = np.concatenate((signal[:padding], signal[-padding:]))
+    speech_rms = float(np.sqrt(np.mean(np.square(speech, dtype=np.float64))))
+    noise_rms = float(np.sqrt(np.mean(np.square(noise, dtype=np.float64))))
+    speech_peak = int(np.max(np.abs(speech)))
+    if speech_peak < 100 or speech_rms < max(80.0, noise_rms * 1.5):
+        raise RuntimeError(
+            f"virtual loopback has no clear speech: speech_peak={speech_peak}, "
+            f"speech_rms={speech_rms:.1f}, noise_rms={noise_rms:.1f}"
+        )
+
+    gain = min(12.0, 16_000.0 / speech_peak)
+    normalized = np.clip(signal.astype(np.float32) * gain, -32_000, 32_000).astype("<i2")
+    transcript = asyncio.run(stt.transcribe(
+        normalized.tobytes(), sample_rate=sample_rate, language="en"))
     words = set(re.findall(r"[a-z]+", str(transcript).casefold()))
     if not {"audio", "proof", "ready"}.issubset(words):
-        raise RuntimeError(f"Whisper transcript did not match the spoken fixture: {transcript!r}")
+        raise RuntimeError(
+            f"Whisper transcript did not match the spoken fixture: {transcript!r}; "
+            f"speech_peak={speech_peak}, speech_rms={speech_rms:.1f}, "
+            f"noise_rms={noise_rms:.1f}, gain={gain:.2f}"
+        )
     return str(transcript)
 
 

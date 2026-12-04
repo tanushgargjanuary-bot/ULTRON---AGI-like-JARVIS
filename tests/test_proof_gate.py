@@ -199,15 +199,16 @@ class VirtualAudioProofTests(unittest.TestCase):
             @staticmethod
             def playrec(samples, **kwargs):
                 FakeSoundDevice.playrec_kwargs = kwargs
-                return np.full((len(samples), 1), 900, dtype=np.int16)
+                return np.asarray(samples, dtype=np.int16).reshape(-1, 1)
 
         class FakeTTS:
             async def speak(self, _text):
                 yield b"\x00\x04" * 2400
 
         class FakeSTT:
-            async def transcribe(self, _pcm, sample_rate):
+            async def transcribe(self, _pcm, sample_rate, language=""):
                 self.sample_rate = sample_rate
+                self.language = language
                 return "The audio proof is ready"
 
         stt = FakeSTT()
@@ -223,9 +224,10 @@ class VirtualAudioProofTests(unittest.TestCase):
                         ]):
                             evidence = self.gate._virtual_audio_roundtrip()
         self.assertEqual(evidence["transcript"], "The audio proof is ready")
-        self.assertEqual(evidence["input_peak"], 900)
+        self.assertEqual(evidence["input_peak"], 1024)
         self.assertEqual(evidence["source"], "ultron_ci.monitor")
         self.assertEqual(stt.sample_rate, 24_000)
+        self.assertEqual(stt.language, "en")
         self.assertTrue(FakeSoundDevice.playrec_kwargs["blocking"])
         self.assertEqual(FakeSoundDevice.playrec_kwargs["samplerate"], 24_000)
 
