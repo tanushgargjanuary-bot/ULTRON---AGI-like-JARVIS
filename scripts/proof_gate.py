@@ -334,7 +334,15 @@ def claim_acts(c: Claim, live: bool) -> None:
     home = Path.home()
     allowed = _get_documents()
     allowed.mkdir(parents=True, exist_ok=True)
-    target = allowed / f"proof-gate-{os.getpid()}.txt"
+
+    def fresh_target(prefix: str) -> Path:
+        descriptor, raw_path = tempfile.mkstemp(prefix=prefix, suffix=".txt", dir=allowed)
+        os.close(descriptor)
+        path = Path(raw_path)
+        path.unlink()
+        return path
+
+    target = fresh_target("ultron-proof-gate-")
     marker = "the chain reached the disk"
 
     # 1. Outside the user's folders: must be refused.
@@ -377,7 +385,7 @@ def claim_acts(c: Claim, live: bool) -> None:
             pass
 
     # 4. A model-issued call, executed only after strict argument validation.
-    model_target = allowed / f"proof-gate-model-{os.getpid()}.txt"
+    model_target = fresh_target("ultron-proof-gate-model-")
     model_marker = "the model tool call reached the disk"
     old_target = os.environ.get("ULTRON_PROOF_TOOL_TARGET")
     old_content = os.environ.get("ULTRON_PROOF_TOOL_CONTENT")
