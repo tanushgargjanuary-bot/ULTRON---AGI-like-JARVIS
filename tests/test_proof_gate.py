@@ -238,3 +238,56 @@ class BlockedByTests(unittest.TestCase):
 
     def test_nothing_unproven_means_no_bucket(self):
         self.assertEqual(self.gate.blocked_by([]), {})
+
+
+
+class MemoryMetricTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = load()
+
+    def test_unix_prefers_resource_peak_rss_and_converts_kib_to_mib(self):
+        from types import SimpleNamespace
+        resource = SimpleNamespace(
+            RUSAGE_SELF=0,
+            getrusage=lambda _who: SimpleNamespace(ru_maxrss=2048),
+        )
+        with patch.object(self.gate.platform, "system", return_value="Linux"), \
+             patch.dict(sys.modules, {"resource": resource}):
+            value, source, is_peak = self.gate._memory_usage_mb()
+        self.assertEqual(value, 2.0)
+        self.assertEqual(source, "resource.getrusage")
+        self.assertTrue(is_peak)
+
+    def test_windows_uses_psutil_current_rss_without_importing_resource(self):
+        from types import SimpleNamespace
+        psutil = SimpleNamespace(
+            Process=lambda: SimpleNamespace(
+                memory_info=lambda: SimpleNamespace(rss=3 * 1024 * 1024)
+            )
+        )
+        with patch.object(self.gate.platform, "system", return_value="Windows"), \
+             patch.dict(sys.modules, {"psutil": psutil}):
+            value, source, is_peak = self.gate._memory_usage_mb()
+        self.assertEqual(value, 3.0)
+        self.assertEqual(source, "psutil.Process RSS")
+        self.assertFalse(is_peak)
+
+    def test_unix_falls_back_to_psutil_when_resource_is_unavailable(self):
+        from types import SimpleNamespace
+        psutil = SimpleNamespace(
+            Process=lambda: SimpleNamespace(
+                memory_info=lambda: SimpleNamespace(rss=4 * 1024 * 1024)
+            )
+        )
+        with patch.object(self.gate.platform, "system", return_value="Linux"), \
+             patch.dict(sys.modules, {"resource": None, "psutil": psutil}):
+            value, source, is_peak = self.gate._memory_usage_mb()
+        self.assertEqual(value, 4.0)
+        self.assertEqual(source, "psutil.Process RSS")
+        self.assertFalse(is_peak)
+
+    def test_missing_psutil_is_an_explicit_unavailable_measurement(self):
+        with patch.object(self.gate.platform, "system", return_value="Windows"), \
+             patch.dict(sys.modules, {"psutil": None}):
+            with self.assertRaisesRegex(RuntimeError, "psutil is required"):
+                self.gate._memory_usage_mb()
