@@ -28,6 +28,8 @@ The same rule applies to the repository's own scripts. Run them on the folder's 
 
 ## Linux / Omarchy (preview)
 
+`run.sh` is the sole, narrowly approved exception to this repository's no-new-launchers rule (owner approval: 2026-12-04). It is only a preview entry point for Linux/Omarchy. It delegates to the shared Python bootstrap and the repository-local `.venv`; it does not install system packages or use `sudo`. The Windows `run.bat` and `run.ps1` launchers are unchanged. No other launcher or installer is authorized.
+
 From the repository folder:
 
 ```bash
