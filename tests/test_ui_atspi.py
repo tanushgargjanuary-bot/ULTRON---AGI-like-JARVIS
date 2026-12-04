@@ -318,6 +318,16 @@ class UnknownStateAccessible(FakeAccessible):
         return None
 
 
+class StateWithoutContainsAccessible(FakeAccessible):
+    def getState(self):
+        return object()
+
+
+class RaisingStateAccessible(FakeAccessible):
+    def getState(self):
+        raise RuntimeError("state query failed")
+
+
 class CountingAccessible(FakeAccessible):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -344,32 +354,45 @@ class FailClosedAndTraversalTests(unittest.TestCase):
         self.addCleanup(self.modules.stop)
 
     def test_unknown_window_visibility_is_not_selected(self):
-        hidden = UnknownStateAccessible("frame", "Unknown", states=())
-        app = FakeAccessible("application", "notes", children=(hidden,))
-        FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
-        adapter = ui_atspi.AtspiAdapter()
-        with self.assertRaises(UiError) as caught:
-            adapter.snapshot()
-        self.assertEqual(caught.exception.code, "NO_TREE")
+        for accessible_type in (
+            UnknownStateAccessible,
+            StateWithoutContainsAccessible,
+            RaisingStateAccessible,
+        ):
+            with self.subTest(state_provider=accessible_type.__name__):
+                hidden = accessible_type("frame", "Unknown", states=())
+                app = FakeAccessible("application", "notes", children=(hidden,))
+                FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
+                adapter = ui_atspi.AtspiAdapter()
+                with self.assertRaises(UiError) as caught:
+                    adapter.snapshot()
+                self.assertEqual(caught.exception.code, "NO_TREE")
 
     def test_unknown_control_state_is_not_visible_enabled_or_actionable(self):
-        save = UnknownStateAccessible(
-            "push button", "Save", actions=("click",)
-        )
-        frame = FakeAccessible(
-            "frame", "Notes", children=(save,),
-            states={"enabled", "visible", "showing", "active"},
-        )
-        app = FakeAccessible("application", "notes", children=(frame,))
-        FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
-        adapter = ui_atspi.AtspiAdapter()
-        root = adapter.snapshot()
-        node = root.children[0]
-        self.assertFalse(node.enabled)
-        self.assertFalse(node.visible)
-        self.assertEqual(node.actions, ())
-        result = Session(adapter).observe()
-        self.assertIsNotNone(result)
+        for accessible_type in (
+            UnknownStateAccessible,
+            StateWithoutContainsAccessible,
+            RaisingStateAccessible,
+        ):
+            with self.subTest(state_provider=accessible_type.__name__):
+                save = accessible_type("push button", "Save", actions=("click",))
+                frame = FakeAccessible(
+                    "frame", "Notes", children=(save,),
+                    states={"enabled", "visible", "showing", "active"},
+                )
+                app = FakeAccessible("application", "notes", children=(frame,))
+                FakeRegistry.desktop = FakeAccessible("desktop", "Desktop", children=(app,))
+                adapter = ui_atspi.AtspiAdapter()
+                session = Session(adapter)
+                root = session.observe()
+                node = root.find("Save")
+                self.assertFalse(node.enabled)
+                self.assertFalse(node.visible)
+                self.assertEqual(node.actions, ())
+                result = session.act("Save", "click", wait_ms=0)
+                self.assertFalse(result.ok)
+                self.assertEqual(result.error.code, "NOT_VISIBLE")
+                self.assertEqual(save.action.calls, [])
 
     def test_unknown_protection_state_redacts_text(self):
         secret = UnknownStateAccessible("entry", "Field", text="private-value")
