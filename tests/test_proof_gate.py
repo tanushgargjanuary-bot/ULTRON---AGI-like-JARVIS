@@ -185,6 +185,158 @@ class ClaimTableTests(unittest.TestCase):
         self.assertIn("persona", done.stdout)
 
 
+
+class VirtualAudioProofTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = _load_gate()
+        self.gate._VIRTUAL_AUDIO_EVIDENCE = None
+
+    def test_virtual_audio_roundtrip_synthesizes_records_and_transcribes(self):
+        import numpy as np
+
+        class FakeSoundDevice:
+            @staticmethod
+            def query_devices(kind=None):
+                return {
+                    "name": "ULTRON virtual monitor" if kind == "input" else "ULTRON virtual sink",
+                    "max_input_channels": 1,
+                    "max_output_channels": 1,
+                }
+
+            @staticmethod
+            def rec(frames, **_kwargs):
+                return np.full((frames, 1), 900, dtype=np.int16)
+
+            @staticmethod
+            def play(_samples, **_kwargs):
+                return None
+
+            @staticmethod
+            def wait():
+                return None
+
+        class FakeTTS:
+            async def speak(self, _text):
+                yield b"\x10\x00" * 2400
+
+        class FakeSTT:
+            async def transcribe(self, _pcm, sample_rate):
+                self.sample_rate = sample_rate
+                return "The audio proof is ready"
+
+        stt = FakeSTT()
+        with patch.dict(sys.modules, {"sounddevice": FakeSoundDevice}):
+            with patch("providers.registry.discover",
+                       side_effect=lambda kind: [{"id": "system_tts" if kind == "tts" else "whisper"}]):
+                with patch("providers.registry.defaults", return_value={}):
+                    with patch("providers.registry.build",
+                               side_effect=lambda provider, _cfg: FakeTTS() if provider == "system_tts" else stt):
+                        with patch.object(self.gate.subprocess, "run", side_effect=[
+                            SimpleNamespace(returncode=0, stdout="ultron_ci\n"),
+                            SimpleNamespace(returncode=0, stdout="ultron_ci.monitor\n"),
+                        ]):
+                            evidence = self.gate._virtual_audio_roundtrip()
+        self.assertEqual(evidence["transcript"], "The audio proof is ready")
+        self.assertEqual(evidence["input_peak"], 900)
+        self.assertEqual(evidence["source"], "ultron_ci.monitor")
+        self.assertEqual(stt.sample_rate, 24_000)
+
+
+class LinuxFocusSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = _load_gate()
+
+    def test_linux_atspi_snapshot_does_not_change_active_window(self):
+        from core.ui_tree import Node
+
+        adapter = Mock()
+        adapter.snapshot.return_value = Node(
+            role="window", name="Fixture",
+            children=(Node(role="button", name="Action"),),
+        )
+        claim = self.gate.Claim("focus_safe", "focus safe", "background tree read")
+        with patch.object(self.gate.platform, "system", return_value="Linux"):
+            with patch("core.ui_atspi.available", return_value=(True, "system-Python AT-SPI sidecar")):
+                with patch("core.ui_atspi.AtspiAdapter", return_value=adapter):
+                    with patch.object(self.gate, "_active_x11_window", side_effect=["0x1", "0x1"]):
+                        self.gate.claim_focus_safe(claim)
+        self.assertEqual(claim.verdict(), self.gate.PROVEN)
+        adapter.snapshot.assert_called_once()
+        adapter.close.assert_called_once()
+
+    def test_linux_focus_change_fails_the_claim(self):
+        from core.ui_tree import Node
+
+        adapter = Mock()
+        adapter.snapshot.return_value = Node(
+            role="window", name="Fixture",
+            children=(Node(role="button", name="Action"),),
+        )
+        claim = self.gate.Claim("focus_safe", "focus safe", "background tree read")
+        with patch.object(self.gate.platform, "system", return_value="Linux"):
+            with patch("core.ui_atspi.available", return_value=(True, "system-Python AT-SPI sidecar")):
+                with patch("core.ui_atspi.AtspiAdapter", return_value=adapter):
+                    with patch.object(self.gate, "_active_x11_window", side_effect=["0x1", "0x2"]):
+                        self.gate.claim_focus_safe(claim)
+        self.assertEqual(claim.verdict(), self.gate.FAILED)
+
+
+class LinuxConsoleProofTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = _load_gate()
+
+    def test_detached_linux_child_has_no_controlling_tty(self):
+        claim = self.gate.Claim("console", "console", "detached child")
+        with patch.object(self.gate.platform, "system", return_value="Linux"):
+            with patch.object(self.gate.subprocess, "run",
+                              return_value=SimpleNamespace(returncode=0, stdout="0,0,0")) as run:
+                self.gate.claim_console(claim)
+        self.assertEqual(claim.verdict(), self.gate.PROVEN)
+        self.assertTrue(run.call_args.kwargs["start_new_session"])
+        self.assertEqual(run.call_args.kwargs["stdin"], self.gate.subprocess.DEVNULL)
+
+
+class UiReadabilityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PyQt6.QtWidgets import QApplication
+        cls.app = QApplication.instance() or QApplication([])
+
+    def setUp(self):
+        self.gate = _load_gate()
+
+    def _report(self, text, point_size, width=240, height=36):
+        from PyQt6.QtGui import QFont
+        from PyQt6.QtWidgets import QLabel, QWidget
+
+        window = QWidget()
+        window.resize(320, 80)
+        label = QLabel(text, window)
+        label.setGeometry(0, 0, width, height)
+        font = QFont(label.font())
+        font.setPointSizeF(point_size)
+        label.setFont(font)
+        window.show()
+        self.app.processEvents()
+        self.addCleanup(window.close)
+        return self.gate._ui_readability_report(window)
+
+    def test_readable_text_at_standard_viewport_passes(self):
+        checked, minimum, issues = self._report("Readable UI text", 10.0)
+        self.assertGreaterEqual(checked, 1)
+        self.assertGreaterEqual(minimum, 8.0)
+        self.assertEqual(issues, [])
+
+    def test_too_small_text_is_not_proven(self):
+        _checked, _minimum, issues = self._report("Tiny text", 5.0)
+        self.assertTrue(any("below 8pt" in issue for issue in issues))
+
+    def test_clipped_text_is_not_proven(self):
+        _checked, _minimum, issues = self._report("Clipped text", 12.0, height=5)
+        self.assertTrue(any("text height" in issue for issue in issues))
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -192,8 +192,116 @@ def claim_mcp(c: Claim) -> None:
         c.ok("crashed process cleanup", "the failed server process was reaped")
 
 
+
+_VIRTUAL_AUDIO_EVIDENCE: dict | None = None
+
+
+def _virtual_audio_roundtrip() -> dict:
+    """Prove Linux audio I/O and speech recognition with a named virtual loopback.
+
+    This is software-path evidence, not proof of a physical microphone or speaker.
+    The hosted job creates a PulseAudio null sink and its monitor source.
+    """
+    global _VIRTUAL_AUDIO_EVIDENCE
+    if _VIRTUAL_AUDIO_EVIDENCE is not None:
+        return _VIRTUAL_AUDIO_EVIDENCE
+
+    import asyncio
+    import re
+
+    import numpy as np
+    import sounddevice as sd
+    from providers import registry
+
+    sink = subprocess.run(["pactl", "get-default-sink"], capture_output=True,
+                          text=True, timeout=10, check=True).stdout.strip()
+    source = subprocess.run(["pactl", "get-default-source"], capture_output=True,
+                            text=True, timeout=10, check=True).stdout.strip()
+    if sink != "ultron_ci" or source != "ultron_ci.monitor":
+        raise RuntimeError(f"unexpected virtual audio route: sink={sink!r}, source={source!r}")
+
+    tts_rows = registry.discover("tts")
+    stt_rows = registry.discover("stt")
+    if not any(row.get("id") == "system_tts" for row in tts_rows):
+        raise RuntimeError("System TTS provider is unavailable; install espeak-ng")
+    if not any(row.get("id") == "whisper" for row in stt_rows):
+        raise RuntimeError("Whisper STT provider is unavailable")
+
+    tts = registry.build("system_tts", registry.defaults("system_tts"))
+    stt = registry.build("whisper", {
+        "backend": "local",
+        "model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
+        "device": "cpu",
+    })
+
+    async def synthesize() -> bytes:
+        chunks = []
+        async for chunk in tts.speak("The audio proof is ready"):
+            chunks.append(chunk)
+        return b"".join(chunks)
+
+    pcm = asyncio.run(synthesize())
+    if not pcm:
+        raise RuntimeError("System TTS returned no PCM samples")
+    samples = np.frombuffer(pcm, dtype=np.int16)
+    if not samples.size or int(np.max(np.abs(samples.astype(np.int32)))) < 100:
+        raise RuntimeError("System TTS returned digital silence")
+
+    sample_rate = 24_000
+    padding = np.zeros(int(sample_rate * 0.35), dtype=np.int16)
+    playback = np.concatenate((padding, samples, padding))
+    input_device = sd.query_devices(kind="input")
+    output_device = sd.query_devices(kind="output")
+    if int(input_device.get("max_input_channels") or 0) < 1:
+        raise RuntimeError(f"virtual input has no capture channel: {input_device.get('name')}")
+    if int(output_device.get("max_output_channels") or 0) < 1:
+        raise RuntimeError(f"virtual output has no playback channel: {output_device.get('name')}")
+
+    recorded = sd.rec(len(playback), samplerate=sample_rate, channels=1, dtype="int16")
+    sd.play(playback, samplerate=sample_rate)
+    sd.wait()
+    captured = np.asarray(recorded).reshape(-1)
+    if not captured.size:
+        raise RuntimeError("PulseAudio monitor returned no samples")
+    input_peak = int(np.max(np.abs(captured.astype(np.int32))))
+    if input_peak < 100:
+        raise RuntimeError(f"PulseAudio monitor captured silence (peak={input_peak})")
+
+    transcript = asyncio.run(stt.transcribe(captured.tobytes(), sample_rate=sample_rate))
+    words = set(re.findall(r"[a-z]+", str(transcript).casefold()))
+    if not {"audio", "proof", "ready"}.issubset(words):
+        raise RuntimeError(f"Whisper transcript did not match the spoken fixture: {transcript!r}")
+
+    _VIRTUAL_AUDIO_EVIDENCE = {
+        "sink": sink,
+        "source": source,
+        "input_device": str(input_device.get("name") or "default"),
+        "output_device": str(output_device.get("name") or "default"),
+        "sample_rate": sample_rate,
+        "input_samples": int(captured.size),
+        "input_peak": input_peak,
+        "output_samples": int(samples.size),
+        "transcript": str(transcript),
+        "stt_model": os.environ.get("ULTRON_STT_MODEL", "tiny"),
+    }
+    return _VIRTUAL_AUDIO_EVIDENCE
+
+
+
 def claim_voice_in(c: Claim) -> None:
-    """It hears you, and understands the words."""
+    """It receives audio and transcribes speech through the configured input path."""
+    if platform.system() == "Linux" and os.environ.get("ULTRON_CI_VIRTUAL_AUDIO") == "1":
+        try:
+            evidence = _virtual_audio_roundtrip()
+            c.ok("input device", f"PulseAudio monitor source: {evidence['source']}")
+            c.ok("record", f"{evidence['input_samples']} samples at {evidence['sample_rate']} Hz; "
+                           f"peak {evidence['input_peak']}")
+            c.ok("speech recognition", f"local Whisper {evidence['stt_model']} on CPU")
+            c.ok("transcript", f"matched speech fixture: {evidence['transcript']}")
+        except Exception as exc:
+            c.bad("virtual audio round-trip", f"{type(exc).__name__}: {str(exc)[:180]}")
+        return
+
     try:
         import numpy as np
         import sounddevice as sd
@@ -215,14 +323,12 @@ def claim_voice_in(c: Claim) -> None:
             return c.bad("record", "the device opened and delivered no samples")
         c.ok("record", f"{frames.size} samples at {rate} Hz, peak {peak}")
         if peak == 0:
-            return c.bad("signal", "digital silence — if you spoke, the Windows "
-                                   "microphone privacy switch is the first thing "
-                                   "to check, not the code")
+            return c.bad("signal", "digital silence — if you spoke, the microphone "
+                                   "privacy switch is the first thing to check, not the code")
         c.ok("signal", "audio is arriving")
     except Exception as exc:
         return c.bad("record", f"{type(exc).__name__}: {exc}")
 
-    # The words, through the configured recogniser.
     try:
         from providers import registry
         stt_ids = [p["id"] for p in registry.discover("stt")]
@@ -233,12 +339,24 @@ def claim_voice_in(c: Claim) -> None:
         c.ok("speech recognition", f"configured: {stt_ids[0]}")
     except Exception as exc:
         c.skip("speech recognition", f"{type(exc).__name__}: {exc}")
-    c.skip("transcript", "speak a known sentence and re-run with the transcript "
-                         "expected; a synthetic test cannot prove intelligibility")
+    c.skip("transcript", "owner must speak a known sentence and verify the transcript; "
+                         "hosted virtual-loopback evidence is recorded separately")
 
 
 def claim_voice_out(c: Claim) -> None:
-    """It answers out loud, in its own voice."""
+    """It synthesizes speech and writes it to the configured output path."""
+    if platform.system() == "Linux" and os.environ.get("ULTRON_CI_VIRTUAL_AUDIO") == "1":
+        try:
+            evidence = _virtual_audio_roundtrip()
+            c.ok("voice engine", "System TTS via espeak-ng")
+            c.ok("output device", f"PulseAudio virtual sink: {evidence['sink']}; "
+                                  f"{evidence['output_device']}")
+            c.ok("synthesis", f"{evidence['output_samples']} non-silent PCM samples; "
+                              f"loopback peak {evidence['input_peak']}")
+        except Exception as exc:
+            c.bad("virtual audio output", f"{type(exc).__name__}: {str(exc)[:180]}")
+        return
+
     try:
         import numpy as np
         import sounddevice as sd
@@ -268,29 +386,8 @@ def claim_voice_out(c: Claim) -> None:
         c.ok("output device", f"{len(out)} output device(s); 440 Hz written at {rate} Hz")
     except Exception as exc:
         c.bad("output device", f"{type(exc).__name__}: {exc}")
-    c.skip("synthesis", "whether the words are intelligible is a listening test; "
-                        "--speak-sample plays one sentence if a TTS engine is set")
-
-
-def _provider_for_run(live: bool, model: str = "echo"):
-    """A provider to talk to: yours with --live, a local fake server otherwise."""
-    if live:
-        from memory.config_manager import get_provider_config, get_provider_mode
-        mode = get_provider_mode()
-        cfg = get_provider_config(mode) if mode else {}
-        if not cfg:
-            raise RuntimeError("no provider is configured — paste a key or start a "
-                               "local server, then re-run")
-        from providers import registry
-        llm = registry.build(f"{mode}:{cfg.get('model', '')}", cfg)
-        return llm, f"configured {mode}"
-    sys.path.insert(0, str(ROOT / "scripts"))
-    from fake_provider import FakeProvider
-    fake = FakeProvider()
-    fake.start()
-    from providers.llm_openai import _make
-    return (_make(fake.config(model)),
-            f"local fake server, '{model}' model (proves the wire, not the account)")
+    c.skip("synthesis", "owner must listen to a spoken sample on the physical output device; "
+                        "hosted virtual-loopback evidence is recorded separately")
 
 
 def claim_brain(c: Claim, live: bool) -> None:
@@ -537,10 +634,55 @@ def claim_consent(c: Claim) -> None:
         c.skip("policy tier", f"{type(exc).__name__}: {exc}")
 
 
+
+def _active_x11_window() -> str:
+    """Return the active X11 window id without reading any window content."""
+    try:
+        result = subprocess.run(
+            ["xprop", "-root", "_NET_ACTIVE_WINDOW"],
+            capture_output=True, text=True, timeout=10,
+        )
+    except Exception:
+        return ""
+    if result.returncode != 0:
+        return ""
+    import re
+    match = re.search(r"window id #\s*(0x[0-9a-fA-F]+)", result.stdout)
+    return match.group(1) if match else ""
+
+
+
 def claim_focus_safe(c: Claim) -> None:
-    """It works in the background without taking the keyboard from you."""
+    """It reads a background accessibility tree without stealing foreground focus."""
+    if platform.system() == "Linux":
+        try:
+            from core.ui_atspi import AtspiAdapter, available
+            usable, reason = available()
+            if not usable:
+                return c.skip("bridge", reason)
+            before = _active_x11_window()
+            if not before:
+                return c.skip("foreground check", "X11 active-window state is unavailable")
+            adapter = AtspiAdapter(availability=(usable, reason))
+            try:
+                tree = adapter.snapshot()
+                nodes = list(tree.walk())
+                if len(nodes) < 2:
+                    return c.bad("tree", f"the active window produced {len(nodes)} node(s)")
+                c.ok("tree", f"{len(nodes)} nodes from '{str(tree.name)[:40]}'")
+                after = _active_x11_window()
+                if not after:
+                    return c.bad("foreground check", "active-window state disappeared after snapshot")
+                if before != after:
+                    return c.bad("no-focus-theft", "reading the AT-SPI tree changed the active window")
+                c.ok("no-focus-theft", f"active X11 window remained {after}")
+            finally:
+                adapter.close()
+        except Exception as exc:
+            c.bad("tree", f"{type(exc).__name__}: {str(exc)[:160]}")
+        return
     if platform.system() != "Windows":
-        return c.skip("foreground check", f"needs Windows; this is {platform.system()}")
+        return c.skip("foreground check", f"no native foreground adapter for {platform.system()}")
     try:
         from core.ui_windows import WindowsAdapter, available
         usable, reason = available()
@@ -551,10 +693,6 @@ def claim_focus_safe(c: Claim) -> None:
     adapter = WindowsAdapter()
     try:
         before = adapter.foreground()
-        # `snapshot()` returns the raw tree as a Node, not a Snapshot with refs;
-        # refs are assigned later, by the session. Counting the nodes it did
-        # produce is the honest measure of "the tree was really walked", and it
-        # was the last thing this gate got wrong on Windows.
         tree = adapter.snapshot()
         nodes = list(tree.walk())
         if len(nodes) < 2:
@@ -565,7 +703,7 @@ def claim_focus_safe(c: Claim) -> None:
             return c.bad("no-focus-theft", "reading the tree changed the foreground window")
         c.ok("no-focus-theft", f"the foreground window is still '{after.get('title', '')[:40]}'")
     except Exception as exc:
-        return c.bad("tree", f"{type(exc).__name__}: {str(exc)[:160]}")
+        c.bad("tree", f"{type(exc).__name__}: {str(exc)[:160]}")
 
 
 def claim_browser(c: Claim) -> None:
@@ -1175,8 +1313,70 @@ def claim_budgets(c: Claim, args) -> None:
         c.skip("reply latency", f"{type(exc).__name__}: {exc}")
 
 
+
+def _ui_readability_report(window) -> tuple[int, float, list[str]]:
+    """Check visible text size and clipping at the standard 1280×800 viewport."""
+    import html
+    import re
+
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QFontMetrics
+    from PyQt6.QtWidgets import QAbstractButton, QComboBox, QLabel, QLineEdit, QWidget
+
+    checked = 0
+    minimum = float("inf")
+    issues: list[str] = []
+    for widget in window.findChildren(QWidget):
+        if not widget.isVisible():
+            continue
+        text = ""
+        if isinstance(widget, QLabel):
+            text = widget.text()
+            if widget.textFormat() == Qt.TextFormat.RichText or "<" in text:
+                text = html.unescape(re.sub(r"<[^>]*>", " ", text))
+        elif isinstance(widget, QAbstractButton):
+            text = widget.text()
+        elif isinstance(widget, QLineEdit):
+            text = widget.placeholderText()
+        elif isinstance(widget, QComboBox):
+            text = widget.currentText()
+        text = " ".join(str(text or "").split())
+        rect = widget.contentsRect()
+        if not text or rect.width() <= 0 or rect.height() <= 0:
+            continue
+
+        font = widget.font()
+        points = float(font.pointSizeF())
+        if points <= 0 and font.pixelSize() > 0:
+            points = float(font.pixelSize() * 72 / max(1, widget.logicalDpiY()))
+        if points <= 0:
+            issues.append(f"{type(widget).__name__}: font size is not measurable")
+            continue
+        minimum = min(minimum, points)
+        checked += 1
+        if points < 8.0:
+            issues.append(f"{type(widget).__name__}: {points:.1f}pt text is below 8pt")
+
+        metrics = QFontMetrics(font)
+        if isinstance(widget, QLabel) and widget.wordWrap():
+            bounds = metrics.boundingRect(rect, Qt.TextFlag.TextWordWrap, text)
+            if bounds.height() > rect.height() + 2:
+                issues.append(f"QLabel: wrapped text needs {bounds.height()}px, has {rect.height()}px")
+        else:
+            if metrics.height() > rect.height() + 2:
+                issues.append(f"{type(widget).__name__}: text height {metrics.height()}px exceeds {rect.height()}px")
+            if isinstance(widget, (QLabel, QAbstractButton)):
+                width = metrics.horizontalAdvance(text)
+                if width > rect.width() + 12:
+                    issues.append(f"{type(widget).__name__}: text width {width}px exceeds {rect.width()}px")
+    if not checked:
+        issues.append("no visible text-bearing widgets were measured")
+    return checked, (minimum if minimum != float("inf") else 0.0), issues[:8]
+
+
+
 def claim_ui(c: Claim) -> None:
-    """The window is legible, and the size control does something."""
+    """The window renders and visible text passes baseline readability checks."""
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     try:
         from PyQt6.QtWidgets import QApplication
@@ -1202,17 +1402,37 @@ def claim_ui(c: Claim) -> None:
         scale = getattr(window, "ui_scale", None) or getattr(window, "_ui_scale", None)
         c.ok("scale", f"interface scale exposed as {scale!r}" if scale is not None
              else "scale control present in the settings drawer")
+        checked, minimum, issues = _ui_readability_report(window)
+        if issues:
+            c.bad("legibility", "; ".join(issues))
+        else:
+            c.ok("legibility", f"{checked} visible text controls; minimum {minimum:.1f}pt; "
+                               "no measured text clipping at 1280x800")
         window.close()
     except Exception as exc:
         c.bad("renders", f"{type(exc).__name__}: {str(exc)[:160]}")
-    c.skip("legibility", "the only real test is your eyes at your DPI — press Ctrl+= "
-                         "twice and look")
 
 
 def claim_console(c: Claim) -> None:
-    """Nothing flashes a black console window while you are working."""
+    """A background child does not create a terminal or console window."""
+    if platform.system() == "Linux":
+        try:
+            code = "import os; print(','.join('1' if os.isatty(fd) else '0' for fd in (0, 1, 2)))"
+            out = subprocess.run(
+                [sys.executable, "-c", code],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, timeout=30, start_new_session=True,
+            )
+            if out.returncode != 0 or out.stdout.strip() != "0,0,0":
+                return c.bad("hidden subprocesses",
+                             f"detached child unexpectedly has a TTY: {out.stdout.strip()!r}")
+            c.ok("hidden subprocesses",
+                 "detached child has no controlling TTY; no console is inherited")
+        except Exception as exc:
+            c.bad("hidden subprocesses", f"{type(exc).__name__}: {exc}")
+        return
     if platform.system() != "Windows":
-        return c.skip("hidden subprocesses", f"needs Windows; this is {platform.system()}")
+        return c.skip("hidden subprocesses", f"no console-window API for {platform.system()}")
     try:
         import subprocess as sp
         flags = getattr(sp, "CREATE_NO_WINDOW", None)
@@ -1225,6 +1445,7 @@ def claim_console(c: Claim) -> None:
         c.ok("hidden subprocesses", "a child process ran with no console window")
     except Exception as exc:
         c.bad("hidden subprocesses", f"{type(exc).__name__}: {exc}")
+
 
 
 _BYTECODE = ("__pycache__", ".pyc", ".pyo")
