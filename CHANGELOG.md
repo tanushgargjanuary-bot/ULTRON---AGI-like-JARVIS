@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Linux / Omarchy preview launcher, 2026-12-04
+
+**What changed.** Added `run.sh` for Linux desktop sessions. It selects Python 3.11–3.13, creates a repository-local `.venv`, preserves an incompatible environment instead of deleting it, checks for a graphical session and PortAudio, then uses the existing bootstrap and app entry point. Browser downloads can be skipped.
+
+**Checked.** `bash -n run.sh`, `bash run.sh --help`, and invalid-option handling passed in the available shell. Full setup and GUI launch were not run; this session has no mounted repository checkout or owner desktop.
+
+**Boundary.** Linux launch is a preview, not an owner-proven platform claim. Current `main.py` still imports `sounddevice` at startup, so PortAudio is required. Audio hardware, camera, AT-SPI/Wayland, desktop interaction and display scaling remain unverified.
+
+**Recovery.** Revert the launcher and its documentation commits. The script does not install system packages, invoke sudo, or modify global Python.
+
 ### Breadth-first baseline and machine status slice, 2026-12-04
 
 **What changed.** Added an evidence-led capability matrix covering all 37 end-to-end claims and the existing subsystems. Extended the read-only `system_status` tool with battery charge/charging state and root-volume usage/free space. Updated the tool description so JARVIS knows these fields exist. Added tests for reported values, unavailable readings, and tool-description coverage.
