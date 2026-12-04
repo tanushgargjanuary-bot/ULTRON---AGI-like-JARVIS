@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from core import ui_atspi
+from core import ui_atspi, ui_atspi_sidecar
 from core.ui_action import Session, UiError
 
 
@@ -150,7 +150,7 @@ class AvailabilityTests(unittest.TestCase):
     def test_missing_binding_is_not_advertised(self):
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
              mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None), \
-             mock.patch("core.ui_atspi_sidecar.system_python_available",
+             mock.patch.object(ui_atspi_sidecar, "system_python_available",
                         return_value=(False, "system Python unavailable")):
             usable, reason = ui_atspi.available()
         self.assertFalse(usable)
