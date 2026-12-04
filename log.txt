@@ -4042,3 +4042,16 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - No live website, user browser profile, credentials or visible browser is used.
   - Dedicated browser evidence remains separate from the full 37-claim proof-gate totals.
   - Exact-head fast, Reviewdog, Linux/Windows and Chromium jobs are pending.
+
+
+=== 2026-12-04 — ULTRON prototype v0 reaches 81.1% hosted proof coverage ===
+  - Candidate: PR #79 head d2e103209462b626923c019a18e9d93b934816aa.
+  - Exact-head run 47309387129 passed fast checks, Reviewdog, full Linux/Windows suites and both dedicated Chromium proof jobs.
+  - Standard proof gate: Linux 27/37 PROVEN; Windows 31/37 PROVEN (58/74).
+  - Dedicated Linux + Windows Chromium jobs each prove browser; consolidated evidence 60/74 (81.1%), explicitly replacing the two standard-gate browser PARTIAL results.
+  - Added safe deterministic model-to-tool execution proof and transcribed provider-switch runtime/persistence proof.
+  - Root run.sh Linux/Omarchy exception approved, documented and tested; all other launcher restrictions retained.
+  - PR #88 integrated into PR #79; 13/13 inline review threads resolved.
+  - PR #85 and #87 closed as superseded after porting browser proof and Windows RSS fallback.
+  - No merge to main.
+  - Remaining owner proof: Omarchy/Wayland, physical audio/camera, visible browser/desktop, UI legibility and live-provider quality.
