@@ -222,6 +222,31 @@ class SystemPythonAtspiAdapter:
         except (OSError, ValueError) as exc:
             logger.debug("AT-SPI worker stderr reader stopped: %s", type(exc).__name__)
 
+    def _read_response_line(self) -> str:
+        deadline = time.monotonic() + 8.0
+        frame = bytearray()
+        descriptor = self._process.stdout.fileno()
+        while b"\n" not in frame:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                self._abort_worker()
+                raise RuntimeError("AT-SPI system-Python worker timed out")
+            ready, _, _ = select.select([descriptor], [], [], remaining)
+            if not ready:
+                self._abort_worker()
+                raise RuntimeError("AT-SPI system-Python worker timed out")
+            chunk = os.read(descriptor, min(65536, _MAX_RESPONSE_CHARS + 1 - len(frame)))
+            if not chunk:
+                break
+            frame.extend(chunk)
+            if len(frame) > _MAX_RESPONSE_CHARS:
+                self._abort_worker()
+                raise RuntimeError("AT-SPI system-Python worker returned an oversized response")
+        if not frame or not frame.endswith(b"\n"):
+            self._abort_worker()
+            raise RuntimeError("AT-SPI system-Python worker returned an incomplete response")
+        return frame.split(b"\n", 1)[0].decode("utf-8", errors="replace")
+
     def _request(self, payload: dict[str, Any]) -> dict[str, Any]:
         encoded = json.dumps(payload, ensure_ascii=True, separators=(",", ":"))
         if len(encoded) > _MAX_REQUEST_CHARS:
@@ -233,29 +258,7 @@ class SystemPythonAtspiAdapter:
                 raise RuntimeError("AT-SPI system-Python worker pipes are unavailable")
             self._process.stdin.write(encoded + "\n")
             self._process.stdin.flush()
-            deadline = time.monotonic() + 8.0
-            frame = bytearray()
-            descriptor = self._process.stdout.fileno()
-            while b"\n" not in frame:
-                remaining = deadline - time.monotonic()
-                if remaining <= 0:
-                    self._abort_worker()
-                    raise RuntimeError("AT-SPI system-Python worker timed out")
-                ready, _, _ = select.select([descriptor], [], [], remaining)
-                if not ready:
-                    self._abort_worker()
-                    raise RuntimeError("AT-SPI system-Python worker timed out")
-                chunk = os.read(descriptor, min(65536, _MAX_RESPONSE_CHARS + 1 - len(frame)))
-                if not chunk:
-                    break
-                frame.extend(chunk)
-                if len(frame) > _MAX_RESPONSE_CHARS:
-                    self._abort_worker()
-                    raise RuntimeError("AT-SPI system-Python worker returned an oversized response")
-            if not frame or not frame.endswith(b"\n"):
-                self._abort_worker()
-                raise RuntimeError("AT-SPI system-Python worker returned an incomplete response")
-            line = frame.split(b"\n", 1)[0].decode("utf-8", errors="replace")
+            line = self._read_response_line()
             try:
                 response = json.loads(line)
             except json.JSONDecodeError as exc:
