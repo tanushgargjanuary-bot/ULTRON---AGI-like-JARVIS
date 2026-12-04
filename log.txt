@@ -4024,3 +4024,11 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - Preview is non-mutating. Execution uses existing AddonRegistry approval and workspace policy. Optional persisted checkpoints require separate approval.
   - Added service integration tests for preview, approved execution, denied mutation, unknown tools, step bounds and checkpoint restrictions.
   - Exact-head fast/full CI pending; owner-machine voice/UI approval and Omarchy end-to-end proof remain open.
+
+
+=== 2026-12-04 — approved Linux/Omarchy launcher exception ===
+  - Owner explicitly approved root run.sh as the sole exception to the no-new-launchers rule, limited to Linux/Omarchy preview.
+  - Kept run.bat and run.ps1 unchanged. run.sh delegates to scripts/bootstrap.py and the repository-local .venv; no sudo, system package installation, or direct code download.
+  - Updated DECISIONS.md, WORKING-PHILOSOPHY.md, AGENTS.md, docs/MAINTAINERS.md and docs/INSTALL.md to define the exact exception and prohibit other launchers.
+  - Added tests for Bash syntax, help, invalid options, bootstrap delegation, prohibited package/network commands and policy documentation.
+  - Hosted fast/full CI for the final head is pending. No owner-machine Omarchy launch is claimed.
