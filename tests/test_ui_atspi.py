@@ -121,7 +121,6 @@ def fake_module():
         STATE_SHOWING="showing",
         STATE_ACTIVE="active",
         STATE_CHECKED="checked",
-        STATE_PROTECTED="protected",
         DESKTOP_COORDS=0,
     )
 
