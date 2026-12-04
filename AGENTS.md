@@ -153,7 +153,9 @@ a small built-in fallback — instead of crashing.
   counts for nothing), apply, revert. Never write `core/policy.py`, `core/confirm.py`,
   `core/self_change.py`, `core/boot_guard.py`, `scripts/proof_gate.py`,
   `scripts/bootstrap.py`, `run.bat`, `run.ps1` or the settings file — those are the
-  referee and the net under it. Never add a shortcut around a rehearsal, and never say a
+  referee and the net under it. The sole launcher exception is the root `run.sh`, approved
+  2026-12-04 for Linux/Omarchy preview only; keep it on the shared bootstrap and local venv.
+  Do not add another launcher, change either Windows launcher, or bypass a rehearsal. Never say a
   `.py` change is running before the process has restarted.
 - **Syllabus topics live in `curriculum/*.json`, not in Python.** A university fact
   belongs in a file the owner can read and correct. Every subject says where its
