@@ -385,13 +385,15 @@ class FailClosedAndTraversalTests(unittest.TestCase):
                 adapter = ui_atspi.AtspiAdapter()
                 session = Session(adapter)
                 root = session.observe()
-                node = root.find("Save")
+                node = next(entry for entry in root if entry.name == "Save")
                 self.assertFalse(node.enabled)
                 self.assertFalse(node.visible)
+                self.assertTrue(node.sensitive)
+                self.assertEqual(node.value, "")
                 self.assertEqual(node.actions, ())
                 result = session.act("Save", "click", wait_ms=0)
                 self.assertFalse(result.ok)
-                self.assertEqual(result.error.code, "NOT_VISIBLE")
+                self.assertEqual(result.error.code, "NOT_FOUND")
                 self.assertEqual(save.action.calls, [])
 
     def test_unknown_protection_state_redacts_text(self):
