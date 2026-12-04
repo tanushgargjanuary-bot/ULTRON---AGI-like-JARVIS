@@ -188,7 +188,7 @@ class ClaimTableTests(unittest.TestCase):
 
 class VirtualAudioProofTests(unittest.TestCase):
     def setUp(self):
-        self.gate = _load_gate()
+        self.gate = load()
         self.gate._VIRTUAL_AUDIO_EVIDENCE = None
 
     def test_virtual_audio_roundtrip_synthesizes_records_and_transcribes(self):
@@ -244,7 +244,7 @@ class VirtualAudioProofTests(unittest.TestCase):
 
 class LinuxFocusSafetyTests(unittest.TestCase):
     def setUp(self):
-        self.gate = _load_gate()
+        self.gate = load()
 
     def test_linux_atspi_snapshot_does_not_change_active_window(self):
         from core.ui_tree import Node
@@ -283,7 +283,7 @@ class LinuxFocusSafetyTests(unittest.TestCase):
 
 class LinuxConsoleProofTests(unittest.TestCase):
     def setUp(self):
-        self.gate = _load_gate()
+        self.gate = load()
 
     def test_detached_linux_child_has_no_controlling_tty(self):
         claim = self.gate.Claim("console", "console", "detached child")
@@ -304,7 +304,7 @@ class UiReadabilityTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def setUp(self):
-        self.gate = _load_gate()
+        self.gate = load()
 
     def _report(self, text, point_size, width=240, height=36):
         from PyQt6.QtGui import QFont
@@ -356,7 +356,7 @@ class StoreSnapshotTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp(prefix="store-state-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(self.root, ignore_errors=True))
         (self.root / "long_term.json").write_text('{"a": 1}', encoding="utf-8")
-        self.gate = _load_gate()
+        self.gate = load()
 
     def test_bytecode_appearing_is_not_a_change(self):
         before = self.gate._store_state(self.root)
@@ -376,7 +376,7 @@ class StoreSnapshotTests(unittest.TestCase):
         self.assertNotEqual(self.gate._store_state(self.root), before)
 
 
-def _load_gate():
+def load():
     """Import scripts/proof_gate.py by path, the way the gate tests already do."""
     path = Path(__file__).resolve().parents[1] / "scripts" / "proof_gate.py"
     spec = importlib.util.spec_from_file_location("proof_gate_for_tests", path)
@@ -389,7 +389,7 @@ class AccessibilityTreeEvidenceTests(unittest.TestCase):
     """Linux uses AT-SPI; it must not pretend Windows UI Automation is portable."""
 
     def setUp(self):
-        self.gate = _load_gate()
+        self.gate = load()
 
     def test_linux_accessibility_tree_uses_atspi_snapshot(self):
         from core.ui_tree import Node
@@ -430,7 +430,7 @@ class BlockedByTests(unittest.TestCase):
     """
 
     def setUp(self):
-        self.gate = _load_gate()
+        self.gate = load()
 
     def test_a_windows_only_step_is_classed_as_windows(self):
         results = [{"verdict": "PARTIAL", "steps": [
