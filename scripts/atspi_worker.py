@@ -44,6 +44,75 @@ def _reply(stream, payload: dict) -> None:
     stream.flush()
 
 
+def _handle_ping(adapter, request):
+    return {"ok": True}, False
+
+
+def _handle_set_snapshot(adapter, request):
+    adapter.set_snapshot_id(str(request.get("snapshot_id") or ""))
+    return {"ok": True}, False
+
+
+def _handle_snapshot(adapter, request):
+    node = adapter.snapshot(
+        app=str(request.get("app") or ""),
+        root_ref=request.get("root_ref"),
+        max_depth=request.get("max_depth"),
+    )
+    return {"ok": True, "node": _node_payload(node)}, False
+
+
+def _handle_perform(adapter, request):
+    entry = SimpleNamespace(node_id=str(request.get("node_id") or ""))
+    adapter.perform(entry, str(request.get("action") or ""), str(request.get("value") or ""))
+    return {"ok": True}, False
+
+
+def _handle_probe(adapter, request):
+    entry = SimpleNamespace(node_id=str(request.get("node_id") or ""))
+    result = adapter.probe(entry)
+    return {"ok": True, "probe": list(result) if result is not None else None}, False
+
+
+def _handle_close(adapter, request):
+    return {"ok": True}, True
+
+
+_HANDLERS = {
+    "ping": _handle_ping,
+    "set_snapshot_id": _handle_set_snapshot,
+    "snapshot": _handle_snapshot,
+    "perform": _handle_perform,
+    "probe": _handle_probe,
+    "close": _handle_close,
+}
+
+
+def _dispatch(adapter, request):
+    handler = _HANDLERS.get(request.get("op"))
+    if handler is None:
+        raise ValueError("unsupported worker operation")
+    return handler(adapter, request)
+
+
+def _handle_line(raw, adapter, ui_error_type):
+    if len(raw) > 65_536:
+        return {"ok": False, "code": "INVALID_ARGS", "error": "request line too large"}, False
+    try:
+        request = json.loads(raw)
+        if not isinstance(request, dict):
+            raise ValueError("request must be an object")
+        with contextlib.redirect_stdout(sys.stderr):
+            return _dispatch(adapter, request)
+    except ui_error_type as exc:
+        return {"ok": False, "code": exc.code, "error": str(exc)[:500]}, False
+    except (TypeError, ValueError) as exc:
+        return {"ok": False, "code": "INVALID_ARGS", "error": str(exc)[:400]}, False
+    except Exception as exc:
+        return {"ok": False, "code": "ADAPTER_FAILED",
+                "error": f"{type(exc).__name__}: {str(exc)[:400]}"}, False
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     protocol_out = sys.stdout
@@ -58,46 +127,10 @@ def main(argv: list[str] | None = None) -> int:
     with contextlib.redirect_stdout(sys.stderr):
         adapter = AtspiAdapter(availability=(True, "system Python pyatspi"))
     for raw in sys.stdin:
-        if len(raw) > 65_536:
-            _reply(protocol_out, {"ok": False, "code": "INVALID_ARGS", "error": "request line too large"})
-            continue
-        try:
-            request = json.loads(raw)
-            if not isinstance(request, dict):
-                raise ValueError("request must be an object")
-            op = request.get("op")
-            with contextlib.redirect_stdout(sys.stderr):
-                if op == "ping":
-                    response = {"ok": True}
-                elif op == "set_snapshot_id":
-                    adapter.set_snapshot_id(str(request.get("snapshot_id") or ""))
-                    response = {"ok": True}
-                elif op == "snapshot":
-                    node = adapter.snapshot(
-                        app=str(request.get("app") or ""),
-                        root_ref=request.get("root_ref"),
-                        max_depth=request.get("max_depth"),
-                    )
-                    response = {"ok": True, "node": _node_payload(node)}
-                elif op == "perform":
-                    entry = SimpleNamespace(node_id=str(request.get("node_id") or ""))
-                    adapter.perform(entry, str(request.get("action") or ""), str(request.get("value") or ""))
-                    response = {"ok": True}
-                elif op == "probe":
-                    entry = SimpleNamespace(node_id=str(request.get("node_id") or ""))
-                    result = adapter.probe(entry)
-                    response = {"ok": True, "probe": list(result) if result is not None else None}
-                elif op == "close":
-                    _reply(protocol_out, {"ok": True})
-                    return 0
-                else:
-                    raise ValueError("unsupported worker operation")
-        except UiError as exc:
-            response = {"ok": False, "code": exc.code, "error": str(exc)[:500]}
-        except Exception as exc:
-            response = {"ok": False, "code": "ADAPTER_FAILED",
-                        "error": f"{type(exc).__name__}: {str(exc)[:400]}"}
+        response, stop = _handle_line(raw, adapter, UiError)
         _reply(protocol_out, response)
+        if stop:
+            return 0
     return 0
 
 

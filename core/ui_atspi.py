@@ -164,16 +164,17 @@ class AtspiAdapter:
             self._availability = available()
         if not self._availability[0]:
             return
-        try:
-            importlib.import_module("pyatspi")
+        reason = str(self._availability[1] or "")
+        if "system-Python AT-SPI sidecar" not in reason:
             return
-        except Exception:
-            pass
         try:
             from core.ui_atspi_sidecar import SystemPythonAtspiAdapter
             self._sidecar = SystemPythonAtspiAdapter()
         except Exception as exc:
-            self._availability = (False, f"system-Python sidecar failed ({type(exc).__name__}: {str(exc)[:180]})")
+            self._availability = (
+                False,
+                f"system-Python sidecar failed ({type(exc).__name__}: {str(exc)[:180]})",
+            )
 
     def capabilities(self) -> set[str]:
         self._ensure_sidecar()
@@ -330,46 +331,7 @@ class AtspiAdapter:
             raise ui_error("STALE_REF", "the accessible object is no longer retained; take a new snapshot")
         verb = str(action or "").strip().lower()
         try:
-            if verb in {"type", "set_value"}:
-                editable = _query(control, "EditableText")
-                if editable is None:
-                    raise ui_error("UNSUPPORTED_ACTION", "this control does not expose editable text")
-                accepted = _safe_call(editable, "setTextContents", str(value), default=False)
-                if accepted is False:
-                    raise ui_error("ADAPTER_FAILED", "AT-SPI rejected the text value")
-                return
-
-            rows = _action_rows(control)
-            if verb == "toggle":
-                labels = {label for _, label in rows}
-                if "toggle" in labels:
-                    wanted = {"toggle"}
-                else:
-                    checked = _state(control, self._module(), "STATE_CHECKED", None)
-                    if checked is None:
-                        raise ui_error(
-                            "UNSUPPORTED_ACTION",
-                            "the current checked state is unavailable; refusing to guess",
-                        )
-                    wanted = {"uncheck"} if checked else {"check"}
-            else:
-                wanted = {
-                    "click": {"click", "press", "activate", "show menu"},
-                    "invoke": {"click", "press", "activate", "show menu"},
-                    "press": {"click", "press", "activate", "show menu"},
-                    "select": {"select", "choose"},
-                    "expand": {"expand", "open"},
-                }.get(verb)
-            if not wanted:
-                raise ui_error("UNSUPPORTED_ACTION", f"'{verb}' is not supported by the AT-SPI adapter")
-            interface = _query(control, "Action")
-            for index, label in rows:
-                if label in wanted:
-                    accepted = _safe_call(interface, "doAction", index, default=False)
-                    if accepted is False:
-                        raise ui_error("ADAPTER_FAILED", f"AT-SPI action '{label}' was rejected")
-                    return
-            raise ui_error("UNSUPPORTED_ACTION", f"the control exposes no AT-SPI action for '{verb}'")
+            _perform_control_action(control, verb, value, self._module())
         except Exception as exc:
             if getattr(exc, "code", None):
                 raise
@@ -390,3 +352,59 @@ class AtspiAdapter:
             return showing is True and visible_state is True, enabled is True
         except Exception:
             return None
+
+_ACTION_TARGETS = {
+    "click": {"click", "press", "activate", "show menu"},
+    "invoke": {"click", "press", "activate", "show menu"},
+    "press": {"click", "press", "activate", "show menu"},
+    "select": {"select", "choose"},
+    "expand": {"expand", "open"},
+}
+
+
+def _set_text_value(control: Any, value: str) -> None:
+    from core.ui_action import ui_error
+
+    editable = _query(control, "EditableText")
+    if editable is None:
+        raise ui_error("UNSUPPORTED_ACTION", "this control does not expose editable text")
+    accepted = _safe_call(editable, "setTextContents", str(value), default=False)
+    if accepted is False:
+        raise ui_error("ADAPTER_FAILED", "AT-SPI rejected the text value")
+
+
+def _toggle_targets(control: Any, rows, module: Any) -> set[str]:
+    from core.ui_action import ui_error
+
+    labels = {label for _, label in rows}
+    if "toggle" in labels:
+        return {"toggle"}
+    checked = _state(control, module, "STATE_CHECKED", None)
+    if checked is None:
+        raise ui_error("UNSUPPORTED_ACTION", "the current checked state is unavailable; refusing to guess")
+    return {"uncheck"} if checked else {"check"}
+
+
+def _invoke_control_action(control: Any, verb: str, wanted: set[str], rows) -> None:
+    from core.ui_action import ui_error
+
+    if not wanted:
+        raise ui_error("UNSUPPORTED_ACTION", f"'{verb}' is not supported by the AT-SPI adapter")
+    interface = _query(control, "Action")
+    for index, label in rows:
+        if label not in wanted:
+            continue
+        accepted = _safe_call(interface, "doAction", index, default=False)
+        if accepted is False:
+            raise ui_error("ADAPTER_FAILED", f"AT-SPI action '{label}' was rejected")
+        return
+    raise ui_error("UNSUPPORTED_ACTION", f"the control exposes no AT-SPI action for '{verb}'")
+
+
+def _perform_control_action(control: Any, verb: str, value: str, module: Any) -> None:
+    if verb in {"type", "set_value"}:
+        _set_text_value(control, value)
+        return
+    rows = _action_rows(control)
+    wanted = _toggle_targets(control, rows, module) if verb == "toggle" else _ACTION_TARGETS.get(verb)
+    _invoke_control_action(control, verb, wanted, rows)

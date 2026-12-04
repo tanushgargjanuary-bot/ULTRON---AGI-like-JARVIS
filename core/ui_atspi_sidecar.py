@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import atexit
 import json
+import logging
 import os
 from pathlib import Path
 import select
@@ -18,6 +19,8 @@ import threading
 from typing import Any
 
 from core.ui_tree import Node
+
+logger = logging.getLogger(__name__)
 
 _WORKER = Path(__file__).resolve().parents[1] / "scripts" / "atspi_worker.py"
 _SYSTEM_PYTHON: str | None = None
@@ -48,18 +51,12 @@ def _candidates() -> list[str]:
     for value in values:
         if not value:
             continue
-        try:
-            resolved = Path(value).resolve()
-        except OSError:
-            continue
+        resolved = Path(os.path.realpath(value))
         if str(resolved) in seen:
             continue
         seen.add(str(resolved))
-        try:
-            resolved.relative_to(prefix)
+        if resolved.is_relative_to(prefix):
             continue
-        except ValueError:
-            pass
         if resolved.is_file():
             result.append(str(resolved))
     return result
@@ -107,30 +104,38 @@ def system_python_available() -> tuple[bool, str]:
     return (python is not None, f"system-Python AT-SPI sidecar ({python})" if python else reason)
 
 
+def _node_bounds(payload: dict) -> tuple[int, int, int, int] | None:
+    bounds = payload.get("bounds")
+    if not isinstance(bounds, list) or len(bounds) != 4:
+        return None
+    return tuple(bounds) if all(type(value) is int for value in bounds) else None
+
+
+def _node_actions(payload: dict) -> tuple[str, ...]:
+    actions = payload.get("actions", [])
+    if not isinstance(actions, list) or any(not isinstance(value, str) for value in actions):
+        return ()
+    return tuple(actions[:16])
+
+
+def _node_children(payload: dict, budget: list[int], depth: int) -> tuple[Node, ...]:
+    children = payload.get("children", [])
+    if not isinstance(children, list):
+        raise RuntimeError("AT-SPI worker returned malformed children")
+    return tuple(_node_from_payload(child, budget=budget, depth=depth + 1) for child in children)
+
+
 def _node_from_payload(payload: Any, *, budget: list[int] | None = None, depth: int = 0) -> Node:
     if not isinstance(payload, dict):
         raise RuntimeError("AT-SPI worker returned a malformed node")
-    if budget is None:
-        budget = [0]
+    budget = budget if budget is not None else [0]
     budget[0] += 1
     if budget[0] > 3000 or depth > 8:
         raise RuntimeError("AT-SPI worker returned a tree beyond the safety budget")
     role = payload.get("role")
     if not isinstance(role, str) or len(role) > 80:
         raise RuntimeError("AT-SPI worker returned an invalid role")
-    raw_children = payload.get("children", [])
-    if not isinstance(raw_children, list):
-        raise RuntimeError("AT-SPI worker returned malformed children")
-    children = tuple(_node_from_payload(child, budget=budget, depth=depth + 1) for child in raw_children)
-    bounds = payload.get("bounds")
-    if bounds is not None:
-        if not isinstance(bounds, list) or len(bounds) != 4 or any(not isinstance(v, int) for v in bounds):
-            bounds = None
-        else:
-            bounds = tuple(bounds)
-    actions = payload.get("actions", [])
-    if not isinstance(actions, list) or any(not isinstance(v, str) for v in actions):
-        actions = []
+    children = _node_children(payload, budget, depth)
     return Node(
         role=role,
         name=str(payload.get("name") or "")[:240],
@@ -138,8 +143,8 @@ def _node_from_payload(payload: Any, *, budget: list[int] | None = None, depth: 
         node_id=str(payload.get("node_id") or "")[:128],
         enabled=payload.get("enabled") is True,
         visible=payload.get("visible") is True,
-        bounds=bounds,
-        actions=tuple(actions[:16]),
+        bounds=_node_bounds(payload),
+        actions=_node_actions(payload),
         children=children,
         sensitive=payload.get("sensitive") is True,
     )
@@ -190,16 +195,16 @@ class SystemPythonAtspiAdapter:
             self._process.stdin.flush()
             ready, _, _ = select.select([self._process.stdout], [], [], 8.0)
             if not ready:
-                self.close()
+                self._abort_worker()
                 raise RuntimeError("AT-SPI system-Python worker timed out")
             line = self._process.stdout.readline()
             if not line or len(line) > _MAX_RESPONSE_CHARS:
-                self.close()
+                self._abort_worker()
                 raise RuntimeError("AT-SPI system-Python worker returned an empty or oversized response")
             try:
                 response = json.loads(line)
             except json.JSONDecodeError as exc:
-                self.close()
+                self._abort_worker()
                 raise RuntimeError("AT-SPI system-Python worker returned invalid JSON") from exc
             if not isinstance(response, dict) or response.get("ok") is not True:
                 from core.ui_action import ui_error
@@ -243,6 +248,29 @@ class SystemPythonAtspiAdapter:
             return None
         return value[0] is True, value[1] is True
 
+    def _abort_worker(self) -> None:
+        if self._closed:
+            return
+        if self._process.poll() is not None:
+            self._closed = True
+            return
+        try:
+            self._process.terminate()
+        except OSError as exc:
+            logger.warning("Could not terminate AT-SPI worker: %s", exc)
+        try:
+            self._process.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            try:
+                self._process.kill()
+            except OSError as exc:
+                logger.warning("Could not kill AT-SPI worker: %s", exc)
+            try:
+                self._process.wait(timeout=1.0)
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                logger.warning("AT-SPI worker did not exit after kill: %s", exc)
+        self._closed = True
+
     def close(self) -> None:
         with self._lock:
             if self._closed:
@@ -251,13 +279,7 @@ class SystemPythonAtspiAdapter:
                 try:
                     self._request({"op": "close"})
                     self._process.wait(timeout=1.0)
-                except Exception:
-                    try:
-                        self._process.terminate()
-                        self._process.wait(timeout=1.0)
-                    except Exception:
-                        try:
-                            self._process.kill()
-                        except Exception:
-                            pass
+                except Exception as exc:
+                    logger.warning("Graceful AT-SPI worker shutdown failed: %s", exc)
+                    self._abort_worker()
             self._closed = True
