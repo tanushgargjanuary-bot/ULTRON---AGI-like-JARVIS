@@ -194,13 +194,29 @@ class SystemPythonAtspiAdapter:
         stream = self._process.stderr
         if stream is None:
             return
+        pending = ""
         try:
-            for line in stream:
-                detail = line.strip()
-                if detail:
-                    bounded = detail[:1000]
+            while True:
+                chunk = stream.read(4096)
+                if not chunk:
+                    break
+                pending += chunk
+                while "\\n" in pending:
+                    line, pending = pending.split("\\n", 1)
+                    detail = line.strip()
+                    if detail:
+                        bounded = detail[:1000]
+                        self._stderr_tail.append(bounded)
+                        logger.warning("AT-SPI worker: %s", bounded)
+                if len(pending) > 4096:
+                    bounded = pending[:1000] + " [truncated]"
                     self._stderr_tail.append(bounded)
                     logger.warning("AT-SPI worker: %s", bounded)
+                    pending = pending[-1000:]
+            if pending.strip():
+                bounded = pending.strip()[:1000]
+                self._stderr_tail.append(bounded)
+                logger.warning("AT-SPI worker: %s", bounded)
         except (OSError, ValueError) as exc:
             logger.debug("AT-SPI worker stderr reader stopped: %s", type(exc).__name__)
 
