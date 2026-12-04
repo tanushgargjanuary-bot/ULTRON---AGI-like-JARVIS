@@ -39,6 +39,7 @@ BEHAVIOURS, chosen by the model name the client asks for
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -165,9 +166,15 @@ class _Handler(BaseHTTPRequestHandler):
             # "this server has no tools" from "this server only speaks SSE".
             if model.startswith("tools-file") and not any(
                     m.get("role") == "tool" for m in messages):
+                target_name = os.path.basename(
+                    os.environ.get("ULTRON_PROOF_TOOL_TARGET", "proof-gate-tool-call.txt")
+                )
+                content = os.environ.get(
+                    "ULTRON_PROOF_TOOL_CONTENT", "the model tool call reached the disk"
+                )[:1024]
                 args = {"action": "write", "path": "documents",
-                        "name": "proof-gate-tool-call.txt",
-                        "content": "the model tool call reached the disk"}
+                        "name": target_name,
+                        "content": content}
                 message = {"role": "assistant", "content": "",
                            "tool_calls": [{"id": "call-file-1", "type": "function",
                                            "function": {"name": "file_controller",
@@ -228,9 +235,15 @@ class _Handler(BaseHTTPRequestHandler):
         if model.startswith("tools-file"):
             already_called = any(m.get("role") == "tool" for m in messages)
             if not already_called:
+                target_name = os.path.basename(
+                    os.environ.get("ULTRON_PROOF_TOOL_TARGET", "proof-gate-tool-call.txt")
+                )
+                content = os.environ.get(
+                    "ULTRON_PROOF_TOOL_CONTENT", "the model tool call reached the disk"
+                )[:1024]
                 args = {"action": "write", "path": "documents",
-                        "name": "proof-gate-tool-call.txt",
-                        "content": "the model tool call reached the disk"}
+                        "name": target_name,
+                        "content": content}
                 self._write(_tool_chunk("file_controller", json.dumps(args)))
                 self._write(DONE)
                 return
