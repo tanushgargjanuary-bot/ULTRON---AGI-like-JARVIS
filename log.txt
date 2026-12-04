@@ -4016,3 +4016,11 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
   - Added a system-Python sidecar for Arch's python-atspi package versus ULTRON's isolated Python 3.11–3.13 venv. Bounded JSON-line protocol; only desktop-session env vars are forwarded; provider API keys are excluded.
   - Semantic actions only. Hidden/disabled and unknown-visibility controls fail closed; password values redacted; existing approval policy remains.
   - Exact-head CI pending. Real Omarchy/Wayland GTK proof not run; owner should install python-atspi + at-spi2-core and run scripts/verify_atspi.py.
+
+
+=== 2026-12-04 — prototype v0: explicit plan preview and execution ===
+  - Added custom_jarvis preview_plan and execute_plan operations using the existing AutonomousPlanner.
+  - Plans accept only registered tool names + JSON arguments, are bounded by max_steps, require a selected workspace, and discard model-supplied IDs, outputs, execution state and prior approval flags.
+  - Preview is non-mutating. Execution uses existing AddonRegistry approval and workspace policy. Optional persisted checkpoints require separate approval.
+  - Added service integration tests for preview, approved execution, denied mutation, unknown tools, step bounds and checkpoint restrictions.
+  - Exact-head fast/full CI pending; owner-machine voice/UI approval and Omarchy end-to-end proof remain open.

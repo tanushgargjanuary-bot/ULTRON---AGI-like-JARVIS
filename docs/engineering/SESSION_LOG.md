@@ -1728,3 +1728,16 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Checks.** Exact-head CI is pending. No real Omarchy/Wayland desktop or GTK application was available in this session. Run `python scripts/verify_atspi.py` on the owner machine after installing `python-atspi` and `at-spi2-core`.
 
 **Next.** Verify exact-head fast, Linux and Windows workflows; then test a real GTK app and a full conversation → plan → approval → semantic action → evidence path.
+
+
+## 2026-12-04 — prototype v0: explicit plan preview and execution
+
+**Built.** Exposed the existing AutonomousPlanner through the `custom_jarvis` plugin with `preview_plan` and `execute_plan`. Plans contain bounded lists of registered tool names and JSON arguments. Preview is non-mutating; execution runs through the existing ControlledRegistry/AddonRegistry, workspace restrictions, and per-action on-screen approval gate.
+
+**Safety.** The service validates workspace, goal, step count, registered tool names, and argument types. It rebuilds each step from an allowlist and discards model-supplied step IDs, outputs, execution state, and approval flags. Optional knowledge-store checkpoint persistence requires separate approval.
+
+**Tests added.** Preview does not execute; supplied approval state is ignored; allowed writes execute only after approval; denied writes do not mutate the workspace; unknown tools and invalid step counts are rejected; previews cannot persist checkpoints.
+
+**Checks.** Exact-head fast/full CI is pending. The end-to-end hosted tests exercise the real service and workspace tool registry; owner-machine UI approval and full Omarchy interaction remain unverified.
+
+**Next.** Run exact-head verification, then execute the complete voice/text → plan preview → approval → tool → evidence → response workflow on Omarchy.
