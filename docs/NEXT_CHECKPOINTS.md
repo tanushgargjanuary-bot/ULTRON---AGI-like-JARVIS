@@ -41,7 +41,9 @@ Exact candidate head `d2e103209462b626923c019a18e9d93b934816aa` passed fast chec
 
 **Separate workstream:** PR #78 meta-tool opportunity radar has a green hosted run [47275355136](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275355136), but its independent review/policy gate and owner approval remain. It is not included in PR #79 or the 81.1% figure.
 
-## Current health
+## Historical health notes — superseded by the 2026-12-04 snapshot
+
+The notes below are retained for continuity. Use the current continuation point above for the active branch, CI status, proof counts and next actions.
 
 The main commit inspected above passed all four relevant hosted checks:
 
