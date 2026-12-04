@@ -68,6 +68,21 @@ class BrowserProofTests(unittest.TestCase):
         self.assertEqual(claim.verdict(), self.gate.FAILED)
 
 
+class ActionExecutionProofTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = load()
+
+    def test_validated_model_tool_call_executes_and_round_trips(self):
+        claim = self.gate.Claim("acts", "acts", "safe model tool call")
+        self.gate.claim_acts(claim, live=False)
+        self.assertEqual(claim.verdict(), self.gate.PROVEN,
+                         [(name, status, detail) for name, status, detail in claim.steps])
+        self.assertTrue(any(name == "model-driven tool effect" and status == self.gate.PROVEN
+                            for name, status, _detail in claim.steps))
+        self.assertTrue(any(name == "tool result round-trip" and status == self.gate.PROVEN
+                            for name, status, _detail in claim.steps))
+
+
 class ProviderSwitchProofTests(unittest.TestCase):
     def setUp(self):
         self.gate = load()
