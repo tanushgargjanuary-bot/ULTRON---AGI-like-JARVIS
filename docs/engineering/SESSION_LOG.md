@@ -1693,3 +1693,16 @@ The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed f
 **Not proven.** No local checkout was mounted, so no local test command or local working-tree audit was run. No owner-machine Omarchy/Wayland, Windows desktop, microphone, speaker, camera, live-provider, visible browser-profile or UI-legibility test was run. No PR was merged and no issue was closed.
 
 **Next.** Recheck the latest docs-only PR #79 head and PR #78 full verification. Obtain independent review and explicit owner approval before merging. Then run the owner-machine proof checklist, beginning with Omarchy AT-SPI and real audio/browser/sensor checks.
+
+
+## 2026-12-04 — ULTRON prototype v0: Linux launcher
+
+**Requested.** Build the complete ULTRON prototype first, then tighten it. Began with the highest-value user-machine gap: a repeatable Linux/Omarchy launch path for the existing desktop application.
+
+**Built.** Created branch `prototype/omarchy-desktop-v0` from the capability-audit candidate. Added root `run.sh`: supported Python selection (3.11–3.13), repository-local virtual environment, non-destructive preservation of an incompatible environment, X11/Wayland session check, PortAudio preflight, shared bootstrap invocation, optional browser-download skip, and forced setup mode. Updated installation guide and README with explicit preview status and current limitations.
+
+**Checked.** Ran `bash -n`, help-output check, and invalid-option handling in the available container. All passed. The container has no GitHub DNS/network and no mounted repository checkout, so the full launcher, dependency install, and GUI could not be executed. GitHub Actions are the next verification source.
+
+**Not proven.** No owner Omarchy launch, microphone/speaker, camera, Wayland/AT-SPI, browser-profile, desktop action, or DPI proof. PortAudio remains required because the current main branch imports `sounddevice` at startup; PR #83 is not integrated into this branch.
+
+**Next.** Verify exact branch CI. Then integrate lazy audio and AT-SPI into the prototype candidate, followed by a complete conversation-to-tool-to-evidence acceptance scenario. Keep all owner-machine claims marked unverified until run on the target PC.
