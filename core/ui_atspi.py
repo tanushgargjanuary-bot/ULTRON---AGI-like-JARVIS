@@ -36,10 +36,10 @@ def available() -> tuple[bool, str]:
             registry = getattr(module, "Registry", None)
             desktop = registry.getDesktop(0) if registry is not None else None
             if desktop is not None:
-                return True, "pyatspi in application environment"
+                return True, "pyatspi"
             direct_reason = "the AT-SPI desktop is unavailable in the application environment"
         except Exception as exc:
-            direct_reason = f"application binding failed ({type(exc).__name__}: {exc})"
+            direct_reason = f"AT-SPI session is unavailable in the application environment ({type(exc).__name__}: {exc})"
     try:
         from core.ui_atspi_sidecar import system_python_available
         usable, reason = system_python_available()
