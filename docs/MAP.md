@@ -232,7 +232,7 @@ edit the module docstring instead and run it again.
 | `bench_hybrid.py` | 190 | scripts/bench_hybrid.py — what a faster language buys, measured, not argued. | — |
 | `bench_sidecar.py` | 161 | scripts/bench_sidecar.py — is the Go sidecar actually smaller and faster? | — |
 | `bench_startup.py` | 222 | scripts/bench_startup.py — what the launch actually costs, measured. | test_suite_providers |
-| `bootstrap.py` | 386 | Local setup for the Ultron launcher — everything lands inside .venv. | test_boot_guard, test_bootstrap, test_check_install, test_dependency_policy, test_launchers |
+| `bootstrap.py` | 386 | Local setup for the Ultron launcher — everything lands inside .venv. | test_boot_guard, test_bootstrap, test_check_install, test_dependency_policy, test_launchers, test_linux_launcher |
 | `branch_report.py` | 129 | Which branches exist, where each one points, and which names are the same commit. | test_branch_report |
 | `check_install.py` | 93 | Is everything in requirements.txt really installed in this environment? | test_check_install, test_dependency_policy |
 | `check_mutations.py` | 224 | Targeted seeded mutation checks; not a comprehensive mutation score. | — |
@@ -266,7 +266,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 143 modules, 39,371 lines
+## `tests/` — 144 modules, 39,510 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -331,6 +331,7 @@ edit the module docstring instead and run it again.
 | `test_leaf_generations.py` | 153 | Generation swaps happen between sessions and retain a reversible predecessor. | — |
 | `test_leaf_reload.py` | 122 | The leaf loaders can build fresh registries without touching core modules. | — |
 | `test_lint_ratchet.py` | 353 | `scripts/lint_ratchet.py`: the fast gate's lint step, compared with the base instead of with zero. | — |
+| `test_linux_launcher.py` | 139 | Regression tests for the sole approved Linux/Omarchy preview launcher. | — |
 | `test_live_config.py` | 402 | tests/test_live_config.py — can a session actually be configured, and does the | test_live_config |
 | `test_live_transport.py` | 286 | tests/test_live_transport.py — the provider path over a real socket. | test_live_transport |
 | `test_local_detector.py` | 146 | Tests for the bounded, read-only local model inventory. | — |
