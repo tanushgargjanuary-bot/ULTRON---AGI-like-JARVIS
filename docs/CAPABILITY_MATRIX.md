@@ -47,19 +47,19 @@ The proof gate marks these claims PARTIAL on the hosted environments. This is an
 | `voice_out` | PortAudio cannot connect to PulseAudio in the hosted runner | No speaker/output device is exposed |
 | `brain` | Fake provider and completion pass; answer quality is skipped because a fake server cannot judge it; rerun with `--live` | Same: real-model quality requires `--live` |
 | `acts` | Registry, confinement, credential refusal, disk effect and callable tool pass; real model tool-selection behavior is skipped; rerun with `--live` | Same: real model tool-selection behavior requires `--live` |
-| `sees_camera` | OpenCV (`cv2`) is not installed; camera path not exercised | OpenCV (`cv2`) is not installed; camera path not exercised |
-| `browser` | Playwright is not installed; browser engines are skipped | Playwright is not installed; browser engines are skipped |
+| `sees_camera` | Hosted runner lacks OpenCV (`cv2`); camera capture is skipped | Hosted runner lacks OpenCV (`cv2`); camera capture is skipped |
+| `browser` | Main suite omits Playwright; separate PR #85 headless Chromium job passed and explicitly reported PROVEN | Main suite omits Playwright; no Windows browser engine proof in the standard job |
 | `provider_switch` | Registry/config pass; voice command verification is skipped | Registry/config pass; voice command verification is skipped |
-| `budgets` | On audited `main`, `main.py` import fails because PortAudio cannot connect to PulseAudio; lazy-import fix is in draft PR #83 and CI is pending | Startup import and reply latency pass; memory measurement is skipped because the Windows `resource` module is unavailable |
+| `budgets` | Audited `main` still has the pre-PR #83 PortAudio import failure; PR #83's lazy-import fix passed hosted CI but is not merged | Memory measurement is skipped on `main` because Windows lacks `resource`; PR #87 adds a psutil current-RSS fallback and is undergoing full CI |
 | `ui` | Render and scale control pass; legibility needs a human check at the owner's DPI | Render and scale control pass; legibility needs a human check at the owner's DPI |
-| `sees_screen` | Windows UI Automation is unavailable on Linux; hosted runner has no display | Accessibility tree and screen capture pass |
+| `sees_screen` | Hosted runner has no interactive display; PR #81 adds Linux AT-SPI support, but owner Wayland/GTK proof remains required | Accessibility tree and screen capture pass |
 | `focus_safe` | Foreground-window proof is Windows-specific and skipped | Tree and no-focus-theft proof pass |
 | `console` | Hidden-subprocess proof is Windows-specific and skipped | Hidden subprocess runs without a console window |
 | `whatsapp` | Driver and safe-send checks pass; a real WhatsApp window needs Windows UI Automation | Driver, safe-send and real-window checks pass |
 
 Linux proof gate reason summary: Windows 4, audio/display 3, keys 3, packages 2, owner voice 1. Windows summary: keys 3, packages 3, unclassified 2, owner voice 1. These categories describe why hosted evidence is incomplete; they do not automatically identify a code defect.
 
-**Priority:** fix headless audio initialization so importing ULTRON does not fail when PulseAudio is unavailable; make Playwright/browser engines available to the browser proof; install/test the optional OpenCV camera path; complete Linux AT-SPI/focus/WhatsApp integration. Owner-machine proof remains necessary for microphone, speaker, camera, real-model quality/tool selection and UI legibility.
+**Priority:** follow-up PRs now cover lazy audio initialization (#83), Linux AT-SPI (#81), isolated Chromium proof (#85), and Windows memory measurement (#87). Their merge/review state is separate from the audited `main` baseline. Hosted camera capture still skips because OpenCV is absent from the lean CI environment and no physical camera is exposed; the full application requirements declare `opencv-python`, but only an owner-machine capture can prove the real sensor path. Owner-machine proof remains necessary for microphone, speaker, camera, real-model quality/tool selection, Wayland accessibility, and UI legibility.
 
 ## Existing subsystems outside the proof-gate claims
 
@@ -126,3 +126,15 @@ A capability counts as complete only when all applicable conditions are met:
 - Hosted checks pass on the exact candidate commit.
 - Hardware, OS, account, provider and credential checks are marked owner-proven only after real-device execution.
 - Missing, partial, skipped and blocked results remain explicit; no rounding up.
+
+## Follow-up PR evidence — 2026-12-04
+
+These results are from feature branches, not from the audited `main` tree. Do not promote them to the main capability status until the corresponding PR is reviewed and merged.
+
+| PR | Change | Hosted evidence | Remaining proof boundary |
+|---|---|---|---|
+| [#81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) | Adds native Linux accessibility-tree support | Full Linux/Windows CI and Reviewdog passed | Owner Omarchy/Wayland session and accessible GTK application still required |
+| [#83 — lazy audio imports](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) | Prevents headless PortAudio initialization during application import | Full Linux/Windows CI and Reviewdog passed | Real microphone capture, speaker output and device-loss recovery remain owner-hardware checks |
+| [#85 — isolated Chromium proof](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/85) | Adds a separate Playwright/Chromium proof job | Fast, Reviewdog, full Linux, full Windows and dedicated browser jobs passed; dedicated browser claim explicitly PROVEN | Visible desktop browser behavior and owner profile integration are not covered |
+| [#87 — Windows memory metric](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/87) | Adds portable RSS measurement and honest peak/current labeling | Fast checks, generated map and Reviewdog passed; full Linux/Windows CI running at snapshot time | Windows memory proof remains unproven until full CI completes; no owner-machine memory profile was run |
+
