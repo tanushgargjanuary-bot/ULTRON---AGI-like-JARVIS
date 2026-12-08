@@ -310,4 +310,3 @@ fn read_child_pids(parent: u32) -> io::Result<Vec<u32>> {
         .filter_map(|value| value.parse::<u32>().ok())
         .collect())
 }
-
