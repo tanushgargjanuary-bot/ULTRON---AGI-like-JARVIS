@@ -1,0 +1,88 @@
+name: rust workspace
+
+# The root crates/ workspace (Cargo.toml) is Linux-only code today: ultron-ipc's
+# seccomp notifier and ultron-supervisor's landlock/subreaper paths do not compile
+# on Windows, so this job runs on Ubuntu only. native/ultron-core keeps its own
+# Windows job in native-build.yml; it is excluded from this workspace.
+#
+# NON-REQUIRED on purpose for now: it has to stay green for a while before it can
+# gate merges. If it ever becomes required, keep an always-running aggregator job
+# so a path-filtered workflow cannot leave a required check pending forever.
+
+on:
+  pull_request:
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "proto/**"
+      - "migrations/**"
+      - "policy/**"
+      - "tests/phase1/**"
+      - "python/ultron_workers/**"
+      - ".github/workflows/rust.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
+      - "proto/**"
+      - "migrations/**"
+      - "policy/**"
+      - "tests/phase1/**"
+      - "python/ultron_workers/**"
+      - ".github/workflows/rust.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-workspace-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fmt:
+    name: rust / format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the pinned toolchain
+        run: rustup show
+      - name: cargo fmt --check
+        run: cargo fmt --all --check
+
+  clippy:
+    name: rust / clippy (advisory)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # 57 warnings exist in the transplanted crates and have not been triaged yet.
+    # Report them without blocking until a baseline is fixed or ratcheted; do not
+    # add blanket allows to force this green.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the pinned toolchain
+        run: rustup show
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets --locked
+
+  test:
+    name: rust / test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Show the pinned toolchain
+        run: rustup show
+      - name: cargo test --workspace
+        run: cargo test --workspace --locked

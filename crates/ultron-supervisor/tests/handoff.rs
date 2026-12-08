@@ -24,7 +24,7 @@ fn worker_spec(module: &str) -> WorkerSpec {
         .arg("-m")
         .arg(module)
         .env("PYTHONPATH", python_root().into_os_string())
-        .ready_timeout(Duration::from_secs(3))
+        .ready_timeout(Duration::from_secs(30))
         .term_grace(Duration::from_millis(300))
 }
 

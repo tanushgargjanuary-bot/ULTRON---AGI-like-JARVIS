@@ -124,10 +124,7 @@ impl BetaPosterior {
     /// can also arrive from a serialised frame (`Deserialize` bypasses `from_parts`), so
     /// construction-time validation alone would be incomplete.
     pub fn is_valid(&self) -> bool {
-        self.alpha.is_finite()
-            && self.beta.is_finite()
-            && self.alpha > 0.0
-            && self.beta > 0.0
+        self.alpha.is_finite() && self.beta.is_finite() && self.alpha > 0.0 && self.beta > 0.0
     }
 
     /// The posterior mean, which is what gets written back to `beliefs.confidence`.
@@ -268,8 +265,15 @@ mod tests {
         assert!(close(ln_gamma(1.0), 0.0, 1e-12));
         assert!(close(ln_gamma(2.0), 0.0, 1e-12));
         assert!(close(ln_gamma(5.0), 24.0f64.ln(), 1e-11), "Gamma(5) = 24");
-        assert!(close(ln_gamma(10.0), 362_880.0f64.ln(), 1e-11), "Gamma(10) = 9!");
-        assert!(close(ln_gamma(0.5), std::f64::consts::PI.sqrt().ln(), 1e-11));
+        assert!(
+            close(ln_gamma(10.0), 362_880.0f64.ln(), 1e-11),
+            "Gamma(10) = 9!"
+        );
+        assert!(close(
+            ln_gamma(0.5),
+            std::f64::consts::PI.sqrt().ln(),
+            1e-11
+        ));
     }
 
     #[test]
@@ -300,8 +304,14 @@ mod tests {
         // would ever be spawned for the most confident belief in the system.
         for confidence in [0.0, 1.0, -0.5, 1.5, f64::EPSILON] {
             let posterior = BetaPosterior::from_confidence(confidence);
-            assert!(posterior.alpha > 0.0, "alpha must be positive for {confidence}");
-            assert!(posterior.beta > 0.0, "beta must be positive for {confidence}");
+            assert!(
+                posterior.alpha > 0.0,
+                "alpha must be positive for {confidence}"
+            );
+            assert!(
+                posterior.beta > 0.0,
+                "beta must be positive for {confidence}"
+            );
             assert!(posterior.mean().is_finite());
             assert!((0.0..=1.0).contains(&posterior.mean()));
         }
@@ -317,7 +327,10 @@ mod tests {
         let mut posterior = BetaPosterior::from_confidence(0.5);
         let before = posterior.mean();
         posterior.observe_contradicting();
-        assert!(posterior.mean() < before, "contradiction must lower confidence");
+        assert!(
+            posterior.mean() < before,
+            "contradiction must lower confidence"
+        );
     }
 
     #[test]
@@ -344,7 +357,10 @@ mod tests {
         }
         for agrees in [true, false] {
             let value = posterior.log_likelihood(agrees);
-            assert!(value.is_finite(), "log-likelihood must be finite, got {value}");
+            assert!(
+                value.is_finite(),
+                "log-likelihood must be finite, got {value}"
+            );
             assert!(value <= 0.0, "a log probability cannot exceed 0");
         }
     }
@@ -382,10 +398,16 @@ mod tests {
     #[test]
     fn variance_matches_the_beta_closed_form() {
         // Var = ab / ((a+b)^2 (a+b+1)); for Beta(2,2) that is 4 / (16 * 5) = 0.05
-        let posterior = BetaPosterior { alpha: 2.0, beta: 2.0 };
+        let posterior = BetaPosterior {
+            alpha: 2.0,
+            beta: 2.0,
+        };
         assert!(close(posterior.variance(), 0.05, 1e-12));
         // A more concentrated posterior has smaller variance -- the property BALD relies on.
-        let sharp = BetaPosterior { alpha: 20.0, beta: 20.0 };
+        let sharp = BetaPosterior {
+            alpha: 20.0,
+            beta: 20.0,
+        };
         assert!(sharp.variance() < posterior.variance());
     }
 }

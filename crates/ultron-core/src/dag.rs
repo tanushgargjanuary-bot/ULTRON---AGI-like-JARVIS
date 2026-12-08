@@ -498,9 +498,9 @@ pub async fn run_spine(input: &str, database: impl AsRef<Path>) -> Result<SpineR
     let receipt = committer
         .commit(event_request(
             &call,
-            call.proof.as_ref().ok_or_else(|| {
-                SpineError::Protocol("spine call missing proof".into())
-            })?,
+            call.proof
+                .as_ref()
+                .ok_or_else(|| SpineError::Protocol("spine call missing proof".into()))?,
             timestamp_ns,
         )?)
         .await?;

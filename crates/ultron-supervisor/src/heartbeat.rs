@@ -289,10 +289,7 @@ fn deliver(pid: libc::pid_t, signal: libc::c_int) -> bool {
 /// `waitpid` with a deadline, on a blocking thread.
 ///
 /// `Ok(Some(status))` collected, `Ok(None)` timed out, `Err` a real failure.
-async fn wait_with_timeout(
-    pid: libc::pid_t,
-    limit: Duration,
-) -> Result<Option<i32>, String> {
+async fn wait_with_timeout(pid: libc::pid_t, limit: Duration) -> Result<Option<i32>, String> {
     // Poll with WNOHANG on a blocking thread rather than SIGCHLD: a signal handler would race
     // every other waiter in the process, and this task exists because exit-status ownership
     // must have exactly one answer.
@@ -360,7 +357,11 @@ mod tests {
         // Exactly at the boundary: §2.3 says "> timeout", so this must not kill.
         assert!(!is_unresponsive(now, now - timeout, timeout));
         // One millisecond past: fatal.
-        assert!(is_unresponsive(now, now - timeout - Duration::from_millis(1), timeout));
+        assert!(is_unresponsive(
+            now,
+            now - timeout - Duration::from_millis(1),
+            timeout
+        ));
         // A fresh heartbeat is fine.
         assert!(!is_unresponsive(now, now, timeout));
     }

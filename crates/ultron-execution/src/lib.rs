@@ -21,29 +21,21 @@ pub struct Executor {
 impl Executor {
     /// Create an executor with the given allowlist of commands.
     pub fn new(allowed_commands: HashSet<String>) -> Self {
-        Self {
-            allowed_commands,
-        }
+        Self { allowed_commands }
     }
 
     /// Spawn a command via execve. Arguments are passed as literal data —
     /// no shell interpretation, no metacharacter expansion.
     ///
     /// Returns an error if the command is not in the allowlist.
-    pub fn spawn(
-        &self,
-        command: &str,
-        args: &[String],
-    ) -> Result<ExecutionResult, SpawnError> {
+    pub fn spawn(&self, command: &str, args: &[String]) -> Result<ExecutionResult, SpawnError> {
         if !self.allowed_commands.contains(command) {
             return Err(SpawnError::CommandNotAllowed(command.to_string()));
         }
 
         let mut cmd = Command::new(command);
         cmd.args(args);
-        let output = cmd
-            .output()
-            .map_err(SpawnError::Io)?;
+        let output = cmd.output().map_err(SpawnError::Io)?;
 
         Ok(ExecutionResult {
             status: output.status,
@@ -100,14 +92,8 @@ mod tests {
         let executor = Executor::new(allowed);
 
         // Layer 1: bash is not allowed at all.
-        let result = executor.spawn(
-            "/bin/bash",
-            &["-c".to_string(), "rm -rf /".to_string()],
-        );
-        assert!(
-            result.is_err(),
-            "bash must not be in the allowlist"
-        );
+        let result = executor.spawn("/bin/bash", &["-c".to_string(), "rm -rf /".to_string()]);
+        assert!(result.is_err(), "bash must not be in the allowlist");
         match result.unwrap_err() {
             SpawnError::CommandNotAllowed(cmd) => {
                 assert_eq!(cmd, "/bin/bash");
@@ -125,7 +111,10 @@ mod tests {
                 "$(rm -rf ~)".to_string(),
             ],
         );
-        assert!(result.is_ok(), "git with metacharacter args must be allowed");
+        assert!(
+            result.is_ok(),
+            "git with metacharacter args must be allowed"
+        );
     }
 
     #[test]
@@ -150,7 +139,7 @@ mod tests {
         // May succeed or fail depending on whether git is installed, but the
         // allowlist check passes. We only assert it's not CommandNotAllowed.
         match result {
-            Ok(_) => {} // git exists and ran
+            Ok(_) => {}                  // git exists and ran
             Err(SpawnError::Io(_)) => {} // git not installed, but allowlist passed
             Err(SpawnError::CommandNotAllowed(_)) => {
                 panic!("git is in the allowlist, must not be rejected")

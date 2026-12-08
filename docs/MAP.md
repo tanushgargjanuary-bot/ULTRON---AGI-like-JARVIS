@@ -219,7 +219,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 38 modules, 11,858 lines
+## `scripts/` — 38 modules, 11,862 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -234,7 +234,7 @@ edit the module docstring instead and run it again.
 | `check_install.py` | 93 | Is everything in requirements.txt really installed in this environment? | test_check_install, test_dependency_policy |
 | `check_mutations.py` | 224 | Targeted seeded mutation checks; not a comprehensive mutation score. | — |
 | `collect_install.py` | 444 | scripts/collect_install.py — find the DATA in an install folder, and prove it. | test_collect_install, test_launchers |
-| `deep_scan.py` | 543 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
+| `deep_scan.py` | 547 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
 | `evolve.py` | 265 | scripts/evolve.py — the missing engine for core/selfimprove.py. | test_evolve_script, test_runtime_files_ignored |
 | `fake_provider.py` | 300 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
 | `fast_verify.py` | 369 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |

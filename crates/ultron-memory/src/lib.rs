@@ -138,9 +138,11 @@ impl MemoryCommitter {
         }
 
         let next_seq = connection
-            .query_row("SELECT COALESCE(MAX(causal_seq), 0) + 1 FROM events", [], |row| {
-                row.get::<_, i64>(0)
-            })
+            .query_row(
+                "SELECT COALESCE(MAX(causal_seq), 0) + 1 FROM events",
+                [],
+                |row| row.get::<_, i64>(0),
+            )
             .map_err(storage_error)?;
         let (sender, receiver) = mpsc::channel(queue_capacity);
         let worker = tokio::spawn(queue::run(connection, receiver, next_seq));
@@ -151,10 +153,7 @@ impl MemoryCommitter {
         })
     }
 
-    pub async fn commit(
-        &self,
-        request: CommitRequest,
-    ) -> Result<CommitReceipt, MemoryError> {
+    pub async fn commit(&self, request: CommitRequest) -> Result<CommitReceipt, MemoryError> {
         let mut receipts = self.commit_batch(vec![request]).await?;
         Ok(receipts.remove(0))
     }

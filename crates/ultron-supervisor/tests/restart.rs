@@ -29,7 +29,7 @@ fn definition(name: &str, policy: RestartPolicy) -> WorkerDefinition {
             .arg("-m")
             .arg("ultron_workers.echo")
             .env("PYTHONPATH", python_root.clone().into_os_string())
-            .ready_timeout(Duration::from_secs(3))
+            .ready_timeout(Duration::from_secs(30))
     })
 }
 

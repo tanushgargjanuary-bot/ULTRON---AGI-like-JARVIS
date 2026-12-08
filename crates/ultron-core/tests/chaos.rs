@@ -16,7 +16,10 @@ fn temp_ring(name: &str) -> std::path::PathBuf {
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_nanos();
-    std::env::temp_dir().join(format!("ultron-chaos-{name}-{}-{nonce}", std::process::id()))
+    std::env::temp_dir().join(format!(
+        "ultron-chaos-{name}-{}-{nonce}",
+        std::process::id()
+    ))
 }
 
 /// Corrupt ring metadata and verify the consumer rejects invalid frame state.
@@ -128,18 +131,14 @@ fn effect_outcomes_are_distinct() {
         WorldState::new().set("b", "2").hash(),
     );
 
-    let denied = effectuate(
-        &guard,
-        &WorldState::new().set("a", "x"),
-        || WorldState::new().set("b", "y"),
-    );
+    let denied = effectuate(&guard, &WorldState::new().set("a", "x"), || {
+        WorldState::new().set("b", "y")
+    });
     assert_eq!(denied.outcome, EffectOutcome::DeniedPreHashMismatch);
 
-    let mismatched = effectuate(
-        &guard,
-        &WorldState::new().set("a", "1"),
-        || WorldState::new().set("c", "z"),
-    );
+    let mismatched = effectuate(&guard, &WorldState::new().set("a", "1"), || {
+        WorldState::new().set("c", "z")
+    });
     assert_eq!(mismatched.outcome, EffectOutcome::FailedPostHashMismatch);
 
     assert_ne!(

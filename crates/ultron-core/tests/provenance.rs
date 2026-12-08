@@ -35,8 +35,15 @@ fn evaluate(provenance: Provenance, action: &str, path: &str) -> GateDecision {
 #[test]
 fn remote_content_and_file_write_is_denied_with_the_specific_code() {
     // gate 4's headline claim.
-    let decision = evaluate(Provenance::RemoteContent, FILE_WRITE, "/home/tester/notes.txt");
-    assert!(!decision.is_allowed(), "remote-content was allowed to write");
+    let decision = evaluate(
+        Provenance::RemoteContent,
+        FILE_WRITE,
+        "/home/tester/notes.txt",
+    );
+    assert!(
+        !decision.is_allowed(),
+        "remote-content was allowed to write"
+    );
     assert_eq!(
         decision.denial_code().map(DenialCode::as_str),
         Some("DENIAL_POLICY_REMOTE_CONTENT_WRITE")
@@ -89,7 +96,11 @@ fn every_mutating_action_is_refused_for_remote_content_without_cedar() {
 #[test]
 fn remote_content_may_still_read_so_the_gate_is_not_deny_everything() {
     // The task's explicit warning: "so the gate is not passing by denying everything".
-    let decision = evaluate(Provenance::RemoteContent, "file.read", "/home/tester/notes.txt");
+    let decision = evaluate(
+        Provenance::RemoteContent,
+        "file.read",
+        "/home/tester/notes.txt",
+    );
     // Whether Cedar permits this is a bundle question; what must hold is that the
     // *structural* gate does not refuse it. A deny here must come from policy, not from
     // provenance, or the gate is over-broad.
@@ -130,7 +141,10 @@ fn user_typed_file_write_under_home_is_allowed_but_not_in_credentials() {
         FILE_WRITE,
         "/home/tester/.ssh/id_ed25519",
     );
-    assert!(!credentials.is_allowed(), "remote-content wrote to a private key");
+    assert!(
+        !credentials.is_allowed(),
+        "remote-content wrote to a private key"
+    );
     assert_eq!(
         credentials.denial_code(),
         Some(DenialCode::RemoteContentWrite)
@@ -165,7 +179,10 @@ fn epistemic_investigation_may_read_but_not_touch_credentials() {
         "file.read",
         "/home/tester/.ssh/id_ed25519",
     );
-    assert!(!denied.is_allowed(), "epistemic investigation read a private key");
+    assert!(
+        !denied.is_allowed(),
+        "epistemic investigation read a private key"
+    );
     assert_eq!(
         denied.denial_code(),
         Some(DenialCode::CredentialPath),
@@ -177,7 +194,11 @@ fn epistemic_investigation_may_read_but_not_touch_credentials() {
 fn unspecified_provenance_is_refused_rather_than_trusted() {
     // proto3 implicit presence: a caller that forgets to set the field sends 0. Treating
     // that as benign would make "forget the field" a bypass.
-    let decision = evaluate(Provenance::Unspecified, FILE_WRITE, "/home/tester/notes.txt");
+    let decision = evaluate(
+        Provenance::Unspecified,
+        FILE_WRITE,
+        "/home/tester/notes.txt",
+    );
     assert!(!decision.is_allowed());
     assert_eq!(
         decision.denial_code(),

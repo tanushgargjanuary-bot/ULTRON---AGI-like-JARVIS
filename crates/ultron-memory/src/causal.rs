@@ -119,7 +119,11 @@ pub fn belief_at(
           LIMIT 1"
     );
     connection
-        .query_row(&sql, params![proposition_hash, valid_time, tx_time], row_to_belief)
+        .query_row(
+            &sql,
+            params![proposition_hash, valid_time, tx_time],
+            row_to_belief,
+        )
         .optional()
         .map_err(crate::storage_error)
 }
@@ -183,10 +187,8 @@ pub fn traverse(
     );
 
     let mut statement = connection.prepare(&sql).map_err(crate::storage_error)?;
-    let mut bound: Vec<Box<dyn rusqlite::ToSql>> = vec![
-        Box::new(origin_belief_id),
-        Box::new(max_depth as i64),
-    ];
+    let mut bound: Vec<Box<dyn rusqlite::ToSql>> =
+        vec![Box::new(origin_belief_id), Box::new(max_depth as i64)];
     let _ = &mut bound; // params 1 and 2 are bound positionally below
     for value in type_params {
         bound.push(Box::new(value));
@@ -194,7 +196,9 @@ pub fn traverse(
 
     // rusqlite needs a single slice of `&dyn ToSql`; build it from the boxed values.
     let refs: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|value| value.as_ref()).collect();
-    let mut rows = statement.query(refs.as_slice()).map_err(crate::storage_error)?;
+    let mut rows = statement
+        .query(refs.as_slice())
+        .map_err(crate::storage_error)?;
 
     let mut nodes = Vec::new();
     while let Some(row) = rows.next().map_err(crate::storage_error)? {
@@ -237,7 +241,9 @@ pub fn visible(
     }
     let refs: Vec<&dyn rusqlite::ToSql> = bound.iter().map(|value| value.as_ref()).collect();
 
-    let mut rows = statement.query(refs.as_slice()).map_err(crate::storage_error)?;
+    let mut rows = statement
+        .query(refs.as_slice())
+        .map_err(crate::storage_error)?;
     let mut beliefs = Vec::new();
     while let Some(row) = rows.next().map_err(crate::storage_error)? {
         beliefs.push(row_to_belief(row).map_err(crate::storage_error)?);
@@ -255,8 +261,14 @@ mod tests {
         // database that may not contain those states.
         let current = QueryIntent::Current.states();
         assert!(current.contains(&"ACTIVE"));
-        assert!(!current.contains(&"ARCHIVED"), "CURRENT must never return ARCHIVED");
-        assert!(!current.contains(&"PURGED"), "PURGED is never returned by any query");
+        assert!(
+            !current.contains(&"ARCHIVED"),
+            "CURRENT must never return ARCHIVED"
+        );
+        assert!(
+            !current.contains(&"PURGED"),
+            "PURGED is never returned by any query"
+        );
         assert!(!current.contains(&"EXPIRED"));
         assert!(!current.contains(&"SUPERSEDED"));
     }

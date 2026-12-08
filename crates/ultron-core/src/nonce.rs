@@ -333,7 +333,9 @@ impl NonceStore {
         // A poisoned lock means a panic happened while the table was being written. Recover
         // the guard rather than panicking: the caller can still observe the corrupted state
         // and decide, rather than the process aborting outright.
-        self.table.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.table
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }
 

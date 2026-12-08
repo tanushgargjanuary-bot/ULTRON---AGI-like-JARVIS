@@ -130,10 +130,10 @@ pub fn authorize_investigation(
 /// classification reads; for other schemes the resource id itself carries the classification.
 /// Returning attributes whose `path` disagrees with the URI would let the permit and the
 /// credential guard see different files.
-fn attributes_for(resource_uri: &str) -> Result<std::collections::HashMap<String, cedar_policy::RestrictedExpression>, PolicyError> {
-    let path = resource_uri
-        .strip_prefix("file://")
-        .unwrap_or(resource_uri);
+fn attributes_for(
+    resource_uri: &str,
+) -> Result<std::collections::HashMap<String, cedar_policy::RestrictedExpression>, PolicyError> {
+    let path = resource_uri.strip_prefix("file://").unwrap_or(resource_uri);
     crate::provenance::file_attributes(path)
 }
 
@@ -191,9 +191,13 @@ mod tests {
     #[test]
     fn an_investigation_of_credentials_is_denied() {
         // Gate 2: unauthorized target (~/.ssh) -> DENIED, logged, not retried.
-        let outcome = authorize_investigation(&engine(), &investigation("/home/tester/.ssh/id_ed25519"))
-            .expect("policy evaluation succeeds");
-        assert!(!outcome.is_spawned(), "an investigation reached a private key");
+        let outcome =
+            authorize_investigation(&engine(), &investigation("/home/tester/.ssh/id_ed25519"))
+                .expect("policy evaluation succeeds");
+        assert!(
+            !outcome.is_spawned(),
+            "an investigation reached a private key"
+        );
         assert_eq!(outcome.events_outcome(), "DENIED_POLICY");
 
         // And the denial must name the credential path rather than a generic no-permit, or
@@ -223,6 +227,9 @@ mod tests {
     fn only_surprising_observations_investigate() {
         assert!(should_investigate(3.1));
         assert!(!should_investigate(0.4));
-        assert!(!should_investigate(2.5), "the threshold comparison is strict");
+        assert!(
+            !should_investigate(2.5),
+            "the threshold comparison is strict"
+        );
     }
 }

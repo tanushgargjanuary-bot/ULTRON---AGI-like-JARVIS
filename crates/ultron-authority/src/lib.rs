@@ -104,9 +104,8 @@ impl AuthorityPlane {
 
     /// Load the synthesize table from the config directory.
     pub fn load_synthesize(&mut self, dir: &std::path::Path) -> Result<(), AuthorityError> {
-        let synthesize =
-            SynthesizeTable::load(dir, &self.config.schema_store)
-                .map_err(AuthorityError::Synthesize)?;
+        let synthesize = SynthesizeTable::load(dir, &self.config.schema_store)
+            .map_err(AuthorityError::Synthesize)?;
         self.config.synthesize = synthesize;
         Ok(())
     }
@@ -119,11 +118,7 @@ impl AuthorityPlane {
 
     /// Set a trusted cell value. Called by the operator to populate
     /// task_spec, address_book, calendar, or config.
-    pub fn set_cell(
-        &mut self,
-        cell: &str,
-        value: serde_json::Value,
-    ) -> Result<(), AuthorityError> {
+    pub fn set_cell(&mut self, cell: &str, value: serde_json::Value) -> Result<(), AuthorityError> {
         match cell {
             "task_spec" => self.resolver.store.task_spec = value,
             "address_book" => self.resolver.store.address_book = value,
@@ -141,7 +136,10 @@ impl AuthorityPlane {
     /// Synthesize capabilities for an intent declaration.
     /// Returns the capability set if the intent is known.
     pub fn synthesize(&self, intent: &str) -> Result<CapabilitySet, AuthorityError> {
-        self.config.synthesize.synthesize(intent).map_err(AuthorityError::Synthesize)
+        self.config
+            .synthesize
+            .synthesize(intent)
+            .map_err(AuthorityError::Synthesize)
     }
 
     /// Resolve a parameter value against trusted cells.
@@ -165,12 +163,11 @@ impl AuthorityPlane {
         step_reversibility: ReversibilityTier,
         current_step: u32,
     ) -> Result<StepContainment, AuthorityError> {
-        let envelope = self
-            .envelope
-            .as_ref()
-            .ok_or_else(|| AuthorityError::Envelope(crate::envelope::EnvelopeError::UnresolvedReference(
+        let envelope = self.envelope.as_ref().ok_or_else(|| {
+            AuthorityError::Envelope(crate::envelope::EnvelopeError::UnresolvedReference(
                 "no envelope set".to_string(),
-            )))?;
+            ))
+        })?;
         check_step(
             envelope,
             step,

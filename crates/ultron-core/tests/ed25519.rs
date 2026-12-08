@@ -7,8 +7,7 @@ use zeroize::Zeroizing;
 const INTENT_BYTES: &[u8] = &[0x0a, 0x08, b'e', b'c', b'h', b'o', b'.', b's', b'a', b'y'];
 const EFFECT_BYTES: &[u8] = &[0x18, 0x01, 0x22, 0x02, b'T', b'0'];
 const NONCE: [u8; 16] = [
-    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e,
-    0x0f,
+    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
 ];
 const TIMESTAMP_NS: i64 = 123_456_789;
 
@@ -43,23 +42,20 @@ fn ed25519_round_trip_and_mutations_are_rejected() {
     );
 
     let wrong_key = test_key([0x24; 32]);
-    let assert_bad_signature = |public_key: &[u8; 32],
-                                intent: &[u8],
-                                effect: &[u8],
-                                nonce: &[u8],
-                                timestamp_ns: i64| {
-        let error = verify(
-            public_key,
-            &signed.signature,
-            intent,
-            effect,
-            nonce,
-            timestamp_ns,
-        )
-        .expect_err("mutated signed input must be rejected");
-        assert_eq!(error, SignatureError::BadSignature);
-        assert_eq!(error.to_string(), DENIAL_PROOF_BAD_SIGNATURE);
-    };
+    let assert_bad_signature =
+        |public_key: &[u8; 32], intent: &[u8], effect: &[u8], nonce: &[u8], timestamp_ns: i64| {
+            let error = verify(
+                public_key,
+                &signed.signature,
+                intent,
+                effect,
+                nonce,
+                timestamp_ns,
+            )
+            .expect_err("mutated signed input must be rejected");
+            assert_eq!(error, SignatureError::BadSignature);
+            assert_eq!(error.to_string(), DENIAL_PROOF_BAD_SIGNATURE);
+        };
     assert_bad_signature(
         &wrong_key.verifying_key().to_bytes(),
         INTENT_BYTES,

@@ -20,7 +20,11 @@ fn a_captured_call_replays_only_once() {
     let store = NonceStore::new();
     let nonce = generate().unwrap();
 
-    assert_eq!(store.admit(&nonce), Admission::Fresh, "first presentation must be admitted");
+    assert_eq!(
+        store.admit(&nonce),
+        Admission::Fresh,
+        "first presentation must be admitted"
+    );
     assert_eq!(
         store.admit(&nonce),
         Admission::Replay,
@@ -81,14 +85,21 @@ fn one_million_distinct_nonces_are_admitted_without_collision() {
     let stats = store.stats();
     assert_eq!(stats.admitted, COUNT as u64);
     assert_eq!(stats.occupied, COUNT);
-    assert_eq!(stats.replays, 0, "a legitimate nonce was reported as a replay");
+    assert_eq!(
+        stats.replays, 0,
+        "a legitimate nonce was reported as a replay"
+    );
 
     // Spot-check that the entries are really there, not merely counted.
     for index in [0usize, 1, 999_999] {
         let mut nonce: Nonce = [0u8; NONCE_LEN];
         nonce[..8].copy_from_slice(&(index as u64).to_le_bytes());
         nonce[8] = 0xA5;
-        assert_eq!(store.admit(&nonce), Admission::Replay, "nonce {index} was forgotten");
+        assert_eq!(
+            store.admit(&nonce),
+            Admission::Replay,
+            "nonce {index} was forgotten"
+        );
     }
 }
 
@@ -142,7 +153,10 @@ fn the_documented_eviction_policy_is_refuse_not_forget() {
             refused += 1;
         }
     }
-    assert_eq!(refused, 10, "a full store must refuse every further admission");
+    assert_eq!(
+        refused, 10,
+        "a full store must refuse every further admission"
+    );
     assert_eq!(
         store.admit(&survivor),
         Admission::Replay,
@@ -212,7 +226,11 @@ fn an_age_window_lets_a_nonce_be_forgotten_and_says_so() {
 fn a_zero_nonce_is_rejected_rather_than_treated_as_a_value() {
     let store = NonceStore::new();
     assert_eq!(store.admit(&[0u8; NONCE_LEN]), Admission::ZeroNonce);
-    assert_eq!(store.stats().occupied, 0, "a zero nonce must not occupy a slot");
+    assert_eq!(
+        store.stats().occupied,
+        0,
+        "a zero nonce must not occupy a slot"
+    );
 }
 
 #[test]
@@ -220,6 +238,9 @@ fn signer_generated_nonces_are_well_formed() {
     for _ in 0..1024 {
         let nonce = generate().unwrap();
         assert_eq!(nonce.len(), NONCE_LEN);
-        assert!(nonce.iter().any(|byte| *byte != 0), "the CSPRNG returned zeros");
+        assert!(
+            nonce.iter().any(|byte| *byte != 0),
+            "the CSPRNG returned zeros"
+        );
     }
 }

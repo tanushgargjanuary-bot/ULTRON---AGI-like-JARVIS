@@ -132,7 +132,8 @@ const fn ioc(dir: u32, type_: u32, nr: u32, size: u32) -> u64 {
     (((dir << IOC_DIRSHIFT)
         | (type_ << IOC_TYPESHIFT)
         | (size << IOC_SIZESHIFT)
-        | (nr << IOC_NRSHIFT)) as u64) & 0xffff_ffff
+        | (nr << IOC_NRSHIFT)) as u64)
+        & 0xffff_ffff
 }
 
 const fn iow(nr: u32, size: u32) -> u64 {
@@ -215,11 +216,17 @@ pub enum ConnectError {
     Prereq(PrereqFailure),
     Io(io::Error),
     /// The worker handed us an address we could not decode. Denied, never guessed at.
-    MalformedTarget { reason: String },
+    MalformedTarget {
+        reason: String,
+    },
     /// `ID_VALID` said the notification is gone.
-    StaleNotification { id: u64 },
+    StaleNotification {
+        id: u64,
+    },
     /// The filter could not be assembled. A bug in this module, not a policy decision.
-    FilterAssembly { reason: String },
+    FilterAssembly {
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for ConnectError {
@@ -233,7 +240,9 @@ impl std::fmt::Display for ConnectError {
             Self::StaleNotification { id } => {
                 write!(f, "notification {id} is no longer valid")
             }
-            Self::FilterAssembly { reason } => write!(f, "seccomp filter assembly failed: {reason}"),
+            Self::FilterAssembly { reason } => {
+                write!(f, "seccomp filter assembly failed: {reason}")
+            }
         }
     }
 }
@@ -279,8 +288,12 @@ pub enum ConnectDecision {
 /// `EACCES` cannot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DeniedTarget {
-    NotLoopback { port: u16 },
-    PortNotAllowed { port: u16 },
+    NotLoopback {
+        port: u16,
+    },
+    PortNotAllowed {
+        port: u16,
+    },
     NotInet,
     /// The worker's socket is a datagram socket. `connect(2)` on UDP only records a
     /// peer, so injecting one would let the worker send to any host that passes the
@@ -498,11 +511,20 @@ const SOCK_RAW: u32 = 3;
 
 #[derive(Debug, Clone)]
 enum Op {
-    Stmt { code: u16, k: u32 },
+    Stmt {
+        code: u16,
+        k: u32,
+    },
     /// Jump to `target` if the accumulator equals `k`, else fall through.
-    Jeq { k: u32, target: &'static str },
+    Jeq {
+        k: u32,
+        target: &'static str,
+    },
     /// Continue (fall through) if equal, jump to `target` if not.
-    Jne { k: u32, target: &'static str },
+    Jne {
+        k: u32,
+        target: &'static str,
+    },
     Label(&'static str),
 }
 
@@ -995,13 +1017,8 @@ impl ConnectSupervisor {
     /// side effect, because the worker may have been killed since `RECV`.
     fn id_is_valid(&self, id: u64) -> Result<bool, ConnectError> {
         let mut value = id;
-        let result = unsafe {
-            libc::ioctl(
-                self.listener,
-                req(ID_VALID_IOCTL),
-                &mut value as *mut u64,
-            )
-        };
+        let result =
+            unsafe { libc::ioctl(self.listener, req(ID_VALID_IOCTL), &mut value as *mut u64) };
         if result == 0 {
             return Ok(true);
         }
@@ -1140,7 +1157,9 @@ impl ConnectSupervisor {
                 // denial, and conflating the two would make gate 12 unable to
                 // distinguish "policy said no" from "nothing was listening".
                 let errno = match &error {
-                    ConnectError::Io(io_error) => io_error.raw_os_error().unwrap_or(libc::ECONNREFUSED),
+                    ConnectError::Io(io_error) => {
+                        io_error.raw_os_error().unwrap_or(libc::ECONNREFUSED)
+                    }
                     _ => libc::ECONNREFUSED,
                 };
                 self.reply_error(notif.id, errno)?;
@@ -1157,9 +1176,8 @@ impl ConnectSupervisor {
         // pass the wrong length to connect(2).
         macro_rules! connect_via {
             ($domain:expr, $addr:expr, $type:ty) => {{
-                let fd = unsafe {
-                    libc::socket($domain, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0)
-                };
+                let fd =
+                    unsafe { libc::socket($domain, libc::SOCK_STREAM | libc::SOCK_CLOEXEC, 0) };
                 if fd == -1 {
                     return Err(ConnectError::Io(io::Error::last_os_error()));
                 }
@@ -1198,7 +1216,6 @@ impl ConnectSupervisor {
             }
         }
     }
-
 
     fn addfd(&self, id: u64, srcfd: i32) -> Result<(), ConnectError> {
         let request = SeccompNotifAddfd {

@@ -1,6 +1,6 @@
 use std::env;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 use ultron_ipc::{FrameType, Ring};
@@ -11,10 +11,8 @@ fn main() {
         .and_then(|value| value.parse().ok())
         .filter(|value| *value > 0)
         .unwrap_or(1_000_000);
-    let path = std::env::temp_dir().join(format!(
-        "ultron-ipc-roundtrip-{}.ring",
-        std::process::id()
-    ));
+    let path =
+        std::env::temp_dir().join(format!("ultron-ipc-roundtrip-{}.ring", std::process::id()));
     let _ = std::fs::remove_file(&path);
     let mut ring = Ring::create(&path, 16 * 1024 * 1024).unwrap();
     ring.fill_producer_pid();
