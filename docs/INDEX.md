@@ -6,7 +6,7 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 
 | Read | For | Answers |
 |---|---|---|
-| [`../readme.md`](../readme.md) | Everyone | What Ultron does, setup, privacy, and supported capabilities |
+| [`../README.md`](../README.md) | Everyone | What Ultron does, setup, privacy, and supported capabilities |
 | [`STRUCTURE.md`](STRUCTURE.md) | Contributors | Repository map, package responsibilities, and paths that must stay stable |
 | [`specifications/SYSTEM_OVERVIEW.md`](specifications/SYSTEM_OVERVIEW.md) | New agents | Canonical current handoff: product scope, repository state, evidence, known limits, and next actions |
 | [`../WORKING-PHILOSOPHY.md`](../WORKING-PHILOSOPHY.md) | Contributors | Evidence-first work, debugging, and contribution process |

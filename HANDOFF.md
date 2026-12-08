@@ -590,7 +590,7 @@ guarantee for the user's account.
 3. Run `python scripts/verify.py` before and after. Compare counts — they must not drop.
 4. Keep CRLF where it already exists. Check `run.bat` stays the single launcher and stays CRLF.
 5. Add tests for new behaviour; never edit an existing assertion to fit new code.
-6. Update `verification-results.txt`, `readme.md`/`CUSTOM_JARVIS.md`, this file and `log.txt`.
+6. Update `verification-results.txt`, `README.md`/`CUSTOM_JARVIS.md`, this file and `log.txt`.
 7. Rebuild the ZIP with the existing top-level `mark-custom-jarvis/` folder, verify CRC, single `run.bat`,
    no caches, no keys. Record size/files/SHA256 in the workspace `release.txt` (a ZIP cannot contain its
    own hash).
@@ -743,7 +743,7 @@ factor at start-up, so applying it is a relaunch — one that now works.
 
 > You are taking over a Windows-first Python/PyQt6 voice assistant called MARK (derived from
 > FatihMakes/Mark-LVI, CC BY-NC 4.0). The active source is `mark-jarvis/`; the delivered ZIP is
-> `ultron.zip`. Read `readme.md`, `HANDOFF.md`, `log.txt`, `AGENTS.md` and `ALGORITHMS.md` before
+> `ultron.zip`. Read `README.md`, `HANDOFF.md`, `log.txt`, `AGENTS.md` and `ALGORITHMS.md` before
 > anything else; `docs/CAPABILITIES.md` is a menu of what is not built. A deterministic evidence/repair
 > layer already exists in `custom_jarvis/` and is verified offline (880 tests, 15/15 mutations, 1,000
 > stress scenarios). Built and wired: risk-tiered consent, capability-based app resolution, avatar

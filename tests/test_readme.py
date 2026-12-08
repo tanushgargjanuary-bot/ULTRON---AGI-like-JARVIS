@@ -1,6 +1,6 @@
 """tests/test_readme.py — the front page must not claim anything the tree lacks.
 
-The owner asked, twice, for proof that nothing in `readme.md` was invented. A
+The owner asked, twice, for proof that nothing in `README.md` was invented. A
 promise that it was checked is worth less than a test that checks it, so this is
 the test. It reads the page a stranger reads first and asks the only question
 this project keeps asking: what does this sentence make the program say, and what
@@ -22,7 +22,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-README = ROOT / "readme.md"
+README = ROOT / "README.md"
 
 
 def readme_text() -> str:

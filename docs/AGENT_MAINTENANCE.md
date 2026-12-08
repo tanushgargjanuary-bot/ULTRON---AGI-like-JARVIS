@@ -41,7 +41,7 @@ After implementation, review every surface below. Update only the surfaces affec
 
 | Surface | Update when |
 |---|---|
-| `readme.md` | Product scope, setup, user-visible behavior, requirements, license statement, or public claims change |
+| `README.md` | Product scope, setup, user-visible behavior, requirements, license statement, or public claims change |
 | `docs/specifications/SYSTEM_OVERVIEW.md` | Any medium/large task, milestone, branch/PR/release state change, new limitation, or next-action change |
 | `ARCHITECTURE.md` | Responsibilities, data flow, trust boundary, threading, runtime lifecycle, or extension point changes |
 | `DECISIONS.md` | The owner makes a new durable decision or changes an existing one |
