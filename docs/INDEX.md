@@ -97,7 +97,8 @@ Ultron's source is split by responsibility. This page groups guides by task; the
 | [`engineering/HISTORICAL_JOURNEY.md`](engineering/HISTORICAL_JOURNEY.md) | Owner-facing project journey, including defects and corrections |
 | [`engineering/SESSION_LOG.md`](engineering/SESSION_LOG.md) | Dated task and handoff notes |
 | [`MAINTAINERS.md`](MAINTAINERS.md) | Owner's recorded preferences and unresolved prompts |
-| [`../verification-results.txt`](../verification-results.txt) | Output from the last recorded full verification; rerun before relying on it |
+
+The old `verification-results.txt` is no longer tracked; rerun `scripts/verify.py` instead (its record remains in git history).
 
 ## Scripts and the evidence they produce
 
