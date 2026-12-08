@@ -1659,6 +1659,13 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Next.** Verify post-merge main checks, complete the handoff documentation PR, then build the Meta-Tool Opportunity Radar as a separate feature.
 
 
+## 2026-12-04 — headless-safe audio imports
+
+**Found.** The hosted Linux proof gate could not import `main.py` without PulseAudio because the module imported `sounddevice` at top level. The application should not require a microphone or speaker merely to import its non-audio features.
+
+**Built.** Moved `sounddevice` imports into the actual microphone and speaker stream methods. Removed the fake sounddevice stub from the routing-runtime test and added a subprocess regression that blocks all sounddevice imports while importing `main`. Opened issue #82 and draft PR #83.
+
+**Not proven.** Hosted CI is pending. Real microphone and speaker operation remains owner-machine proof.
 ## 2026-12-04 — native Linux accessibility
 
 **Asked for.** Continue breadth-first construction of the remaining JARVIS capabilities.

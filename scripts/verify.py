@@ -1,7 +1,8 @@
 """Offline migration verification; never starts a voice session or contacts a provider.
 
 Install requirements.txt and requirements-dev.txt first.
-Run: python scripts/verify.py > verification-results.txt 2>&1
+Run: python scripts/verify.py > verification/verification-results.txt 2>&1
+(create verification/ first; it is git-ignored)
 """
 
 from __future__ import annotations

@@ -1,3 +1,25 @@
+=== 2026-12-04 — lazy audio backend initialization ===
+
+DONE
+  - Removed the module-level sounddevice import from main.py.
+  - Load PortAudio only inside microphone and speaker stream operations.
+  - Removed the fake sounddevice module from the routing-runtime test; it now imports main directly.
+  - Added a subprocess regression that blocks sounddevice imports and asserts that importing main succeeds without loading the audio backend.
+  - Updated the wake-word test rationale.
+  - Opened issue #82 and draft PR #83.
+
+CHECKS
+  - Fresh fast, Linux and Windows CI are pending.
+  - No local checkout or audio hardware was available in this session.
+
+NOT VERIFIED
+  - Real microphone/speaker streaming on owner hardware.
+  - Whether all supported audio hosts recover cleanly when a device disappears during a session.
+
+NEXT
+  - Pass the no-audio import regression on Linux and Windows.
+  - Confirm voice input/output behavior remains unchanged when PortAudio is available.
+  - Re-run the proof gate; the Linux budgets/import partial should close if the failure was solely module-level PortAudio initialization.
 === 2026-12-04 — Linux AT-SPI native UI adapter ===
 
 DONE

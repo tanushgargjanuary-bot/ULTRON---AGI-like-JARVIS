@@ -5,38 +5,36 @@
 **PR #76:** merged with a reversible merge commit.
 **Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
 
-### Current hosted verification
+### Active breadth-first work
 
-The repository's current proof-gate baseline is **53/74 OS-specific checks PROVEN (71.6%)** on PR #87's verified head. This is a hosted proof metric, not overall ULTRON completion. It does not include owner-machine checks, end-to-end product acceptance or pending integrations.
+- [PR #79 — capability matrix and system telemetry](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79) is a draft. Feature code passed full Linux/Windows CI on head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations per OS. A docs-only follow-up is being rechecked.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a draft. Fast regressions passed; the first full Linux run exposed a shared fake-registry test leak and static-debt growth. Both were fixed; fresh CI is pending.
+- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) is a draft. `sounddevice` now loads only when audio streams open. A subprocess test blocks audio imports while importing `main`; CI is pending.
+- [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks AT-SPI. [Issue #82](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/82) tracks lazy audio initialization.
+- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Its explicit owner-approval gate still applies.
 
-| Workstream | Current head / evidence | Status |
-|---|---|---|
-| PR #78 — meta-tool opportunity radar | Head `a2728f390c2ab51d5816bd458ae6e9b5c5840ae0`; full run [47275355136](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275355136) passed: Linux 3,189 tests, 24 PROVEN / 13 PARTIAL; Windows 3,189 tests (1,595 + 1,594 shards), 28 PROVEN / 9 PARTIAL; 1,000 stress scenarios and 15 seeded mutations per OS. | Green. Final handoff-reference fixes post-date the latest CodeRabbit review; independent review of the exact head and explicit owner approval remain mandatory. |
-| PR #79 — capability matrix + system telemetry | Head `4a167c6ebf9dc1309de41e219f9017ef00749ede`; full run [47275807845](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275807845): Linux job passed; Windows job was still running at this checkpoint. Fast gate and Reviewdog passed. | Await Windows completion on this exact head. Prior feature-code head passed 3,166 tests per OS, 1,000 stress scenarios and 15 seeded mutations per OS; Linux 24/13, Windows 28/9. |
-| PR #81 — Linux AT-SPI adapter | Head `fce6044216180ce8b2e20dea05b44a362211bdcb`; current fast branch gate [47276560830](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47276560830) passed, including regression tests and regenerated `docs/MAP.md`. | New fail-closed state and traversal-budget fixes are in. A full Linux/Windows run on this exact head is still required; the earlier run was cancelled when the map-fix commit superseded its head. Owner Omarchy/Wayland proof also remains. |
-| PR #83 — lazy audio initialization | Head `8f8c8b60451ab48682884bbca7d65b89aed6ae90`; full run [47190113436](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190113436) passed: 3,163 tests per OS; Linux 25 PROVEN / 12 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. | Hosted pass. Real microphone/speaker behavior remains owner-hardware proof. |
-| PR #85 — isolated Chromium proof | Head `3e7297c24b88b8a3ff06bc4d71a759ebfab2313b`; full Linux/Windows and isolated Chromium run [47272172190](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47272172190) passed. Chromium job required a PROVEN verdict on a generated local page. | Hosted pass. Visible desktop browser/profile integration remains unverified. |
-| PR #87 — Windows memory metric | Draft head `b7dfb5688ad50a11e2e23fb108c3a9cc6f555203`; full run [47273421686](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47273421686) passed: 3,166 tests per OS; Linux 24 PROVEN / 13 PARTIAL; Windows 29 PROVEN / 8 PARTIAL. | Windows `budgets` proof uses current RSS, not peak RSS. Review and explicit owner approval remain. |
+### Highest-priority proof gaps
 
-### Reviews, issues and owner proof
+- Linux startup import failed on audited `main` because PortAudio could not connect to PulseAudio. PR #83 fixes the import boundary; hosted verification is pending.
+- Browser proof is skipped because Playwright and browser engines are absent.
+- Camera proof is skipped because OpenCV is absent; keep it optional and consent-gated.
+- Real-model quality, tool choice and voice-based provider switching require a `--live` run with owner credentials and voice hardware.
+- Microphone/speaker/camera, actual screen capture, UI legibility and interactive desktop behavior still require owner-machine proof.
+- Linux `sees_screen`, `focus_safe`, `console` and `whatsapp` proof remains platform-specific. PR #81 adds the AT-SPI base but does not yet prove these end-to-end.
 
-- No PR has been merged in this workstream. Green hosted CI does not supply owner authorization.
-- PR #78 has resolved inline threads, but its final reference-only edits were made after the latest independent CodeRabbit review. It still needs independent review of the exact current head.
-- PR #81 now has two additional self-review findings fixed: unknown AT-SPI state is no longer treated as visible/enabled, unknown password-protection state is redacted, and child traversal stops at the global node budget. The self-review threads remain open until current-head full CI passes. Self-review is not independent approval.
-- PR #79, #81 and #83 still need independent review. PR #87 remains a draft. No current-head owner approval is recorded.
-- Issues #80 (AT-SPI), #82 (audio), #84 (browser proof) and #86 (memory metric) remain open for their stated acceptance/review requirements. Issue #6 remains the owner-machine proof tracker.
-- No local checkout was mounted. No local tests, Omarchy/Wayland test, Windows desktop test, real microphone/speaker/camera test, live-provider run, or owner desktop browser-profile test was performed.
+### Evidence boundaries
 
-### Highest-priority remaining work
+- Hosted PARTIAL/SKIPPED results are not passes. Owner-machine audio, camera, live providers, display and interactive desktop checks remain open under [issue #6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS).
+- No local checkout was mounted in this session. No local tests or owner-machine checks were run.
 
-1. Finish PR #79's Windows verification on exact head `4a167c6ebf9dc1309de41e219f9017ef00749ede`; record final job evidence.
-2. Run full Linux and Windows verification on PR #81's exact head `fce6044216180ce8b2e20dea05b44a362211bdcb`. Resolve its two self-review threads only after both pass.
-3. Obtain independent reviews of the exact final heads of #78, #79, #81 and #83. Keep #87 draft until its review is complete. Seek explicit owner approval before any merge.
-4. After review/approval, integrate one PR at a time, rerun required checks on the updated integration branch, and close only issues whose full acceptance criteria are satisfied.
-5. On Omarchy, run `python scripts/verify_atspi.py` and test a real accessible GTK application. On owner hardware, verify audio input/output, camera, display capture, UI legibility and actual desktop interaction.
-6. Run the live-model/voice/provider-switching acceptance path with owner credentials. Keep credentials and user data out of CI.
-
-**Rule:** Keep hosted proof, owner-machine proof, independent review and merge authorization as separate gates. A green CI job does not close a hardware issue or authorize a merge.
+**Next actions**
+1. Verify PR #79's docs-only rerun; keep the PR draft pending owner review and explicit approval.
+2. Verify PR #81's fresh fast, Linux, Windows and Reviewdog checks; then run `python scripts/verify_atspi.py` on Omarchy.
+3. Verify PR #83's Linux/Windows no-audio import regression and confirm real audio behavior remains intact when available.
+4. Enable Playwright/browser-engine verification in CI and exercise the browser tool.
+5. Add the optional OpenCV camera dependency and preserve consent gates.
+6. Complete Linux AT-SPI, focus-safety and WhatsApp integration.
+7. Schedule owner `--live` model/voice/hardware proof; measure budgets and UI legibility on the actual machine.
 
 ---
 

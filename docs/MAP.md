@@ -201,7 +201,7 @@ edit the module docstring instead and run it again.
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
-| `audio.py` | 188 | Sample rates, formats and the conversions between them. | test_background_loops, test_evolution_rubrics, test_health_center, test_live_config, test_mute_state, test_native_build_check, test_native_claims, test_native_watch, test_piper_download, test_routing_runtime, test_source_hygiene, test_suite_algorithms, test_suite_assistant, test_suite_providers, test_unified_undo, test_wake_word |
+| `audio.py` | 188 | Sample rates, formats and the conversions between them. | test_background_loops, test_evolution_rubrics, test_health_center, test_live_config, test_mute_state, test_native_build_check, test_native_claims, test_native_watch, test_piper_download, test_source_hygiene, test_suite_algorithms, test_suite_assistant, test_suite_providers, test_unified_undo, test_wake_word |
 | `base.py` | 362 | The contract every provider signs — and the only thing the rest of the app is | test_autonomy_upgrades, test_collect_install, test_cost_accounting, test_crash, test_decision_layers, test_lint_ratchet, test_live_config, test_live_transport, test_local_detector, test_mark_integration, test_metacog_service, test_migrate_legacy, test_repair_judgment, test_routing_runtime, test_shipping, test_suite_algorithms, test_suite_assistant, test_upstream_sync |
 | `connections.py` | 197 | providers/connections.py — one connection, reused, instead of one per call. | test_suite_providers, test_upstream_sync |
 | `engine_pipeline.py` | 1,363 | The second way to hold the conversation: speech in, a model, speech out. | test_audio_features, test_live_config, test_live_transport, test_routing_runtime, test_suite_assistant |
@@ -220,7 +220,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 39 modules, 11,949 lines
+## `scripts/` — 39 modules, 11,950 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -255,7 +255,7 @@ edit the module docstring instead and run it again.
 | `show_prompt.py` | 124 | Print the instruction Ultron gives the model — from a terminal, no app needed. | — |
 | `stress_custom.py` | 200 | Reproducible local repair stress checks; no real model/provider calls. | — |
 | `upstream_sync.py` | 982 | Compare upstream Mark with Ultron and say, in plain words, what moved and what needs a decision. | test_glossary, test_upstream_sync |
-| `verify.py` | 237 | Offline migration verification; never starts a voice session or contacts a provider. | test_boot_guard, test_dependency_policy, test_health_center, test_local_ocr, test_mental, test_metacog, test_schedule_packs, test_self_change, test_shipping, test_suite_algorithms, test_suite_safety, test_verify_script, test_web_platforms, test_workflow_hygiene |
+| `verify.py` | 238 | Offline migration verification; never starts a voice session or contacts a provider. | test_boot_guard, test_dependency_policy, test_health_center, test_local_ocr, test_mental, test_metacog, test_schedule_packs, test_self_change, test_shipping, test_suite_algorithms, test_suite_safety, test_verify_script, test_web_platforms, test_workflow_hygiene |
 | `verify_all.py` | 135 | Every capability check, one table, one verdict. | test_suite_algorithms, test_suite_safety |
 | `verify_atspi.py` | 66 | Read-only diagnostic for ULTRON's optional native Linux AT-SPI bridge. | test_verify_atspi |
 | `verify_audio.py` | 140 | Microphone and speaker, driven the way the app drives them. | test_suite_algorithms |
@@ -264,7 +264,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 140 modules, 38,811 lines
+## `tests/` — 141 modules, 38,857 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -300,7 +300,7 @@ edit the module docstring instead and run it again.
 | `test_dependency_policy.py` | 470 | Dependencies and CI: the rules the requirements file states about itself, enforced. | — |
 | `test_dispatch_smoke.py` | 167 | Smoke tests for the two seams every tool call and every module passes through. | test_fast_gate_groups |
 | `test_display_text.py` | 116 | core/display_text.py: what the owner is shown for a decision is what was sent, or says it is not. | — |
-| `test_doc_references.py` | 89 | A document that tells you where something is must be right about where it is. | — |
+| `test_doc_references.py` | 90 | A document that tells you where something is must be right about where it is. | — |
 | `test_edge_cases.py` | 341 | tests/test_edge_cases.py — the inputs nobody types on purpose. | test_edge_cases |
 | `test_evolution_rubrics.py` | 71 | Tests for the dynamic evolution rubric generator and autonomous architecture selector. | — |
 | `test_evolve_script.py` | 163 | tests/test_evolve_script.py — the engine that turns the loop. | test_evolve_script |
@@ -333,6 +333,7 @@ edit the module docstring instead and run it again.
 | `test_local_fallback.py` | 346 | The rung after the last cloud model: Ollama on this machine. | — |
 | `test_local_model.py` | 317 | Offline checks for the local-model helper. | — |
 | `test_local_ocr.py` | 62 | Tests for on-device text reading from images. | — |
+| `test_main_import_without_audio.py` | 44 | Regression: importing the application must not initialize PortAudio. | — |
 | `test_map_claims.py` | 59 | `scripts/map.py` must not say "every module" under a list of modules that are not. | — |
 | `test_mark_integration.py` | 312 | Offline tests of actual MARK confirmation dispatch and the custom service. | — |
 | `test_mcp_client.py` | 616 | One adaptor instead of two hundred integrations. These tests talk to a real server. | — |
@@ -365,7 +366,7 @@ edit the module docstring instead and run it again.
 | `test_removed_features.py` | 144 | What the owner took out stays out. | — |
 | `test_repair_judgment.py` | 717 | Judgment gates, real file outcomes, fault injection and generated lifecycle tests. | — |
 | `test_routing.py` | 434 | Offline tests for provider routing and voice switching (core/routing.py). | — |
-| `test_routing_runtime.py` | 613 | Tests for provider routing at run time. | — |
+| `test_routing_runtime.py` | 609 | Tests for provider routing at run time. | — |
 | `test_runtime_files_ignored.py` | 213 | Every file the app can leave in the project folder is ignored by git, or this fails. | — |
 | `test_schedule_packs.py` | 354 | tests/test_schedule_packs.py — the queue, the packs, and the GitHub reminders. | test_schedule_packs |
 | `test_scroll_units.py` | 92 | `actions/computer_control.py` `_scroll`: "scroll down 3" is three wheel notches on every system. | — |
@@ -382,7 +383,7 @@ edit the module docstring instead and run it again.
 | `test_suite_algorithms.py` | 1,061 | test_suite_algorithms.py — one suite file for 8 areas. | test_suite_algorithms |
 | `test_suite_assistant.py` | 1,384 | test_suite_assistant.py — one suite file for 8 areas. | test_suite_assistant, test_triggers, test_upstream_sync |
 | `test_suite_providers.py` | 986 | test_suite_providers.py — one suite file for 5 areas. | test_suite_providers |
-| `test_suite_safety.py` | 638 | test_suite_safety.py — one suite file for 6 areas. | test_suite_safety |
+| `test_suite_safety.py` | 643 | test_suite_safety.py — one suite file for 6 areas. | test_suite_safety |
 | `test_supervisor_source.py` | 171 | The Job Object supervisor, checked by reading its source. It is not checked by running it. | — |
 | `test_test_sharding.py` | 45 | Tests for deterministic module-level unittest sharding. | — |
 | `test_themes.py` | 25 | Named HUD theme presets remain deterministic and separate from custom colours. | — |
