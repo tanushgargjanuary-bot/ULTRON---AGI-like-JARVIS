@@ -72,7 +72,6 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-import sounddevice as sd
 import numpy as np
 # ── google.genai is imported on first use, not at launch ─────────────────────────
 #
@@ -2096,6 +2095,8 @@ class JarvisLive:
                     pass
 
         try:
+            import sounddevice as sd
+
             def _open_mic(dev):
                 return sd.InputStream(
                     samplerate=SEND_SAMPLE_RATE,
@@ -2360,6 +2361,7 @@ class JarvisLive:
             return st
 
         try:
+            import sounddevice as sd
             stream = _open_spk(_spk_dev)
         except Exception as _e:
             # A chosen output that the host API accepts by name but refuses to

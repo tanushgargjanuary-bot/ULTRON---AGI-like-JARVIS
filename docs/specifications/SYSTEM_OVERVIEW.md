@@ -1,53 +1,40 @@
-## Current continuation point — 2026-12-03
+## Current continuation point — 2026-12-04
 
 **Repository:** `tanushgargjanuary-bot/Ultron-Jarvis`
 **Code merge commit:** `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (PR #76)
 **PR #76:** merged with a reversible merge commit.
 **Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
 
-### Phase 1 closeout
+### Active breadth-first work
 
-- PR #76 merged at `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44`; PR #77 merged at the main baseline above.
-- Post-merge main run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) passed Linux and Windows. Each platform passed 3,162 tests and 1,000 stress scenarios; migration checks and proof gates passed.
-- Main's Windows verifier took about 487 seconds versus the ~607-second serial baseline (~19.8% faster on that runner execution).
-- Hosted PARTIAL/SKIPPED results do not close owner-machine proof. Real audio, camera, display/UI, desktop control, credentials and live provider checks remain open under issue [#6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/6).
-- Notion workspace authorization remains tracked under issue [#2](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/2).
+- [PR #79 — capability matrix and system telemetry](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79) is a draft. Feature code passed full Linux/Windows CI on head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations per OS. A docs-only follow-up is being rechecked.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a draft. Fast regressions passed; the first full Linux run exposed a shared fake-registry test leak and static-debt growth. Both were fixed; fresh CI is pending.
+- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) is a draft. `sounddevice` now loads only when audio streams open. A subprocess test blocks audio imports while importing `main`; CI is pending.
+- [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks AT-SPI. [Issue #82](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/82) tracks lazy audio initialization.
+- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Its explicit owner-approval gate still applies.
 
-### Phase 2 — Meta-Tool Opportunity Radar
+### Highest-priority proof gaps
 
-Implemented on `phase2/meta-tool-opportunity-radar`:
+- Linux startup import failed on audited `main` because PortAudio could not connect to PulseAudio. PR #83 fixes the import boundary; hosted verification is pending.
+- Browser proof is skipped because Playwright and browser engines are absent.
+- Camera proof is skipped because OpenCV is absent; keep it optional and consent-gated.
+- Real-model quality, tool choice and voice-based provider switching require a `--live` run with owner credentials and voice hardware.
+- Microphone/speaker/camera, actual screen capture, UI legibility and interactive desktop behavior still require owner-machine proof.
+- Linux `sees_screen`, `focus_safe`, `console` and `whatsapp` proof remains platform-specific. PR #81 adds the AT-SPI base but does not yet prove these end-to-end.
 
-- `KnowledgeStore` stores bounded contiguous tool-name patterns with attempt/success counts and execution time. Only registered tool names are stored; unknown model-generated names are discarded. No goals, arguments, paths, outputs, file contents or user messages are stored.
-- Planner telemetry is transient per invocation. Preview plans and checkpoint-restored steps are excluded; actual failed tool calls count as unsuccessful attempts.
-- `meta_tool_opportunities` finds sequences not already covered by a skill. It requires at least 3 successful observations, at least 3 attempts and an 80% success rate; it reports a Wilson lower bound and heuristic priority score, not claimed ROI.
-- `build_meta_tool` recomputes current evidence, validates the exact JSON recipe, and installs only reviewed read-only skill packs after the existing approval gate. Installation is local-only; no source generation or GitHub auto-ship.
-- Variable-argument tools, write-capable tools and sequences without reviewed static templates are not auto-built; they return blockers.
-**Guide:** [META_TOOL_RADAR.md](../META_TOOL_RADAR.md)
-- Unit and service integration tests cover storage/privacy, attempts vs successes, thresholds, duplicate suppression, all reviewed static templates, altered-pack rejection, approval denial, preview exclusion, resumed plans and skipped failures.
+### Evidence boundaries
 
-### Verification — exact tested head
-
-- Push fast gate [47275347100](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275355055): passed.
-- PR fast gate [47275355055](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275355055): passed.
-- Reviewdog [47275355077](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275355077): passed.
-- Full Linux/Windows verification [47275355136](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47275355136): both jobs passed. Linux: 3,189 tests, 1,000 stress scenarios, 15 targeted seeded mutations, migration checks; proof 24 PROVEN / 13 PARTIAL. Windows: 3,189 tests (1,595 + 1,594 shards), 1,000 stress scenarios, 15 targeted seeded mutations, migration checks; proof 28 PROVEN / 9 PARTIAL.
-- Linux optional instrument report: 17 passed, 2 failed, 15 skipped. The two failures are hosted-environment limitations (no display and no PulseAudio server); skips include camera, Playwright and live model behaviour.
-- Windows optional instrument report: 24 passed, 0 failed, 12 skipped. Skips include microphone, speaker, camera, Playwright, volume and brightness devices.
-- PARTIAL and SKIPPED are not passes. These reports do not close owner-machine hardware or live-provider checks.
-
-### Review and merge gate
-
-- CodeRabbit's initial independent review found four actionable issues: checkpoint test isolation, restored-step double counting, skipped failed-attempt accounting and a broken guide link. All four were fixed and their review threads resolved.
-- CodeRabbit's latest published review covered commit `4f3148a8dfc1b980a57c2c54ea365a061e22a9c4`, not the current head `a2728f390c2ab51d5816bd458ae6e9b5c5840ae0`; no independent review of the current head is recorded. The owner has instructed work to continue without waiting for that review. Repository policy still blocks merge until its review requirement and explicit owner approval are satisfied.
-- `.aes/manifest.yml` sets `integration.mode: proposal_only`, requires independent review and forbids merging without owner approval. Keep PR #78 open until a reviewer has checked the final head and the owner explicitly authorizes merge.
-- The local `scripts/agent_workspace.py` report was not run because this session has no mounted Git checkout and the container cannot resolve GitHub; remote GitHub evidence is available, local working-tree state is unknown.
+- Hosted PARTIAL/SKIPPED results are not passes. Owner-machine audio, camera, live providers, display and interactive desktop checks remain open under [issue #6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS).
+- No local checkout was mounted in this session. No local tests or owner-machine checks were run.
 
 **Next actions**
-1. Obtain an independent review of the final PR #78 head. Read the current head SHA from GitHub immediately before requesting/reviewing it; resolve any findings.
-2. Obtain explicit owner approval before merging PR #78.
-3. After merge, verify the main-branch fast, archive and full Linux/Windows workflows.
-4. Start Phase 3 only after Phase 2 is integrated: evaluate wiring the existing 0/1 knapsack context selector into memory prompt assembly, with deterministic relevance scoring and replay tests. Do not replace the current memory policy until evidence shows an improvement.
-5. Continue owner-machine proof under issue #6 separately.
+1. Verify PR #79's docs-only rerun; keep the PR draft pending owner review and explicit approval.
+2. Verify PR #81's fresh fast, Linux, Windows and Reviewdog checks; then run `python scripts/verify_atspi.py` on Omarchy.
+3. Verify PR #83's Linux/Windows no-audio import regression and confirm real audio behavior remains intact when available.
+4. Enable Playwright/browser-engine verification in CI and exercise the browser tool.
+5. Add the optional OpenCV camera dependency and preserve consent gates.
+6. Complete Linux AT-SPI, focus-safety and WhatsApp integration.
+7. Schedule owner `--live` model/voice/hardware proof; measure budgets and UI legibility on the actual machine.
 
 ---
 

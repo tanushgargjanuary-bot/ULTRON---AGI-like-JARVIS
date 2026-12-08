@@ -410,17 +410,38 @@ def _has_display() -> bool:
     return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
 
 
-def claim_sees_screen(c: Claim) -> None:
-    """It can see the screen — tree first, pixels when it must."""
+def _accessibility_tree_evidence() -> tuple[bool, str]:
+    """Probe the platform's semantic accessibility tree without performing actions."""
+    if platform.system() == "Linux":
+        try:
+            from core.ui_atspi import AtspiAdapter, available
+            usable, reason = available()
+            if not usable:
+                return False, reason
+            root = AtspiAdapter(availability=(usable, reason)).snapshot()
+            count = _count_accessible_nodes(root)
+            return True, f"available via AT-SPI ({reason}); {count} nodes"
+        except Exception as exc:
+            return False, f"AT-SPI tree unavailable: {type(exc).__name__}: {str(exc)[:160]}"
     try:
         from core.ui_windows import available
         usable, reason = available()
     except Exception as exc:
-        usable, reason = False, f"{type(exc).__name__}: {exc}"
-    if usable:
-        c.ok("accessibility tree", f"available via {reason}")
+        return False, f"{type(exc).__name__}: {exc}"
+    return (True, f"available via {reason}") if usable else (False, reason)
+
+
+def _count_accessible_nodes(node) -> int:
+    return 1 + sum(_count_accessible_nodes(child) for child in node.children)
+
+
+def claim_sees_screen(c: Claim) -> None:
+    """It can see the screen — tree first, pixels when it must."""
+    tree_available, tree_detail = _accessibility_tree_evidence()
+    if tree_available:
+        c.ok("accessibility tree", tree_detail)
     else:
-        c.skip("accessibility tree", reason)
+        c.skip("accessibility tree", tree_detail)
 
     # A machine with no display cannot answer this question, and that is a SKIP,
     # not a failure: FAILED means "the feature ran and produced something wrong".

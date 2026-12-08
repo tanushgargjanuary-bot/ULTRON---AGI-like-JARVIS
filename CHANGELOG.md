@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Headless-safe audio import, 2026-12-04
+
+**What changed.** Removed the module-level `sounddevice` import from `main.py`. PortAudio now loads only inside the microphone and speaker stream operations. A subprocess regression test blocks all `sounddevice` imports and verifies that `import main` succeeds without audio hardware.
+
+**Why.** The Linux proof gate showed that importing `main.py` initialized PortAudio and failed when the hosted runner had no PulseAudio service. This prevented non-audio startup and made the `budgets` claim PARTIAL.
+
+**Boundary.** Real microphone/speaker operation still requires a working audio backend and remains an owner-machine check. Missing audio should fail when audio is requested, not while importing the application.
+### Linux AT-SPI accessibility adapter, 2026-12-04
+
+**What changed.** Added optional `core/ui_atspi.py` implementing the existing UI adapter contract. Native Linux UI control now selects AT-SPI when the Python binding and a live desktop/session are available. The adapter builds bounded semantic trees, retains native objects, redacts password controls, and invokes only exposed Action/EditableText interfaces. Browser DOM takes precedence when an existing page is injected. The keyboard fallback is no longer inferred from the mere presence of any adapter.
+
+**Checked.** Added mocked tests for availability, missing session bus, app/window selection, snapshots, password redaction, semantic actions, text entry, toggle state, stale references, role normalization and adapter selection. Hosted CI is pending on the current PR head; do not claim it verified until the Linux and Windows runs pass.
+
+**Not checked.** Real AT-SPI operation on Omarchy/Wayland, application-specific accessibility quality, and the owner machine's D-Bus/AT-SPI service.
+
+**To get it back.** Revert the feature commits on the branch.
 ### Meta-Tool Opportunity Radar — Phase 2
 
 - Added privacy-minimal mining of repeated planner tool sequences in the local knowledge store.

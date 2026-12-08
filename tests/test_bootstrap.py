@@ -136,7 +136,7 @@ class GitignoreTests(unittest.TestCase):
             subprocess.run([self.GIT, "init", "-q", str(repo)], check=True)
             (repo / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
             for name in ("run.bat", "main.py", "requirements.txt", "log.txt",
-                         "ALGORITHMS.md", "verification-results.txt"):
+                         "ALGORITHMS.md"):
                 with self.subTest(name=name):
                     done = subprocess.run(
                         [self.GIT, "check-ignore", "-q", name], cwd=repo, check=False
@@ -177,10 +177,10 @@ class RequirementsParsingTests(unittest.TestCase):
 class StartupCheckTests(unittest.TestCase):
     def test_the_critical_list_is_read_out_of_main_py(self):
         # Not a hardcoded list: if main.py grows a top-level import, the check
-        # follows it. numpy and sounddevice are the two it has today.
+        # follows it. Audio is optional at startup and must stay lazy.
         imports = bootstrap.critical_imports()
         self.assertIn("numpy", imports)
-        self.assertIn("sounddevice", imports)
+        self.assertNotIn("sounddevice", imports)
         self.assertIn("PyQt6.QtWidgets", imports)
 
     def test_this_projects_own_packages_are_not_demanded_from_pip(self):

@@ -11,7 +11,7 @@ module-by-module version of this; `docs/INDEX.md` lists every document.
 | 1 | **Host** | `main.py`, `ui.py` | what the user sees and says | contain logic the other layers own |
 | 2 | **Providers** | `providers/` | how a model is spoken to | know about tools or memory |
 | 3 | **Safety** | `core/policy.py`, `core/custom_gate.py`, `core/outcome.py`, `core/action_audit.py` | whether an act is allowed, and what proves it happened | be bypassed by any other layer |
-| 4 | **Capability** | `actions/`, `plugins/`, `core/bridges.py`, `core/webapi.py` | one tool, one job | decide its own risk tier |
+| 4 | **Capability** | `actions/`, `plugins/`, `core/bridges.py`, `core/webapi.py`, `core/ui_windows.py`, `core/ui_atspi.py`, `core/ui_browser.py` | one tool, one job | decide its own risk tier |
 | 5 | **Judgement** | `custom_jarvis/` | plan, verify, remember, decide, learn | act without the registry |
 | 6 | **State** | `memory/`, `custom_jarvis/settings.py`, `core/paths.py` | what survives a restart | hold a secret in a prompt |
 
