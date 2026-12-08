@@ -1,9 +1,9 @@
 ## Current continuation point — 2026-12-04
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
-**Prototype candidate:** `bfjc/capability-audit-baseline` (PR #79), inspected head `2fe64e29af9e981ef8c20c42c1e663ecccf55ac0`
-**Main audit baseline:** `main` at `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b`
-**Integration status:** PR #90 is squash-merged into the PR #79 feature branch. PR #79 remains open. No feature-branch work has been merged to `main`.
+**Repository:** `tanushgargjanuary-bot/Ultron-Jarvis`
+**Code merge commit:** `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (PR #76)
+**PR #76:** merged with a reversible merge commit.
+**Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
 
 ### Prototype v0 — current implementation
 

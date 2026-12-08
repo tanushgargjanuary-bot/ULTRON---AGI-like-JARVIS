@@ -48,7 +48,7 @@ This guide explains where code and project records belong. The current package l
 - `main.py` and `ui.py` are the established application entry points. The Windows launchers, installer, tests, and verification tools refer to these paths.
 - `run.bat` and `run.ps1` are the supported launchers. Do not add another launcher or move these files.
 - `AGENTS.md`, `WORKING-PHILOSOPHY.md`, `DECISIONS.md`, `ARCHITECTURE.md`, and `GATEKEEPERS.md` are prominent contributor and safety references; current instructions and links use their root paths.
-- `readme.md`, `LICENSE`, `setup.py`, and the requirements files are standard repository entry points.
+- `README.md`, `LICENSE`, `setup.py`, and the requirements files are standard repository entry points.
 - `ALGORITHMS.md`, `CUSTOM_ULTRON.md`, and `PUBLISH.md` remain as short pointers for old links; the first two also remain in the installer manifest. Their full guides live in `docs/reference/`.
 - `HANDOFF.md` and `log.txt` are project records. Keep the log append-only and update the handoff rather than creating competing status files.
 
@@ -64,7 +64,7 @@ The repository is being evolved as a modular monolith. See [Target System Archit
 
 ## Reading and verification path
 
-1. Start with [`readme.md`](../readme.md) for product and setup context.
+1. Start with [`README.md`](../README.md) for product and setup context.
 2. Read [`WORKING-PHILOSOPHY.md`](../WORKING-PHILOSOPHY.md), [`AGENTS.md`](../AGENTS.md), and [`DECISIONS.md`](../DECISIONS.md) before changing behavior.
 3. Use [`ARCHITECTURE.md`](../ARCHITECTURE.md) to choose the responsible layer and [`docs/MAP.md`](MAP.md) to locate modules and tests.
 4. Inspect the target module and its tests, then run the narrow regression suite before broader verification.

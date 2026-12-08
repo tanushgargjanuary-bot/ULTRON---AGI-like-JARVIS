@@ -37,6 +37,65 @@ reserve a clear scope in an existing issue or PR before editing. State the branc
 files. A solo change does not need a compulsory claim on issue #7. Never let two agents
 edit the same working branch at the same time without explicit coordination.
 
+## Repository Cleanliness Standard - every agent, every task
+
+Clean means: the next agent can trust `main`, find the evidence, and delete nothing to understand what happened. When instructions conflict, this order wins: owner's current request > `DECISIONS.md` > this file > `docs/AGENT_MAINTENANCE.md` > `.aes/manifest.yml` > dated snapshots (they expire; re-read live GitHub state).
+
+**Non-negotiables (never, in any task):**
+
+- Never commit a secret, credential, key or token. `config/api_keys.json` is the owner's and is git-ignored.
+- Never weaken, skip or delete a test, check or gate to make a run pass.
+- Never force-push, reset or amend a pushed branch of someone else's work.
+- Never delete a branch or tag without an exact-SHA `archive/*` tag, verified, plus owner approval. Closing a PR never deletes its branch.
+- Never push directly to `main` unless the owner explicitly authorized that exact change.
+- Never change a security setting (branch protection, required checks, workflow pins, rulesets, `.gitignore`) unless that change is the task and the owner approved it.
+- Never report "done" for work that is unpushed, unmerged or untested.
+
+**Deliberate exceptions - do not "tidy" these:**
+
+- `log.txt` is tracked on purpose (a test enforces it) as the build record.
+- `docs/MAP.md` is generated and committed on purpose; regenerate it with `python scripts/map.py --write`, never hand-edit it.
+- The merge method is merge commits per `DECISIONS.md`; do not switch to squash or rebase without an owner decision.
+- Python dependencies are ranges with ceilings in `requirements.txt` (see `DECISIONS.md`); do not pin or unpin casually.
+- `run.bat`, `run.ps1`, `collect-data.bat` and `collect-data.ps1` stay at the root; their tests pin them there.
+- `archive/*` tags are recovery tags, not releases. Do not move or delete them.
+
+**Definition of done:** merged through a PR (method per `DECISIONS.md`), or a direct `main` push only when the owner explicitly authorized that exact change; required checks green on the final head that includes current `main`; affected docs and handoff updated in the same PR; generated files regenerated; session handoff recorded; and no branch, PR or issue left behind without a stated next step. Work that fails this is "in progress", however good the code is.
+
+**Before editing:**
+
+- Read `docs/specifications/SYSTEM_OVERVIEW.md`, `docs/NEXT_CHECKPOINTS.md`, this file and `WORKING-PHILOSOPHY.md`; run `python scripts/agent_workspace.py`.
+- Check live state: `git status --short`, branch and SHA, remote refs, open PRs and issues touching your files. If another agent may touch the same area, claim it (branch + files) on the existing issue or PR first; never two agents on one branch at once.
+- One short-lived branch per piece of work, opened from current `main` and targeting `main`.
+
+**While working:**
+
+- Smallest change that proves the claim; write or update the test with it.
+- Commit only intentional files. No generated artifacts, caches, build output, local state or logs. If it is generated, regenerate it.
+- A dependency change updates the file that exists: `requirements.txt` or the relevant `Cargo.lock` (regenerated, never hand-edited). A new dependency needs owner approval.
+- Workflows: every `uses:` pinned to a full commit SHA with a `# vX.Y.Z` comment.
+- Update every document your change makes false. Say what you did not check; PARTIAL or SKIPPED is never "passed".
+
+**Before you finish (blocking checklist - if any box fails, stop; do not declare done):**
+
+- [ ] `git status --short` shows only intentional changes, and the full diff was reviewed.
+- [ ] Focused tests plus the fast gate run (`python scripts/fast_verify.py`). PR required checks are green on a head that includes current `main`; green on an old base does not count.
+- [ ] Documentation impact reviewed; the handoff is written (`HANDOFF.md`, `log.txt`, `docs/engineering/SESSION_LOG.md` per convention) and the session-handoff skill was followed.
+- [ ] The PR template is filled: evidence, rollback path, owner decisions still needed.
+- [ ] Branch hygiene: if merged, the branch is deleted (verify, do not assume); if not, the branch has a PR or a stated reason and next step.
+- [ ] No security setting was weakened.
+
+**Final report template (quote exact verdicts, never a summary):**
+
+```
+Changed: <files and why>
+Tested: <exact commands and verdicts, with run links>
+Not verified: <what you did not check and why>
+Branch/PR: <name, head SHA, PR number and state>
+```
+
+**Already enforced by automation (do not re-litigate in prose):** the fast gate runs the lint ratchet, `git diff --check` and the generated-map check; the required Linux and Windows checks run the full suite and the proof gate; `tests/test_dependency_policy.py` enforces SHA-pinned actions and Dependabot grouping; `tests/test_doc_references.py` checks that every path a living document names exists. Pre-commit handles whitespace, EOF and private-key checks - run it locally, since CI does not. The prose above covers only what automation cannot see: stale bases, orphan branches of closed PRs, doc truthfulness and honest evidence. If a violation recurs, add a check; do not add a paragraph.
+
 **CI policy.** Every branch push runs the fast offline gate in
 `.github/workflows/fast-checks.yml`. Pull requests to `main` and pushes to `main`
 also run the full Linux/Windows verification workflow. See
