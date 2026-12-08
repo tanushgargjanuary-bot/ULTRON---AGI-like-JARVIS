@@ -1,6 +1,6 @@
 # What Ultron could natively do that it does not yet
 
-Updated 2026-12-01. Feature work has resumed at the owner's request; this page remains a candidate menu, not an automatic commitment. This is an answer to "what native capabilities can we give
+Updated 2026-12-04. Feature work has resumed at the owner's request; this page remains a candidate menu, not an automatic commitment. This is an answer to "what native capabilities can we give
 Ultron", not a promise. Every row says what the capability is, what it would buy,
 what it costs, and what it risks. Rows marked **built** exist in this tree today.
 
@@ -75,6 +75,7 @@ privacy, and limitations.
 
 | Capability | What it is | What it buys | Cost | Risk |
 |---|---|---|---|---|
+| **AT-SPI2 accessibility adapter — built in PR #81** | Optional Linux accessibility-tree backend using the distribution's pyatspi binding and live AT-SPI session. Semantic actions only; no coordinate or keyboard injection. Run `python scripts/verify_atspi.py` for a read-only tree check; owner-machine Omarchy/Wayland proof remains required. | Native semantic control of Linux apps that expose AT-SPI | Optional distro binding and active accessibility session; app support varies | UI actions can activate controls; existing policy/confirmation gates apply; password values are redacted |
 | **`SendInput` with scan codes** | Keyboard/mouse at the driver level | Reliable input where `pyautogui`'s virtual keys get dropped by games and remote sessions | ctypes, ~80 lines | It can type anything anywhere — same gate as today |
 | **Job Objects + AppContainer** | Already the agreed isolation design | Running a sub-agent's app with no network, no file access beyond its folder | Sandbox profiling per app; some apps refuse to run inside | Approved design, unbuilt |
 | **Task Scheduler COM** | Native scheduled tasks | Reminders and digests that survive a reboot without Ultron running | Splitting behaviour between two schedulers | Duplicate scheduling if both fire |

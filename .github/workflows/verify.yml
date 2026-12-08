@@ -108,7 +108,6 @@ jobs:
           name: verification-linux
           path: |
             verification/
-            verification-results.txt
           if-no-files-found: warn
 
   windows:
@@ -182,7 +181,6 @@ jobs:
           name: verification-windows
           path: |
             verification/
-            verification-results.txt
             log.txt
           if-no-files-found: warn
   browser:

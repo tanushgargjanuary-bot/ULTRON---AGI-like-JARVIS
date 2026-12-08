@@ -5,52 +5,45 @@
 **PR #76:** merged with a reversible merge commit.
 **Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
 
-### Prototype v0 — current implementation
+### Active breadth-first work
 
-- Root `run.sh` is the only owner-approved Linux/Omarchy preview launcher exception. It delegates to the shared bootstrap, uses a private `.venv`, and does not install system packages or download runtimes.
-- Debian/Ubuntu and Arch/Omarchy compatibility diagnostics are read-only. Existing uv-managed Python 3.11–3.13 interpreters can be reused; system Python is not replaced.
-- Linux AT-SPI2 uses a bounded system-Python sidecar with request limits, timeouts, an environment allowlist and provider-secret exclusion.
-- JARVIS planning supports bounded registered-tool plans, non-mutating preview, workspace confinement, per-action approval and separately approved checkpoint persistence.
-- Lazy audio initialization keeps text/UI startup independent of PortAudio.
-- Deterministic model-to-tool proof validates exact arguments, performs a scoped file action, reads back the effect and checks the tool-result round trip. Provider switching exercises the real post-transcription route and persistence.
-- PR #88 and PR #90 are integrated into this candidate. PR #85 and #87 were superseded after their changes were ported. All 13 PR #79 inline review threads are resolved; several are now outdated.
+- [PR #79 — capability matrix and system telemetry](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/79) is a draft. Feature code passed full Linux/Windows CI on head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78`: 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations per OS. A docs-only follow-up is being rechecked.
+- [PR #81 — Linux AT-SPI adapter](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/81) is a draft. Fast regressions passed; the first full Linux run exposed a shared fake-registry test leak and static-debt growth. Both were fixed; fresh CI is pending.
+- [PR #83 — headless-safe audio import](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/83) is a draft. `sounddevice` now loads only when audio streams open. A subprocess test blocks audio imports while importing `main`; CI is pending.
+- [Issue #80](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/80) tracks AT-SPI. [Issue #82](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/issues/82) tracks lazy audio initialization.
+- [PR #78 — meta-tool opportunity radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78) remains open and unmerged. Its explicit owner-approval gate still applies.
 
-### Exact-head hosted verification
+### Highest-priority proof gaps
 
-Candidate head `2fe64e29af9e981ef8c20c42c1e663ecccf55ac0`, full workflow [47323081730](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47323081730):
+- Linux startup import failed on audited `main` because PortAudio could not connect to PulseAudio. PR #83 fixes the import boundary; hosted verification is pending.
+- Browser proof is skipped because Playwright and browser engines are absent.
+- Camera proof is skipped because OpenCV is absent; keep it optional and consent-gated.
+- Real-model quality, tool choice and voice-based provider switching require a `--live` run with owner credentials and voice hardware.
+- Microphone/speaker/camera, actual screen capture, UI legibility and interactive desktop behavior still require owner-machine proof.
+- Linux `sees_screen`, `focus_safe`, `console` and `whatsapp` proof remains platform-specific. PR #81 adds the AT-SPI base but does not yet prove these end-to-end.
 
-- Fast offline gates: **passed** ([47323081807](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47323081807), [47323072815](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47323072815)).
-- Linux full suite and instrument job: **passed**. Linux proof gate: **27/37 PROVEN**, 10 PARTIAL.
-- Windows full suite: **failed**. 1,622 tests ran; exactly three Linux shell-diagnostic tests failed because their Bash script/path assumptions do not hold in the Windows runner. The 1,000 offline stress scenarios passed.
-- Dedicated Linux and Windows Chromium jobs: **passed**. Each requires the browser claim to be PROVEN against a local fixture.
-- Reviewdog / Ruff: **passed**. Ruff's informational check is neutral with 35 findings.
-- CodeFactor: **failed**, reporting 1 major and 3 minor findings; exact findings still require triage.
-- CodeRabbit's latest review was skipped because manual review is required for this OSS repository. Kilo review could not start because the account has insufficient credits.
-- The Windows proof gate did not run after the regression suite failed. Do not reuse the older 31/37 Windows result as evidence for this head.
+### Evidence boundaries
 
-This is not yet a full green candidate. The prior 60/74 hosted figure belongs to an earlier head and is historical, not current-head evidence.
+- Hosted PARTIAL/SKIPPED results are not passes. Owner-machine audio, camera, live providers, display and interactive desktop checks remain open under [issue #6](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS).
+- No local checkout was mounted in this session. No local tests or owner-machine checks were run.
 
-### Completion target
+**Next actions**
+1. Verify PR #79's docs-only rerun; keep the PR draft pending owner review and explicit approval.
+2. Verify PR #81's fresh fast, Linux, Windows and Reviewdog checks; then run `python scripts/verify_atspi.py` on Omarchy.
+3. Verify PR #83's Linux/Windows no-audio import regression and confirm real audio behavior remains intact when available.
+4. Enable Playwright/browser-engine verification in CI and exercise the browser tool.
+5. Add the optional OpenCV camera dependency and preserve consent gates.
+6. Complete Linux AT-SPI, focus-safety and WhatsApp integration.
+7. Schedule owner `--live` model/voice/hardware proof; measure budgets and UI legibility on the actual machine.
 
-Use the 37 proof-gate claims on each of two operating systems as the measurable prototype acceptance surface: **74 OS-specific claims**. The 90% milestone means at least **67/74 claims PROVEN on the same current candidate**, with dedicated browser evidence counted once per OS. This is a proof-coverage target, not a claim that all product scope or owner hardware is complete. Never turn PARTIAL, SKIPPED, simulated hardware or stale-head evidence into PROVEN.
+---
 
-### Highest-priority next actions
+**Historical checkpoint archive — 2026-11-29**
+**Main commit inspected:** `51990d545e27354cea134a50d89f83f7f1f60b27`
+**Permanent integration branch:** `main`
+**Important:** this is a dated snapshot. Re-read live branches, PRs, protection and Actions before acting.
 
-1. Keep Linux shell diagnostics in Linux CI and skip those tests on Windows; rerun the exact-head Windows suite and proof gate.
-2. Triage the four CodeFactor findings from its report; fix verified defects, not cosmetic warnings. Re-run the fast, Linux, Windows and browser workflows.
-3. Inspect every remaining PARTIAL proof claim and implement only claims that can be proven honestly on hosted runners. Keep real hardware and owner-session evidence separate.
-4. On Omarchy, run `bash ./run.sh --skip-browsers`, then `python scripts/verify_atspi.py` against a real GTK application. Verify semantic roles, control invocation and rejection of hidden/disabled targets.
-5. Prove microphone, speaker and camera behavior with real devices; test device-loss recovery and consent/stop behavior.
-6. Run a configured live provider through answer quality and tool-selection tests, then acceptance-test one complete text/voice → preview → approval → execution → read-back → response workflow.
-7. Review the final complete diff and governance state before any promotion to `main`.
-
-**Owner-only evidence still required:** Omarchy/Wayland AT-SPI, physical microphone/speaker/camera, visible desktop/browser behavior, owner DPI/display legibility and configured live-provider quality.
-
-**Separate workstream:** PR #78 meta-tool opportunity radar remains separate and is not included in this candidate or the 74-claim completion metric.
-
-## Historical health notes — superseded by the 2026-12-04 snapshot
-
-The notes below are retained for continuity. Use the current continuation point above for the active branch, CI status, proof counts and next actions.
+## Current health
 
 The main commit inspected above passed all four relevant hosted checks:
 

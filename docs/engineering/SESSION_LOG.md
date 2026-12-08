@@ -1659,6 +1659,30 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 **Next.** Verify post-merge main checks, complete the handoff documentation PR, then build the Meta-Tool Opportunity Radar as a separate feature.
 
 
+## 2026-12-04 — headless-safe audio imports
+
+**Found.** The hosted Linux proof gate could not import `main.py` without PulseAudio because the module imported `sounddevice` at top level. The application should not require a microphone or speaker merely to import its non-audio features.
+
+**Built.** Moved `sounddevice` imports into the actual microphone and speaker stream methods. Removed the fake sounddevice stub from the routing-runtime test and added a subprocess regression that blocks all sounddevice imports while importing `main`. Opened issue #82 and draft PR #83.
+
+**Not proven.** Hosted CI is pending. Real microphone and speaker operation remains owner-machine proof.
+## 2026-12-04 — native Linux accessibility
+
+**Asked for.** Continue breadth-first construction of the remaining JARVIS capabilities.
+
+**Found.** The generic UI ladder mentioned AT-SPI, but `actions/ui_control.py` had no native Linux adapter. Linux native applications therefore had no semantic accessibility-tree route.
+
+**Built.** Added optional `core/ui_atspi.py`, integrated it into native adapter selection, added AT-SPI role normalization, made browser DOM take precedence when an existing page is injected, and corrected keyboard-fallback detection so AT-SPI does not imply keyboard injection. Password controls are redacted; only published semantic actions are invoked. Added mocked adapter and integration-selection tests. Opened issue #80 and draft PR #81.
+
+**Checked.** CI is pending on the current branch head. No local checkout or owner-machine Omarchy/Wayland session was available.
+
+**Left.** Pass Linux/Windows hosted checks, then test on the owner's actual desktop session and fix app-specific accessibility gaps. Do not claim native Linux UI control is proven until that test occurs.
+
+
+**Owner diagnostic.** Added `python scripts/verify_atspi.py`. It checks binding/session availability, snapshots the active accessible window, and reports only aggregate role/control counts. It does not perform actions or print names/text values. The owner can run it after the PR is reviewed and the optional Linux binding/session service is installed.
+
+
+**Proof integration.** Updated `scripts/proof_gate.py` so `sees_screen` checks an actual AT-SPI accessibility-tree snapshot on Linux, while retaining Windows UI Automation on Windows. Added tests for Linux AT-SPI success and missing-session skip. This does not make screen pixels or owner-machine interaction proven on a headless runner.
 ## 2026-12-04 — breadth-first capability baseline
 
 **Asked for.** Start building ULTRON breadth-first: establish what already exists, touch remaining capabilities in functional slices, then harden.
