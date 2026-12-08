@@ -36,7 +36,7 @@ DATA = [
     "memory",
     "sidecar",
     "requirements.txt",
-    "readme.md",
+    "README.md",
     "LICENSE",
 ]
 
