@@ -71,6 +71,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # The runner image carries Rust (Cargo, Rustc, Rustup). No cache anywhere in this file, on purpose: the point is what
       # a fresh machine does with the code today.
