@@ -51,8 +51,7 @@ impl AuthorityConfig {
         let schema_store = SchemaStore::default();
         let synth_path = dir.join("synthesize.toml");
         let synthesize =
-            SynthesizeTable::load(&synth_path, &schema_store)
-                .map_err(ConfigError::Synthesize)?;
+            SynthesizeTable::load(&synth_path, &schema_store).map_err(ConfigError::Synthesize)?;
 
         let ops_path = dir.join("ops.toml");
         let ops = if ops_path.exists() {
@@ -64,7 +63,11 @@ impl AuthorityConfig {
             OpRegistry::default()
         };
 
-        Ok(Self { synthesize, ops, schema_store })
+        Ok(Self {
+            synthesize,
+            ops,
+            schema_store,
+        })
     }
 }
 
@@ -98,5 +101,5 @@ impl OpRegistryConfig {
     }
 }
 
-use std::collections::HashMap;
 use serde::Deserialize;
+use std::collections::HashMap;

@@ -8,14 +8,12 @@ pub mod sandbox;
 pub mod spawn;
 pub mod subreaper;
 
+pub use heartbeat::{HeartbeatConfig, HeartbeatMonitor, HeartbeatState, Termination, UNRESPONSIVE};
+pub use oom::{OomError, OomGuard, OomVerdict, Rss};
 pub use policy::{
     DagFailure, RestartPolicy, RestartSupervisor, SupervisorConfig, SupervisorError,
     WorkerDefinition,
 };
-pub use heartbeat::{
-    HeartbeatConfig, HeartbeatMonitor, HeartbeatState, Termination, UNRESPONSIVE,
-};
-pub use oom::{OomError, OomGuard, OomVerdict, Rss};
 pub use reaper::{ExitReason, Reaper, ReaperStats, WorkerEntry, WorkerRegistry};
 pub use sandbox::{SandboxConfig, SandboxError, WorkerClass, WorkerRules};
 pub use spawn::{SpawnError, WorkerHandle, WorkerSpec};

@@ -1,8 +1,8 @@
+use crate::provenance::Provenance;
 use cedar_policy::{
     Authorizer, Context, Decision, Effect, Entities, Entity, EntityId, EntityTypeName, EntityUid,
-    PolicySet, Request, RestrictedExpression, Response,
+    PolicySet, Request, Response, RestrictedExpression,
 };
-use crate::provenance::Provenance;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -53,7 +53,10 @@ impl PolicyEngine {
         for entry in fs::read_dir(directory).map_err(PolicyError::Io)? {
             let entry = entry.map_err(PolicyError::Io)?;
             let path = entry.path();
-            if path.extension().is_some_and(|extension| extension == "cedar") {
+            if path
+                .extension()
+                .is_some_and(|extension| extension == "cedar")
+            {
                 let name = path
                     .file_name()
                     .and_then(|name| name.to_str())
@@ -270,7 +273,8 @@ mod tests {
             "a user-typed read under /home/ was denied; the bundle is over-restrictive"
         );
 
-        let attributes = crate::provenance::file_attributes("/home/tester/.ssh/id_ed25519").unwrap();
+        let attributes =
+            crate::provenance::file_attributes("/home/tester/.ssh/id_ed25519").unwrap();
         let denied = ProvenanceGate::evaluate(
             &engine,
             Provenance::AppRendered,
@@ -298,10 +302,20 @@ mod tests {
             "/home/t/.gnupg/private-keys-v1.d/x.key",
             "file:///home/t/.ssh/id_rsa",
         ] {
-            assert!(is_credential_string(path), "{path} must classify as a credential path");
+            assert!(
+                is_credential_string(path),
+                "{path} must classify as a credential path"
+            );
         }
-        for path in ["/home/t/notes.txt", "/home/t/ssh-notes.md", "/etc/os-release"] {
-            assert!(!is_credential_string(path), "{path} must not classify as a credential path");
+        for path in [
+            "/home/t/notes.txt",
+            "/home/t/ssh-notes.md",
+            "/etc/os-release",
+        ] {
+            assert!(
+                !is_credential_string(path),
+                "{path} must not classify as a credential path"
+            );
         }
     }
 }

@@ -129,7 +129,10 @@ fn a_successful_effect_reports_the_observed_state_as_the_post_hash() {
     assert_eq!(result.outcome, EffectOutcome::Allowed);
     assert_eq!(result.outcome.events_outcome(), "ALLOWED");
     assert_eq!(result.actual_post, Some(result.committed_post));
-    assert!(!result.is_retryable(), "a successful node must not be retried");
+    assert!(
+        !result.is_retryable(),
+        "a successful node must not be retried"
+    );
 }
 
 #[test]

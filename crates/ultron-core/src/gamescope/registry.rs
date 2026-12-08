@@ -64,12 +64,21 @@ impl GamescopeSpec {
 pub enum GamescopeLaunchError {
     /// Two launches for the same app are not allowed to share an instance: the second would
     /// inherit the first's pointer and the first's security state.
-    AlreadyRunning { app: String, instance_id: String },
+    AlreadyRunning {
+        app: String,
+        instance_id: String,
+    },
     /// The instance never reported ready within [`READY_TIMEOUT_NS`].
-    ReadyTimeout { instance_id: String, waited_ns: u64 },
+    ReadyTimeout {
+        instance_id: String,
+        waited_ns: u64,
+    },
     InvalidSpec(String),
     /// Gamescope exited before becoming ready.
-    Exited { instance_id: String, status: i32 },
+    Exited {
+        instance_id: String,
+        status: i32,
+    },
 }
 
 impl std::fmt::Display for GamescopeLaunchError {
@@ -128,7 +137,10 @@ impl GamescopeRegistry {
     /// Returns an error rather than reusing an existing instance: gate 4's "two Gamescopes"
     /// is only true if a second launch for a *different* app gets a second instance, and a
     /// second launch for the *same* app must not silently share one.
-    pub fn launch(&mut self, spec: &GamescopeSpec) -> Result<GamescopeInstance, GamescopeLaunchError> {
+    pub fn launch(
+        &mut self,
+        spec: &GamescopeSpec,
+    ) -> Result<GamescopeInstance, GamescopeLaunchError> {
         spec.validate()?;
         if let Some(existing) = self.instances.get(&spec.app) {
             return Err(GamescopeLaunchError::AlreadyRunning {
@@ -279,11 +291,9 @@ mod tests {
         let mut registry = GamescopeRegistry::new();
         let instance = registry.launch(&spec("slack")).expect("launch");
         assert!(GamescopeRegistry::assert_ready(&instance, Duration::from_millis(100)).is_ok());
-        let error = GamescopeRegistry::assert_ready(
-            &instance,
-            Duration::from_nanos(READY_TIMEOUT_NS + 1),
-        )
-        .expect_err("over budget must fail");
+        let error =
+            GamescopeRegistry::assert_ready(&instance, Duration::from_nanos(READY_TIMEOUT_NS + 1))
+                .expect_err("over budget must fail");
         assert!(matches!(error, GamescopeLaunchError::ReadyTimeout { .. }));
     }
 

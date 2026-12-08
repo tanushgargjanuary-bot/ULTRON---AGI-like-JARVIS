@@ -65,12 +65,17 @@ impl Rss {
 pub enum OomError {
     /// The process is gone. Not an error condition for the guard: it means somebody else
     /// already handled it.
-    Gone { pid: u32 },
+    Gone {
+        pid: u32,
+    },
     Io(io::Error),
     /// `/proc/<pid>/status` was readable but had no `VmRSS` line, or a malformed one.
     /// Reported rather than treated as zero: a zero reading would look like "under budget"
     /// and silently disable the guard for that worker.
-    Unreadable { pid: u32, reason: String },
+    Unreadable {
+        pid: u32,
+        reason: String,
+    },
 }
 
 impl std::fmt::Display for OomError {
@@ -149,13 +154,21 @@ pub struct OomGuard {
 /// What the guard decided.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OomVerdict {
-    Under { rss_mb: u64, threshold_mb: u64 },
+    Under {
+        rss_mb: u64,
+        threshold_mb: u64,
+    },
     /// Over budget. The caller must record `ExitReason::OutOfMemory` **before** killing, so
     /// the death is attributed to OOM rather than to a crash.
-    Over { rss_mb: u64, threshold_mb: u64 },
+    Over {
+        rss_mb: u64,
+        threshold_mb: u64,
+    },
     /// Could not read the pid. The caller should decide whether that means the worker is
     /// gone (usually) or the guard is blind (rarely).
-    Unreadable { reason: String },
+    Unreadable {
+        reason: String,
+    },
     Gone,
 }
 
@@ -237,6 +250,9 @@ mod tests {
     #[test]
     fn a_garbage_pid_is_reported_gone_not_crashing() {
         // Pid 0 is never a real /proc entry.
-        assert!(matches!(read_rss(0), Err(OomError::Gone { .. }) | Err(OomError::Io(_))));
+        assert!(matches!(
+            read_rss(0),
+            Err(OomError::Gone { .. }) | Err(OomError::Io(_))
+        ));
     }
 }

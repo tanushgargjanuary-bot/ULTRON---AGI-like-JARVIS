@@ -68,8 +68,7 @@ impl Ring {
 
         mmap[HEAD_OFFSET..HEAD_OFFSET + 8].fill(0);
         mmap[TAIL_OFFSET..TAIL_OFFSET + 8].fill(0);
-        mmap[CAPACITY_OFFSET..CAPACITY_OFFSET + 8]
-            .copy_from_slice(&capacity_bytes.to_le_bytes());
+        mmap[CAPACITY_OFFSET..CAPACITY_OFFSET + 8].copy_from_slice(&capacity_bytes.to_le_bytes());
         mmap[PRODUCER_PID_OFFSET..PRODUCER_PID_OFFSET + 4].copy_from_slice(&0u32.to_le_bytes());
         mmap[CONSUMER_PID_OFFSET..CONSUMER_PID_OFFSET + 4].copy_from_slice(&0u32.to_le_bytes());
         mmap[EPOCH_OFFSET..EPOCH_OFFSET + 8].fill(0);
@@ -157,14 +156,12 @@ impl Ring {
     }
 
     pub fn set_producer_pid(&mut self, pid: u32) -> io::Result<()> {
-        self.mmap[PRODUCER_PID_OFFSET..PRODUCER_PID_OFFSET + 4]
-            .copy_from_slice(&pid.to_le_bytes());
+        self.mmap[PRODUCER_PID_OFFSET..PRODUCER_PID_OFFSET + 4].copy_from_slice(&pid.to_le_bytes());
         self.mmap.flush()
     }
 
     pub fn set_consumer_pid(&mut self, pid: u32) -> io::Result<()> {
-        self.mmap[CONSUMER_PID_OFFSET..CONSUMER_PID_OFFSET + 4]
-            .copy_from_slice(&pid.to_le_bytes());
+        self.mmap[CONSUMER_PID_OFFSET..CONSUMER_PID_OFFSET + 4].copy_from_slice(&pid.to_le_bytes());
         self.mmap.flush()
     }
 
@@ -218,11 +215,7 @@ impl Ring {
         }
     }
 
-    pub fn try_push(
-        &mut self,
-        frame_type: FrameType,
-        payload: &[u8],
-    ) -> Result<(), RingError> {
+    pub fn try_push(&mut self, frame_type: FrameType, payload: &[u8]) -> Result<(), RingError> {
         let frame_size = FRAME_PREFIX_SIZE
             .checked_add(payload.len())
             .ok_or(RingError::FrameTooLong)?;
@@ -242,7 +235,8 @@ impl Ring {
         prefix[4] = frame_type as u8;
         self.copy_to_ring(head, &prefix);
         self.copy_to_ring(head + FRAME_PREFIX_SIZE as u64, payload);
-        self.head().store(head + frame_size as u64, Ordering::Release);
+        self.head()
+            .store(head + frame_size as u64, Ordering::Release);
         Ok(())
     }
 
@@ -250,11 +244,9 @@ impl Ring {
         if encoded.len() < FRAME_PREFIX_SIZE {
             return Err(RingError::TornWrite);
         }
-        let payload_len = u32::from_le_bytes(
-            encoded[0..4]
-                .try_into()
-                .map_err(|_| RingError::TornWrite)?,
-        ) as usize;
+        let payload_len =
+            u32::from_le_bytes(encoded[0..4].try_into().map_err(|_| RingError::TornWrite)?)
+                as usize;
         let frame_size = FRAME_PREFIX_SIZE
             .checked_add(payload_len)
             .ok_or(RingError::FrameTooLong)?;
@@ -264,8 +256,8 @@ impl Ring {
         if encoded.len() != frame_size {
             return Err(RingError::TornWrite);
         }
-        let frame_type = FrameType::from_u8(encoded[4])
-            .ok_or(RingError::InvalidFrameType(encoded[4]))?;
+        let frame_type =
+            FrameType::from_u8(encoded[4]).ok_or(RingError::InvalidFrameType(encoded[4]))?;
         self.try_push(frame_type, &encoded[5..])
     }
 
@@ -281,13 +273,10 @@ impl Ring {
 
         let mut prefix = [0u8; FRAME_PREFIX_SIZE];
         self.copy_from_ring(tail, &mut prefix);
-        let payload_len = u32::from_le_bytes(
-            prefix[0..4]
-                .try_into()
-                .map_err(|_| RingError::TornWrite)?,
-        ) as usize;
-        let frame_type = FrameType::from_u8(prefix[4])
-            .ok_or(RingError::InvalidFrameType(prefix[4]))?;
+        let payload_len =
+            u32::from_le_bytes(prefix[0..4].try_into().map_err(|_| RingError::TornWrite)?) as usize;
+        let frame_type =
+            FrameType::from_u8(prefix[4]).ok_or(RingError::InvalidFrameType(prefix[4]))?;
         let frame_size = FRAME_PREFIX_SIZE
             .checked_add(payload_len)
             .ok_or(RingError::TornWrite)?;
@@ -302,7 +291,8 @@ impl Ring {
             tail + FRAME_PREFIX_SIZE as u64,
             &mut payload_dst[..copied_len],
         );
-        self.tail().store(tail + frame_size as u64, Ordering::Release);
+        self.tail()
+            .store(tail + frame_size as u64, Ordering::Release);
         Ok(Some((frame_type, payload_len)))
     }
 
@@ -315,11 +305,9 @@ impl Ring {
             } else {
                 let mut prefix = [0u8; FRAME_PREFIX_SIZE];
                 self.copy_from_ring(tail, &mut prefix);
-                let payload_len = u32::from_le_bytes(
-                    prefix[0..4]
-                        .try_into()
-                        .map_err(|_| RingError::TornWrite)?,
-                ) as usize;
+                let payload_len =
+                    u32::from_le_bytes(prefix[0..4].try_into().map_err(|_| RingError::TornWrite)?)
+                        as usize;
                 let frame_size = FRAME_PREFIX_SIZE
                     .checked_add(payload_len)
                     .ok_or(RingError::TornWrite)?;
@@ -329,8 +317,7 @@ impl Ring {
                 if head.wrapping_sub(tail) < frame_size as u64 {
                     return Err(RingError::TornWrite);
                 }
-                FrameType::from_u8(prefix[4])
-                    .ok_or(RingError::InvalidFrameType(prefix[4]))?;
+                FrameType::from_u8(prefix[4]).ok_or(RingError::InvalidFrameType(prefix[4]))?;
                 (payload_len, false)
             }
         };
@@ -432,10 +419,7 @@ mod adversarial_ring {
                             );
                         }
                         Err(RingError::Full) => {
-                            while matches!(
-                                ring.try_pop_into(&mut [0u8; 256]),
-                                Ok(Some(_))
-                            ) {
+                            while matches!(ring.try_pop_into(&mut [0u8; 256]), Ok(Some(_))) {
                                 assert!(
                                     ring.head_value() <= ring.tail_value() + RING_CAPACITY,
                                     "head/tail invariant violated during drain"
@@ -487,10 +471,7 @@ mod adversarial_ring {
         }
 
         // Drain everything.
-        while matches!(
-            ring.try_pop_into(&mut [0u8; 256]),
-            Ok(Some(_))
-        ) {
+        while matches!(ring.try_pop_into(&mut [0u8; 256]), Ok(Some(_))) {
             assert!(
                 ring.head_value() <= ring.tail_value() + RING_CAPACITY,
                 "head/tail invariant violated during final drain"
@@ -539,8 +520,16 @@ mod adversarial_ring {
             "4 GiB payload claim must be rejected"
         );
 
-        assert_eq!(ring.head_value(), 0, "head must not advance on rejected write");
-        assert_eq!(ring.tail_value(), 0, "tail must not advance on rejected write");
+        assert_eq!(
+            ring.head_value(),
+            0,
+            "head must not advance on rejected write"
+        );
+        assert_eq!(
+            ring.tail_value(),
+            0,
+            "tail must not advance on rejected write"
+        );
 
         let _ = std::fs::remove_file(path);
     }
@@ -575,4 +564,5 @@ mod adversarial_ring {
         }
 
         let _ = std::fs::remove_file(path);
-    }}
+    }
+}

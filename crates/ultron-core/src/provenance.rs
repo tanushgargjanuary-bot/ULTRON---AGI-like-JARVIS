@@ -256,7 +256,8 @@ impl ProvenanceGate {
             .and_then(|expression| expression.as_ref().as_string().map(|s| s.to_string()))
             .unwrap_or_else(|| resource_id.to_owned());
         let context = crate::policy::resource_context(provenance, &path)?;
-        let response = engine.authorize(action, resource_id, resource_attributes.clone(), context)?;
+        let response =
+            engine.authorize(action, resource_id, resource_attributes.clone(), context)?;
         if response.decision() == Decision::Allow {
             return Ok(GateDecision::Allow);
         }
@@ -323,9 +324,7 @@ impl ProvenanceGate {
     /// URI's path component only, so a *host* or *query* that happens to contain ".ssh"
     /// does not trip the credential rule.
     fn resource_id_is_credential(resource_id: &str) -> bool {
-        let path = resource_id
-            .strip_prefix("file://")
-            .unwrap_or(resource_id);
+        let path = resource_id.strip_prefix("file://").unwrap_or(resource_id);
         path.contains(".ssh") || path.contains(".gnupg")
     }
 }

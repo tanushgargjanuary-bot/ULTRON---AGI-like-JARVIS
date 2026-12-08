@@ -6,8 +6,7 @@ use ultron_proto::ultron::v1::{
 };
 
 fn vectors_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../tests/phase1/canonical_vectors")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/phase1/canonical_vectors")
 }
 
 fn vector(name: &str) -> UltronToolCall {
@@ -73,7 +72,11 @@ fn roundtrip_vectors_match_shared_bytes() {
         let encoded = vector(name).encode_to_vec();
         assert_eq!(encoded, expected, "Rust serialization differs for {name}");
         let decoded = UltronToolCall::decode(expected.as_slice()).unwrap();
-        assert_eq!(decoded.encode_to_vec(), expected, "decode/encode differs for {name}");
+        assert_eq!(
+            decoded.encode_to_vec(),
+            expected,
+            "decode/encode differs for {name}"
+        );
     }
 }
 

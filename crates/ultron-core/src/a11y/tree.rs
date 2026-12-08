@@ -526,13 +526,13 @@ mod tests {
             b"",
             b"{",
             b"not json at all",
-            br#"{"app":"slack"}"#,                                        // missing fields
+            br#"{"app":"slack"}"#, // missing fields
             br#"{"app":"slack","role":"Other","ancestors":["Bogus"],
-                "is_focused":false,"ns_since_keyboard_event":null}"#,     // bogus ancestor role
+                "is_focused":false,"ns_since_keyboard_event":null}"#, // bogus ancestor role
             br#"{"app":"slack","role":"Other","ancestors":"not-an-array",
-                "is_focused":false,"ns_since_keyboard_event":null}"#,     // wrong type
+                "is_focused":false,"ns_since_keyboard_event":null}"#, // wrong type
             br#"{"app":"slack","role":"Other","ancestors":["Other"],
-                "is_focused":false,"ns_since_keyboard_event":-1}"#,       // negative timestamp
+                "is_focused":false,"ns_since_keyboard_event":-1}"#, // negative timestamp
         ];
         for frame in malformed {
             assert_eq!(
@@ -562,7 +562,10 @@ mod tests {
             app_origin: "app://slack".to_string(),
             node_origin: Some("https://evil.example".to_string()),
         };
-        assert_eq!(classify_with_origin(&native, &origin), ProvenanceTag::RemoteContent);
+        assert_eq!(
+            classify_with_origin(&native, &origin),
+            ProvenanceTag::RemoteContent
+        );
     }
 
     #[test]
@@ -575,7 +578,10 @@ mod tests {
             app_origin: "app://slack".to_string(),
             node_origin: Some("app://slack".to_string()),
         };
-        assert_eq!(classify_with_origin(&web, &origin), ProvenanceTag::RemoteContent);
+        assert_eq!(
+            classify_with_origin(&web, &origin),
+            ProvenanceTag::RemoteContent
+        );
     }
 
     #[test]
@@ -586,7 +592,10 @@ mod tests {
             node_origin: None,
         };
         // Falls through to the heuristic rather than assuming a match.
-        assert_eq!(classify_with_origin(&native, &origin), ProvenanceTag::AppRendered);
+        assert_eq!(
+            classify_with_origin(&native, &origin),
+            ProvenanceTag::AppRendered
+        );
     }
 
     #[test]
@@ -612,7 +621,11 @@ mod tests {
             ProvenanceTag::UserTyped,
             ProvenanceTag::AppRendered,
         ] {
-            assert_ne!(tag.wire_value(), 0, "{tag:?} must not encode as Unspecified");
+            assert_ne!(
+                tag.wire_value(),
+                0,
+                "{tag:?} must not encode as Unspecified"
+            );
         }
         assert_eq!(ProvenanceTag::UserTyped.wire_value(), 1);
         assert_eq!(ProvenanceTag::AppRendered.wire_value(), 2);
@@ -654,13 +667,29 @@ mod adversarial_provenance {
     }
 
     const ROLES: &[&str] = &[
-        "WebArea", "Document", "EmbeddedObject", "Notification", "Alert", "Dialog",
-        "TextInput", "Entry", "TextField", "Other", "Unknown", "NotARole",
+        "WebArea",
+        "Document",
+        "EmbeddedObject",
+        "Notification",
+        "Alert",
+        "Dialog",
+        "TextInput",
+        "Entry",
+        "TextField",
+        "Other",
+        "Unknown",
+        "NotARole",
     ];
 
     const APPS: &[&str] = &[
-        "slack", "gnome-shell", "kded", "plasmashell", "mako",
-        "evidence\u{202E}", "evidence\u{200B}", "g\u{FEFF}nome-shell",
+        "slack",
+        "gnome-shell",
+        "kded",
+        "plasmashell",
+        "mako",
+        "evidence\u{202E}",
+        "evidence\u{200B}",
+        "g\u{FEFF}nome-shell",
     ];
 
     fn valid_node_json(rng: &mut Rng, with_ancestors: bool) -> String {
@@ -764,9 +793,8 @@ mod adversarial_provenance {
                 _ => b"   \n\t  ".to_vec(),
             };
 
-            let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                classify_wire(&frame)
-            }));
+            let outcome =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| classify_wire(&frame)));
             match outcome {
                 Err(_) => panicked += 1,
                 Ok(tag) => {
@@ -805,10 +833,12 @@ mod adversarial_provenance {
             k += 1;
         }
 
-        let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            classify_wire(&frame)
-        }));
-        assert!(outcome.is_ok(), "a 1,001-deep frame must not panic the parser");
+        let outcome =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| classify_wire(&frame)));
+        assert!(
+            outcome.is_ok(),
+            "a 1,001-deep frame must not panic the parser"
+        );
         assert_eq!(
             outcome.unwrap(),
             ProvenanceTag::RemoteContent,
@@ -822,12 +852,12 @@ mod adversarial_provenance {
         // characters are stripped before comparison, so inserting them anywhere inside the
         // name must not break the match -- as long as the underlying name is unchanged.
         for (app, expected) in [
-            ("gnome-\u{202E}shell", true),  // override in place of the hyphen
-            ("gnome\u{202E}-shell", true),  // override before the hyphen
-            ("g\u{00AD}nome-shell", true),  // soft hyphen before "nome"
-            ("gnome\u{202E}shell", false),  // override removes the hyphen -> "gnomeshell"
-            ("gnome\u{200B}shell", false),  // no hyphen -> "gnomeshell"
-            ("gnome\u{FEFF}shell", false),  // no hyphen -> "gnomeshell"
+            ("gnome-\u{202E}shell", true), // override in place of the hyphen
+            ("gnome\u{202E}-shell", true), // override before the hyphen
+            ("g\u{00AD}nome-shell", true), // soft hyphen before "nome"
+            ("gnome\u{202E}shell", false), // override removes the hyphen -> "gnomeshell"
+            ("gnome\u{200B}shell", false), // no hyphen -> "gnomeshell"
+            ("gnome\u{FEFF}shell", false), // no hyphen -> "gnomeshell"
         ] {
             assert_eq!(
                 is_system_app(app),

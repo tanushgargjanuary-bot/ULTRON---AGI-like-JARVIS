@@ -32,11 +32,13 @@ pub fn apply(connection: &Connection) -> Result<(), MemoryError> {
     connection
         .execute_batch("BEGIN IMMEDIATE;")
         .map_err(crate::storage_error)?;
-    let result = connection.execute_batch(INITIAL_SCHEMA).and_then(|()| {
-        connection.pragma_update(None, "user_version", SCHEMA_VERSION)
-    });
+    let result = connection
+        .execute_batch(INITIAL_SCHEMA)
+        .and_then(|()| connection.pragma_update(None, "user_version", SCHEMA_VERSION));
     match result {
-        Ok(()) => connection.execute_batch("COMMIT;").map_err(crate::storage_error),
+        Ok(()) => connection
+            .execute_batch("COMMIT;")
+            .map_err(crate::storage_error),
         Err(error) => {
             let _ = connection.execute_batch("ROLLBACK;");
             Err(crate::storage_error(error))

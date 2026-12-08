@@ -270,7 +270,10 @@ pub fn compact_into(connection: &Connection, target: &Path) -> Result<PathBuf, M
     // `VACUUM INTO` refuses a path that already exists, which is why the removal above is not
     // optional; a stale `.compact` from a crashed purge would otherwise block forever.
     connection
-        .execute("VACUUM INTO ?1", params![target.to_string_lossy().to_string()])
+        .execute(
+            "VACUUM INTO ?1",
+            params![target.to_string_lossy().to_string()],
+        )
         .map_err(crate::storage_error)?;
     Ok(target.to_path_buf())
 }
@@ -370,7 +373,11 @@ mod tests {
             )
             .expect("row is readable");
         assert_eq!(state, "PURGED");
-        assert_eq!(ciphertext, vec![0u8; 16], "the ciphertext must be overwritten");
+        assert_eq!(
+            ciphertext,
+            vec![0u8; 16],
+            "the ciphertext must be overwritten"
+        );
         assert_eq!(
             key_id,
             KEY_DESTROYED_SENTINEL.to_vec(),
@@ -380,9 +387,11 @@ mod tests {
 
         // Step 2: the keyring row records when it was destroyed.
         let destroyed: Option<i64> = connection
-            .query_row("SELECT destroyed_ns FROM keyring WHERE key_id = ?1", params![key.to_vec()], |row| {
-                row.get(0)
-            })
+            .query_row(
+                "SELECT destroyed_ns FROM keyring WHERE key_id = ?1",
+                params![key.to_vec()],
+                |row| row.get(0),
+            )
             .expect("keyring row");
         assert!(destroyed.is_some(), "destroyed_ns must be stamped");
     }
@@ -417,7 +426,9 @@ mod tests {
         // Nothing was destroyed, and the row was left alone.
         assert!(ring.destroys.borrow().is_empty());
         let state: String = connection
-            .query_row("SELECT state FROM beliefs WHERE id = 1", [], |row| row.get(0))
+            .query_row("SELECT state FROM beliefs WHERE id = 1", [], |row| {
+                row.get(0)
+            })
             .expect("row");
         assert_eq!(state, "ARCHIVED");
     }
@@ -474,7 +485,9 @@ mod tests {
             "expected an explicit ineffective-destroy error, got {error:?}"
         );
         let state: String = connection
-            .query_row("SELECT state FROM beliefs WHERE id = 1", [], |row| row.get(0))
+            .query_row("SELECT state FROM beliefs WHERE id = 1", [], |row| {
+                row.get(0)
+            })
             .expect("row");
         assert_eq!(state, "ARCHIVED", "the row must not be marked PURGED");
     }
@@ -482,10 +495,8 @@ mod tests {
     #[test]
     fn compact_into_produces_a_copy_and_tolerates_a_stale_target() {
         let connection = seeded_database("ARCHIVED", None);
-        let target = std::env::temp_dir().join(format!(
-            "ultron-compact-test-{}.db",
-            std::process::id()
-        ));
+        let target =
+            std::env::temp_dir().join(format!("ultron-compact-test-{}.db", std::process::id()));
         // A stale file from a crashed purge must not block the operation.
         std::fs::write(&target, b"stale").expect("stale file");
 
@@ -531,10 +542,7 @@ mod adversarial_purge {
         }
 
         // Parent: seed a file-based DB with several ARCHIVED beliefs, each with a real key.
-        let db_path = std::env::temp_dir().join(format!(
-            "ultron_purge_{}.db",
-            std::process::id()
-        ));
+        let db_path = std::env::temp_dir().join(format!("ultron_purge_{}.db", std::process::id()));
         let _ = std::fs::remove_file(&db_path);
         let mut ids = Vec::new();
 
@@ -564,10 +572,8 @@ mod adversarial_purge {
         // A file the child creates once it has opened the DB and begun its first purge.
         // The parent waits for it so the SIGKILL lands while the child is mid-purge,
         // not after it has already exited.
-        let ready_path = std::env::temp_dir().join(format!(
-            "ultron_purge_ready_{}.ready",
-            std::process::id()
-        ));
+        let ready_path =
+            std::env::temp_dir().join(format!("ultron_purge_ready_{}.ready", std::process::id()));
         let _ = std::fs::remove_file(&ready_path);
 
         let mut child = Command::new(std::env::current_exe().expect("current exe"))
@@ -653,7 +659,9 @@ mod adversarial_purge {
         // belief after each purge cycle, so it is still mid-work when the parent SIGKILLs
         // it -- there is no race where the child exits before the kill lands.
         let db_path = std::env::var(DB_PATH_ENV).expect("child needs a db path environment value");
-        let ready_path = std::env::var("ULTRON_PURGE_READY").ok().map(std::path::PathBuf::from);
+        let ready_path = std::env::var("ULTRON_PURGE_READY")
+            .ok()
+            .map(std::path::PathBuf::from);
         // Signal that we are ready to purge BEFORE opening the DB. This way the ready
         // file signals "the child process started successfully" rather than "the child
         // opened the database". If Connection::open() panics (e.g. a lingering SQLite
@@ -671,9 +679,7 @@ mod adversarial_purge {
         let mut counter: u32 = 0;
         loop {
             let ids: Vec<i64> = connection
-                .prepare(
-                    "SELECT id FROM beliefs WHERE state = 'ARCHIVED' AND crypto_key_id != ?1",
-                )
+                .prepare("SELECT id FROM beliefs WHERE state = 'ARCHIVED' AND crypto_key_id != ?1")
                 .expect("prepares")
                 .query_map(params![KEY_DESTROYED_SQL], |row| row.get(0))
                 .expect("query_map")

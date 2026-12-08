@@ -43,7 +43,10 @@ pub enum PointerEvent {
     MotionAbsolute { x: f64, y: f64 },
     /// Relative motion, for drags that must not be clamped to a surface edge.
     MotionRelative { dx: f64, dy: f64 },
-    Button { button: PointerButton, pressed: bool },
+    Button {
+        button: PointerButton,
+        pressed: bool,
+    },
     /// A scroll step, in `wl_pointer` axis units (120 per detent).
     Axis { value: f64 },
 }
@@ -66,7 +69,10 @@ impl std::fmt::Display for PointerInjectionError {
         match self {
             Self::InstanceNotReady(id) => write!(formatter, "E_INSTANCE_NOT_READY: {id}"),
             Self::ForeignSurface { pointer, surface } => {
-                write!(formatter, "E_FOREIGN_SURFACE: {pointer} cannot send to {surface}")
+                write!(
+                    formatter,
+                    "E_FOREIGN_SURFACE: {pointer} cannot send to {surface}"
+                )
             }
             Self::Rejected(reason) => write!(formatter, "E_POINTER_REJECTED: {reason}"),
         }
@@ -168,7 +174,12 @@ impl VirtualPointer {
     /// Held together so a caller cannot press without releasing. A stuck button is not a
     /// visible error -- the next event is simply interpreted as a drag -- so the atomic form is
     /// the one offered.
-    pub fn click_at(&mut self, x: f64, y: f64, button: PointerButton) -> Result<(), PointerInjectionError> {
+    pub fn click_at(
+        &mut self,
+        x: f64,
+        y: f64,
+        button: PointerButton,
+    ) -> Result<(), PointerInjectionError> {
         self.send(PointerEvent::MotionAbsolute { x, y })?;
         self.send(PointerEvent::Button {
             button,
@@ -226,7 +237,12 @@ mod tests {
     #[test]
     fn absolute_motion_outside_the_surface_is_refused() {
         let mut pointer = VirtualPointer::bind(handle("gamescope-slack", "s")).expect("bind");
-        for (x, y) in [(-1.0, 0.0), (0.0, -1.0), (f64::NAN, 0.0), (f64::INFINITY, 0.0)] {
+        for (x, y) in [
+            (-1.0, 0.0),
+            (0.0, -1.0),
+            (f64::NAN, 0.0),
+            (f64::INFINITY, 0.0),
+        ] {
             assert!(
                 pointer.send(PointerEvent::MotionAbsolute { x, y }).is_err(),
                 "({x}, {y}) must be rejected"
@@ -238,7 +254,9 @@ mod tests {
     fn click_at_always_produces_a_matching_release() {
         // A stuck button turns the next motion into a drag, and there is no error to notice.
         let mut pointer = VirtualPointer::bind(handle("gamescope-slack", "s")).expect("bind");
-        pointer.click_at(5.0, 6.0, PointerButton::Left).expect("click");
+        pointer
+            .click_at(5.0, 6.0, PointerButton::Left)
+            .expect("click");
         assert_eq!(
             pointer.delivered(),
             &[
@@ -274,8 +292,11 @@ mod tests {
     fn two_instances_produce_independent_pointers() {
         // Gate 4: no shared cursor. Each pointer records only its own events.
         let mut slack = VirtualPointer::bind(handle("gamescope-slack", "slack#1")).expect("bind");
-        let mut discord = VirtualPointer::bind(handle("gamescope-discord", "discord#1")).expect("bind");
-        slack.click_at(1.0, 1.0, PointerButton::Left).expect("slack click");
+        let mut discord =
+            VirtualPointer::bind(handle("gamescope-discord", "discord#1")).expect("bind");
+        slack
+            .click_at(1.0, 1.0, PointerButton::Left)
+            .expect("slack click");
         assert_eq!(slack.delivered().len(), 3);
         assert_eq!(
             discord.delivered().len(),

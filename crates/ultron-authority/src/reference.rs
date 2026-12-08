@@ -11,9 +11,7 @@
 //! Lifetimes: all owned.
 //! Imports: serde_json, std::collections::HashMap, crate::types::*.
 
-use crate::types::{
-    Op, OpArg, PathElement, Ref, ResolveError, ResolvedValue, TrustedCellStore,
-};
+use crate::types::{Op, OpArg, PathElement, Ref, ResolveError, ResolvedValue, TrustedCellStore};
 use std::collections::HashMap;
 
 /// Registered operations and their argument schemas.
@@ -117,24 +115,24 @@ impl RefResolver {
         let next = &remaining[0];
         let (value, rest) = match next {
             PathElement::Field(name) => {
-                let obj = current.as_object().ok_or_else(|| {
-                    ResolveError::TypeMismatch {
+                let obj = current
+                    .as_object()
+                    .ok_or_else(|| ResolveError::TypeMismatch {
                         expected: "object".to_string(),
                         actual: format!("{current:?}"),
-                    }
-                })?;
-                let val = obj.get(name).ok_or_else(|| {
-                    ResolveError::FieldMissing(name.clone())
-                })?;
+                    })?;
+                let val = obj
+                    .get(name)
+                    .ok_or_else(|| ResolveError::FieldMissing(name.clone()))?;
                 (val, &remaining[1..])
             }
             PathElement::Index(idx) => {
-                let arr = current.as_array().ok_or_else(|| {
-                    ResolveError::TypeMismatch {
+                let arr = current
+                    .as_array()
+                    .ok_or_else(|| ResolveError::TypeMismatch {
                         expected: "array".to_string(),
                         actual: format!("{current:?}"),
-                    }
-                })?;
+                    })?;
                 if *idx >= arr.len() {
                     return Err(ResolveError::IndexOutOfBounds {
                         index: *idx,
@@ -162,12 +160,11 @@ impl RefResolver {
                 }
             }
             serde_json::Value::Bool(b) => Ok(ResolvedValue::Boolean(*b)),
-            serde_json::Value::Array(arr) => {
-                arr.iter()
-                    .map(|v| self.json_to_resolved(v))
-                    .collect::<Result<Vec<_>, _>>()
-                    .map(ResolvedValue::Array)
-            }
+            serde_json::Value::Array(arr) => arr
+                .iter()
+                .map(|v| self.json_to_resolved(v))
+                .collect::<Result<Vec<_>, _>>()
+                .map(ResolvedValue::Array),
             serde_json::Value::Object(map) => {
                 let mut resolved = Vec::new();
                 for (k, v) in map {
@@ -186,9 +183,9 @@ impl RefResolver {
     ) -> Result<ResolvedValue, ResolveError> {
         // args[0] must be a literal i64 (number of days)
         let days = match &args[0] {
-            OpArg::Literal(s) => s
-                .parse::<i64>()
-                .map_err(|_| ResolveError::OpArgError(format!("add_days: days must be i64, got {s}")))?,
+            OpArg::Literal(s) => s.parse::<i64>().map_err(|_| {
+                ResolveError::OpArgError(format!("add_days: days must be i64, got {s}"))
+            })?,
             OpArg::Ref(_) => {
                 return Err(ResolveError::OpArgError(
                     "add_days: days must be a literal".to_string(),
@@ -196,7 +193,9 @@ impl RefResolver {
             }
         };
 
-        let base = self.resolve_ref(&Ref { path: path.to_vec() })?;
+        let base = self.resolve_ref(&Ref {
+            path: path.to_vec(),
+        })?;
         match base {
             ResolvedValue::Integer(ts) => Ok(ResolvedValue::Integer(ts + days * 86_400_000_000)),
             other => Err(ResolveError::TypeMismatch {
@@ -286,8 +285,7 @@ mod tests {
     #[test]
     fn nested_trusted_cell_path_resolves() {
         let mut store = TrustedCellStore::default();
-        store.address_book =
-            serde_json::json!({ "alice": { "email": "alice@company.com" } });
+        store.address_book = serde_json::json!({ "alice": { "email": "alice@company.com" } });
         let ops = OpRegistry::default();
         let resolver = RefResolver::new(store, ops);
 
@@ -310,8 +308,7 @@ mod tests {
     #[test]
     fn array_index_in_trusted_cell_path_resolves() {
         let mut store = TrustedCellStore::default();
-        store.task_spec =
-            serde_json::json!({ "attendees": ["a@company.com", "b@company.com"] });
+        store.task_spec = serde_json::json!({ "attendees": ["a@company.com", "b@company.com"] });
         let ops = OpRegistry::default();
         let resolver = RefResolver::new(store, ops);
 
@@ -324,7 +321,10 @@ mod tests {
         };
         let param = crate::types::ParameterValue::Ref(ref_value);
         let result = resolver.resolve_parameter(&param);
-        assert!(result.is_ok(), "array index in trusted cell path must resolve");
+        assert!(
+            result.is_ok(),
+            "array index in trusted cell path must resolve"
+        );
         match result.unwrap() {
             ResolvedValue::String(s) => assert_eq!(s, "a@company.com"),
             other => panic!("expected String, got {other:?}"),

@@ -10,9 +10,7 @@
 //! Imports: crate::types::{Envelope, ParameterValue, PathElement,
 //! ReversibilityTier, StepDeclaration}.
 
-use crate::types::{
-    Envelope, ParameterValue, PathElement, ReversibilityTier, StepDeclaration,
-};
+use crate::types::{Envelope, ParameterValue, PathElement, ReversibilityTier, StepDeclaration};
 
 /// Error from an envelope containment check.
 #[derive(Debug)]
@@ -75,7 +73,9 @@ pub fn check_step(
 ) -> Result<StepContainment, EnvelopeError> {
     // 1. Capability class check
     if !envelope.permitted_classes.contains(capability_class) {
-        return Err(EnvelopeError::ClassNotPermitted(capability_class.to_string()));
+        return Err(EnvelopeError::ClassNotPermitted(
+            capability_class.to_string(),
+        ));
     }
 
     // 2. Scope containment: every scope element must be in the ceiling
@@ -116,9 +116,7 @@ pub fn check_step(
                 match root {
                     PathElement::Field(name) => {
                         if !envelope.allowed_reference_sources.contains(name) {
-                            return Err(EnvelopeError::ReferenceSourceNotAllowed(
-                                name.clone(),
-                            ));
+                            return Err(EnvelopeError::ReferenceSourceNotAllowed(name.clone()));
                         }
                     }
                     PathElement::Index(_) => {
@@ -135,9 +133,7 @@ pub fn check_step(
                 match root {
                     PathElement::Field(name) => {
                         if !envelope.allowed_reference_sources.contains(name) {
-                            return Err(EnvelopeError::ReferenceSourceNotAllowed(
-                                name.clone(),
-                            ));
+                            return Err(EnvelopeError::ReferenceSourceNotAllowed(name.clone()));
                         }
                     }
                     PathElement::Index(_) => {

@@ -30,7 +30,7 @@
 pub mod tree;
 
 pub use tree::{
-    classify, classify_with_origin, classify_wire, exceeds_nesting, is_system_app, parse_node,
+    classify, classify_wire, classify_with_origin, exceeds_nesting, is_system_app, parse_node,
     A11yNode, NodeRole, OriginContext, ProvenanceTag, CLASSIFIER_MAX_DEPTH, KEYBOARD_RECENCY_NS,
     MAX_FRAME_NESTING, SYSTEM_APPS,
 };
