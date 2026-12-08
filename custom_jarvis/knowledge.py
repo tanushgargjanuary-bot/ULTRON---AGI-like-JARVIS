@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
+import math
 import sqlite3
 import time
 import uuid
@@ -11,11 +14,61 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
+
+def _workflow_observations(tool_names, durations, successes):
+    raw_names = list(tool_names or ())[:24]
+    supplied_durations = durations if isinstance(durations, (list, tuple)) else ()
+    supplied_successes = successes if isinstance(successes, (list, tuple)) else ()
+    default_success = False
+    pairs = []
+    for index, raw in enumerate(raw_names):
+        name = str(raw or "").strip()[:60]
+        if not name.isascii() or not name.isidentifier():
+            break
+        try:
+            elapsed = float(supplied_durations[index]) if index < len(supplied_durations) else 0.0
+        except (TypeError, ValueError, OverflowError):
+            elapsed = 0.0
+        succeeded = (
+            bool(supplied_successes[index])
+            if index < len(supplied_successes)
+            else default_success
+        )
+        if not math.isfinite(elapsed) or elapsed <= 0:
+            elapsed = 0.0
+        pairs.append((name, elapsed, succeeded))
+    return pairs
+
+
+def _workflow_pattern_observations(pairs):
+    names = [item[0] for item in pairs]
+    elapsed = [item[1] for item in pairs]
+    step_success = [item[2] for item in pairs]
+    patterns = {}
+    for size in range(2, min(8, len(names)) + 1):
+        for start in range(len(names) - size + 1):
+            sequence = names[start:start + size]
+            encoded = json.dumps(sequence, ensure_ascii=True, separators=(",", ":"))
+            succeeded = all(step_success[start:start + size])
+            seconds = sum(elapsed[start:start + size]) if succeeded else 0.0
+            previous = patterns.get(encoded)
+            if previous is None:
+                patterns[encoded] = (succeeded, seconds)
+                continue
+            combined_success = previous[0] and succeeded
+            patterns[encoded] = (
+                combined_success,
+                max(previous[1], seconds) if combined_success else 0.0,
+            )
+    return patterns
+
 
 class KnowledgeStore:
     """Each operation opens its own connection: safe across UI/worker threads.
 
-    Automatic observations store tool names and counters, not arguments or output.
+    Automatic observations store tool names, counters and bounded ordered sequences, not arguments or output.
     Reviewed procedures and optional checkpoints can contain sensitive task data.
     """
 
@@ -28,6 +81,12 @@ class KnowledgeStore:
                     tool TEXT PRIMARY KEY, attempts INTEGER NOT NULL DEFAULT 0,
                     succeeded INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0,
                     seconds REAL NOT NULL DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS workflow_patterns (
+                    pattern_hash TEXT PRIMARY KEY, tools_json TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0, successes INTEGER NOT NULL DEFAULT 0,
+                    total_seconds REAL NOT NULL DEFAULT 0, last_seen REAL NOT NULL);
+                CREATE INDEX IF NOT EXISTS idx_workflow_patterns_seen
+                    ON workflow_patterns(attempts DESC, last_seen DESC);
                 CREATE TABLE IF NOT EXISTS procedures (
                     id TEXT PRIMARY KEY, title TEXT NOT NULL, instructions TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status IN ('proposed','approved','rejected')),
@@ -92,6 +151,64 @@ class KnowledgeStore:
             return [
                 dict(row) for row in db.execute("SELECT * FROM stats ORDER BY tool")
             ]
+
+    def observe_workflow(self, tool_names, durations=None, successes=None) -> int:
+        """Record bounded tool-name n-grams and their per-plan outcomes."""
+        pairs = _workflow_observations(tool_names, durations, successes)
+        if len(pairs) < 2:
+            return 0
+        patterns = _workflow_pattern_observations(pairs)
+        now = time.time()
+        with self._connect() as db:
+            for encoded, (succeeded, seconds) in patterns.items():
+                digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+                db.execute(
+                    """INSERT INTO workflow_patterns
+                    (pattern_hash, tools_json, attempts, successes, total_seconds, last_seen)
+                    VALUES (?, ?, 1, ?, ?, ?)
+                    ON CONFLICT(pattern_hash) DO UPDATE SET
+                    attempts=attempts+1,
+                    successes=successes+excluded.successes,
+                    total_seconds=total_seconds+excluded.total_seconds,
+                    last_seen=excluded.last_seen""",
+                    (digest, encoded, int(succeeded), seconds, now),
+                )
+            db.execute(
+                "DELETE FROM workflow_patterns WHERE pattern_hash NOT IN "
+                "(SELECT pattern_hash FROM workflow_patterns "
+                "ORDER BY last_seen DESC LIMIT 500)"
+            )
+        return len(patterns)
+
+    def workflow_patterns(self, limit: int = 200) -> list[dict[str, Any]]:
+        """Return bounded aggregate patterns, newest/highest-frequency first."""
+        bounded = max(1, min(int(limit or 200), 500))
+        with self._connect() as db:
+            rows = db.execute(
+                """SELECT pattern_hash, tools_json, attempts, successes,
+                total_seconds, last_seen FROM workflow_patterns
+                ORDER BY attempts DESC, last_seen DESC LIMIT ?""",
+                (bounded,),
+            ).fetchall()
+        result = []
+        for raw in rows:
+            row = dict(raw)
+            try:
+                tools = json.loads(row.pop("tools_json"))
+            except (TypeError, ValueError) as error:
+                logger.warning("Skipping malformed workflow-pattern row: %s", error)
+                continue
+            if not isinstance(tools, list) or not all(isinstance(item, str) for item in tools):
+                continue
+            row["tools"] = tools
+            row["success_rate"] = round(
+                row["successes"] / max(1, row["attempts"]), 4
+            )
+            row["average_seconds"] = round(
+                row["total_seconds"] / max(1, row["successes"]), 3
+            )
+            result.append(row)
+        return result
 
     def propose(self, title: str, instructions: str) -> str:
         """Store a proposed procedure (a title and instructions) for the user to review, and return its
@@ -175,6 +292,7 @@ class KnowledgeStore:
                 "model_competence",
                 "budget_ledger",
                 "incident_graph",
+                "workflow_patterns",
             ):
                 db.execute(f"DELETE FROM {table}")
             # Ordinary deletion is not a guarantee of forensic secure erasure.

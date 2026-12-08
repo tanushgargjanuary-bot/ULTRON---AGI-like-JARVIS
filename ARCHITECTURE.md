@@ -76,7 +76,7 @@ Every arrow is a file you can open. Nothing happens "inside the model".
 
 | Path | What | Bounded |
 |---|---|---|
-| `<state>/knowledge.sqlite3` | capability counters, procedures, budget usage | yes |
+| `<state>/knowledge.sqlite3` | capability counters, bounded workflow patterns, procedures, budget usage | 500 workflow patterns |
 | `<state>/metacog.json` | predictions, lessons, strategy attempts | 500 / 300 / 200 |
 | `<state>/skills/*.json` | skill packs Ultron wrote | 8 steps each |
 | `<state>/reminders.json` | what was shown, and when | one entry per card |
@@ -89,6 +89,15 @@ Every arrow is a file you can open. Nothing happens "inside the model".
 | `<state>/ship_pending.json` | self-evolutions waiting to be shipped | 50 |
 | `<state>/restart-required.json` | written only when a pull changed a `.py` file | one file |
 | `config/api_keys.json` | keys and tokens, including `github_token` and `ship_auto` | never logged |
+
+## Meta-tool opportunity radar
+
+The planner reports completed tool-step outcomes to the local `KnowledgeStore`. The store keeps only bounded contiguous tool-name sequences, attempt/success counters, elapsed seconds and a last-seen timestamp. Only registered tool names are retained; unknown model-generated names are discarded. It never stores the task goal, tool arguments, paths, output, file contents or user message.
+
+`meta_tool_opportunities` ranks repeated read-only sequences not already covered by a skill. A candidate needs at least three successful observations, at least three attempts and an 80% observed success rate. Its Wilson lower bound exposes sample uncertainty; its priority score is a heuristic, not a measured time-saving or ROI estimate.
+
+`build_meta_tool` validates the exact proposed JSON recipe against the current tool registry and existing skill-pack rules. It is outside the read-only allowlist, so the existing approval gate displays the complete pack before installation. Generated packs contain only reviewed read-only tools and never generate or execute Python.
+
 
 ## The three rules that survive every refactor
 

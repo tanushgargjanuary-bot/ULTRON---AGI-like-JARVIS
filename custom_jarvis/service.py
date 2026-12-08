@@ -135,15 +135,18 @@ class CustomService:
                 parameters=definition.parameters,
             )(definition.handler)
         register_addon_tools(raw)
-        # Meta-cognition lives beside the knowledge store: same data directory,
-        # same "bounded and local" rule, its own file because it is a record of
-        # the assistant's judgement rather than of the workspace.
+        # Meta-cognition and workflow-pattern learning stay beside the local
+        # knowledge store. The radar sees only tool names and durations.
         self.metacog = Ledger(self.data_dir / "metacog.json")
-        register_metacog_tools(raw, self.metacog)
-        # Skill packs: recipes Ultron wrote for itself, kept as data beside the
-        # state. They are loaded here so a skill added yesterday is present
-        # today without anyone editing skills.py.
         self.packs_dir = self.data_dir
+        known = [row.get("name", "") for row in raw.list_tools()]
+        register_metacog_tools(
+            raw,
+            self.metacog,
+            knowledge=self.store,
+            pack_directory=self.packs_dir,
+        )
+        # Skill packs are data-only recipes. They cannot add tools or write files.
         self.pack_errors = {}
         known = [row.get("name", "") for row in raw.list_tools()]
         register_pack_tools(raw, self.packs_dir, known, on_change=self._note_change)
@@ -151,6 +154,7 @@ class CustomService:
         # Shipping: the tools that publish this repository and update it from it.
         # Both ask for approval; neither is in the read-only set.
         register_ship_tools(raw, self.repo_dir, self.data_dir / "ship_pending.json")
+        self._known_tool_names = frozenset(row.get("name", "") for row in raw.list_tools())
         self.control = AddonRegistry(raw, self._approve_tool, self.store, self.backups)
         self.breaker = RepairCircuitBreaker()
         self.repairs = TrackedRepairs(self.data_dir / "repairs", self.breaker)
@@ -174,6 +178,7 @@ class CustomService:
         )
         self.planner.metacog = self.metacog
         self.planner.governor = self.governor
+        self.planner.on_plan_completed = self._record_workflow_pattern
         self.planner.preflight_doctor = PreflightDoctor
         self.planner.on_step_completed = None
         selected = self.data_dir / "workspace.json"
@@ -199,6 +204,28 @@ class CustomService:
             policy.set_workspace_roots([workspace] if workspace else [])
         except Exception:
             policy.set_workspace_roots([])
+
+    def _record_workflow_pattern(self, plan) -> None:
+        """Record only tool calls made during this planner invocation."""
+        observations = list(getattr(plan, "workflow_observations", ()) or ())
+        if len(observations) < 2:
+            return
+        tool_names = []
+        durations = []
+        successes = []
+        for observation in observations:
+            if not isinstance(observation, dict):
+                break
+            name = str(observation.get("tool_name", ""))
+            if name not in self._known_tool_names:
+                break
+            tool_names.append(name)
+            durations.append(observation.get("execution_time", 0.0))
+            successes.append(bool(observation.get("success", False)))
+        if len(tool_names) < 2:
+            return
+        self.store.observe_workflow(tool_names, durations, successes)
+
     def _capture_failure(self, name, args, result):
         """Record a failed tool call as the current incident (`FailureIncident.capture`), with the goal
         "Custom MARK operation".

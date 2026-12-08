@@ -6,6 +6,17 @@ Every branch update needs quick feedback. A complete ULTRON verification run is 
 
 The repository uses three lanes. The fast lane runs on every branch push. The full lane runs on pushes to **main** and pull requests that target **main**. The third, the fresh-install lane, is not a required check: it runs when a requirements or launcher file changes, once a month, and by hand.
 
+## Phase 2 PR #78 verification snapshot — 2026-12-03
+
+Tested head: `1aa624e2ade16bcb54ec95ad479981718f292ff0`.
+
+- Fast push gate [47166696446](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166696446), PR fast gate [47166709716](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709716), and Reviewdog [47166709794](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709794): passed.
+- Full Linux/Windows run [47166709810](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709810): both jobs passed.
+- Linux: 3,189 tests, 1,000 stress scenarios, 15 targeted seeded mutations, migration checks passed; proof gate 24 PROVEN / 13 PARTIAL.
+- Windows: 3,189 tests split into 1,595 and 1,594 test shards, 1,000 stress scenarios, 15 targeted seeded mutations, migration checks passed; proof gate 28 PROVEN / 9 PARTIAL.
+- Optional Linux instrument report: 17 passed, 2 failed, 15 skipped. The two failures are hosted-runner limitations (no display and no PulseAudio server). Windows native capability report: 24 passed, 0 failed, 12 skipped.
+- Hosted PARTIAL/SKIPPED results are not owner-machine proof. The real HUD approval interaction, audio, camera, display, desktop control and live provider checks remain separate.
+
 Latest inspected code merge: `main` at PR #76 merge commit `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (2026-12-03). PR #76 is merged; post-merge full Linux/Windows run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared.
 
 - Final PR-head full run [47134907854](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47134907854) passed: 3,162 tests, 1,000 stress scenarios and 15 targeted mutations on each platform. Linux proof gate: 24 PROVEN / 13 PARTIAL. Windows: 28 PROVEN / 9 PARTIAL.

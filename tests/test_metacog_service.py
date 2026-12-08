@@ -26,6 +26,9 @@ class Base(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.base = Path(self.temp.name)
+        checkpoint = patch.object(plan_state, "FOLDER", self.base / "plan-state")
+        checkpoint.start()
+        self.addCleanup(checkpoint.stop)
         self.workspace = self.base / "ws"
         self.workspace.mkdir()
         (self.workspace / "app.py").write_text(
@@ -76,9 +79,10 @@ class CheckpointControls(Base):
 
 
 class ToolsRegistered(Base):
-    def test_the_eleven_metacognitive_tools_are_there(self):
+    def test_metacognitive_tools_are_registered(self):
         names = {row["name"] for row in self.service.perform("list_tools", {})}
-        for expected in ("record_prediction", "resolve_prediction", "open_predictions",
+        for expected in ("meta_tool_opportunities", "build_meta_tool",
+                         "record_prediction", "resolve_prediction", "open_predictions",
                          "calibration_report", "coverage_report", "record_lesson", "recall_lessons",
                          "record_attempt", "choose_strategy", "self_review", "decide"):
             self.assertIn(expected, names)
@@ -265,6 +269,151 @@ class Skills(Base):
         self.service.control.engine.workspace = None
         with self.assertRaises(ValueError):
             self.service.perform("run_skill", {"id": "meta_confidence"})
+
+
+class MetaToolOpportunityRadar(Base):
+    def _observe_repeated_read_sequence(self):
+        steps = [
+            {"tool_name": "background_status", "tool_args": {}},
+            {"tool_name": "vision_capability_status", "tool_args": {}},
+        ]
+        for _ in range(3):
+            result = self.service.planner.execute(
+                "Read local background and vision capability status",
+                prepared_steps=steps,
+            )
+            self.assertTrue(
+                all(step.status.value == "completed" for step in result.plan.steps),
+                result.final_message,
+            )
+            self.assertEqual(len(result.plan.workflow_observations), 2)
+            self.assertNotIn("workflow_observations", result.plan.to_dict())
+
+    def _candidate(self):
+        report = self.tool("meta_tool_opportunities")
+        self.assertTrue(report["success"], report.get("error"))
+        data = json.loads(report["output"])
+        return next(
+            row for row in data["candidates"]
+            if row["tools"] == ["background_status", "vision_capability_status"]
+        )
+
+    def test_radar_starts_empty_and_is_read_only(self):
+        self.service.approval_override = lambda *_args: False
+        result = self.tool("meta_tool_opportunities")
+        self.assertTrue(result["success"], result.get("error"))
+        self.assertEqual(json.loads(result["output"])["candidates"], [])
+
+    def test_repeated_successful_plans_produce_an_approval_ready_pack(self):
+        self._observe_repeated_read_sequence()
+        candidate = self._candidate()
+        self.assertEqual(candidate["successful_repeats"], 3)
+        self.assertTrue(candidate["buildable"])
+        self.assertEqual(len(candidate["proposed_pack"]["steps"]), 2)
+
+        built = self.tool(
+            "build_meta_tool",
+            candidate_id=candidate["candidate_id"],
+            pack=candidate["proposed_pack"],
+        )
+        self.assertTrue(built["success"], built.get("error"))
+        data = json.loads(built["output"])
+        self.assertTrue(data["installed"])
+        from custom_jarvis.skills import unregister
+        self.addCleanup(unregister, data["id"])
+        self.assertFalse(data["code_generated"])
+        self.assertTrue(data["read_only"])
+        self.assertEqual(data["scope"], "local_state_only")
+        self.assertFalse(data["shipped_to_github"])
+        listed = self.service.perform("list_skills", {})
+        self.assertTrue(any(row["id"] == data["id"] for row in listed))
+
+    def test_build_is_denied_without_approval(self):
+        self._observe_repeated_read_sequence()
+        candidate = self._candidate()
+        self.service.approval_override = lambda *_args: False
+        result = self.tool(
+            "build_meta_tool",
+            candidate_id=candidate["candidate_id"],
+            pack=candidate["proposed_pack"],
+        )
+        self.assertFalse(result["success"])
+        target = self.service.packs_dir / "skills" / (candidate["skill_id"] + ".json")
+        self.assertFalse(target.exists())
+
+    def test_altered_pack_is_rejected_even_when_approval_is_granted(self):
+        self._observe_repeated_read_sequence()
+        candidate = self._candidate()
+        altered = dict(candidate["proposed_pack"])
+        altered["steps"] = list(altered["steps"])
+        altered["steps"][0] = {"tool": "background_status", "args": {"path": "../../secret"}}
+        result = self.tool(
+            "build_meta_tool",
+            candidate_id=candidate["candidate_id"],
+            pack=altered,
+        )
+        self.assertFalse(result["success"])
+        target = self.base / "state" / "skills" / (candidate["skill_id"] + ".json")
+        self.assertFalse(target.exists())
+
+    def test_unknown_model_generated_tool_names_are_not_stored(self):
+        from types import SimpleNamespace
+
+        plan = SimpleNamespace(workflow_observations=[
+            {"tool_name": "background_status", "execution_time": 0.1, "success": True},
+            {"tool_name": "private_secret_like_tool", "execution_time": 0.1, "success": False},
+            {"tool_name": "vision_capability_status", "execution_time": 0.1, "success": True},
+        ])
+        self.service._record_workflow_pattern(plan)
+        self.assertEqual(self.service.store.workflow_patterns(), [])
+
+    def test_restored_completed_steps_are_not_counted_as_new_observations(self):
+        from types import SimpleNamespace
+
+        plan = SimpleNamespace(
+            steps=[
+                SimpleNamespace(tool_name="background_status", status="completed"),
+                SimpleNamespace(tool_name="vision_capability_status", status="completed"),
+            ],
+            workflow_observations=[
+                {"tool_name": "ship_status", "execution_time": 0.1, "success": True},
+            ],
+        )
+        self.service._record_workflow_pattern(plan)
+        self.assertEqual(self.service.store.workflow_patterns(), [])
+
+    def test_attempted_skipped_step_is_recorded_as_a_failure(self):
+        from types import SimpleNamespace
+
+        plan = SimpleNamespace(
+            steps=[
+                SimpleNamespace(tool_name="background_status", status="completed"),
+                SimpleNamespace(tool_name="vision_capability_status", status="skipped"),
+            ],
+            workflow_observations=[
+                {"tool_name": "background_status", "execution_time": 0.1, "success": True},
+                {"tool_name": "vision_capability_status", "execution_time": 0.2, "success": False},
+            ],
+        )
+        self.service._record_workflow_pattern(plan)
+        row = next(
+            item for item in self.service.store.workflow_patterns()
+            if item["tools"] == ["background_status", "vision_capability_status"]
+        )
+        self.assertEqual(row["attempts"], 1)
+        self.assertEqual(row["successes"], 0)
+
+    def test_preview_plans_do_not_create_learning_patterns(self):
+        steps = [
+            {"tool_name": "background_status", "tool_args": {}},
+            {"tool_name": "vision_capability_status", "tool_args": {}},
+        ]
+        self.service.planner.execute(
+            "Preview local capability status",
+            prepared_steps=steps,
+            plan_only=True,
+        )
+        self.assertEqual(self.service.store.workflow_patterns(), [])
 
 
 if __name__ == "__main__":
