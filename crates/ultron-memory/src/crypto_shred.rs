@@ -613,10 +613,14 @@ mod adversarial_purge {
         assert!(ready_seen, "the purge child never signalled it had started");
         let _ = child.kill();
         let status = child.wait().expect("child reaped");
-        assert!(
-            status.signal().is_some(),
-            "the purge child must have been killed by a signal"
-        );
+        if status.signal().is_none() {
+            let mut output = String::new();
+            if let Some(mut stderr) = child.stderr.take() {
+                use std::io::Read;
+                let _ = stderr.read_to_string(&mut output);
+            }
+            panic!("the purge child exited without a signal: {status:?}\nchild stderr:\n{output}");
+        }
 
         let _ = std::fs::remove_file(&ready_path);
 
@@ -662,19 +666,17 @@ mod adversarial_purge {
         let ready_path = std::env::var("ULTRON_PURGE_READY")
             .ok()
             .map(std::path::PathBuf::from);
-        // Signal that we are ready to purge BEFORE opening the DB. This way the ready
-        // file signals "the child process started successfully" rather than "the child
-        // opened the database". If Connection::open() panics (e.g. a lingering SQLite
-        // lock from the parent), we still know the child started and can diagnose from
-        // its stderr. `sync_all()` flushes the file creation to disk so the parent's
-        // `exists()` check can see it immediately.
+        // Signal that we are ready to purge only once the DB is open and the loop
+        // is about to start. Writing it before Connection::open() raced the
+        // parent: a failed open exits the child before the SIGKILL lands, and the
+        // parent then sees a normal exit instead of a signal. If the open fails,
+        // the parent times out and drains stderr instead.
+        let mut connection = Connection::open(&db_path).expect("child opens db");
+        let keyring = AlwaysDestroy;
         if let Some(path) = &ready_path {
             let file = std::fs::File::create(path).expect("creates ready file");
             file.sync_all().expect("flushes ready file to disk");
         }
-
-        let mut connection = Connection::open(&db_path).expect("child opens db");
-        let keyring = AlwaysDestroy;
 
         let mut counter: u32 = 0;
         loop {
