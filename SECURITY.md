@@ -14,7 +14,7 @@ land there first; there is no backport policy for older commits.
 
 Use GitHub's private reporting instead:
 
-1. Open <https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/security/advisories/new>
+1. Open <https://github.com/tanushgargjanuary-bot/Ultron-Jarvis/security/advisories/new>
    (or the repository's **Security** tab and **Report a vulnerability**).
 2. Describe the problem privately. Only the owner can see it.
 
