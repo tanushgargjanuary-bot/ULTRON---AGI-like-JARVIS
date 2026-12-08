@@ -20,6 +20,31 @@ NEXT
   - Pass the no-audio import regression on Linux and Windows.
   - Confirm voice input/output behavior remains unchanged when PortAudio is available.
   - Re-run the proof gate; the Linux budgets/import partial should close if the failure was solely module-level PortAudio initialization.
+=== 2026-12-04 — Linux AT-SPI native UI adapter ===
+
+DONE
+  - Identified that actions/ui_control.py only selected Windows UI Automation or an injected browser DOM; no native Linux AT-SPI backend existed despite the generic UI ladder naming AT-SPI.
+  - Added optional core/ui_atspi.py with bounded accessibility-tree snapshots, retained refs, enabled/visible state, bounds, password redaction and semantic Action/EditableText dispatch.
+  - Adapter availability requires Linux, the pyatspi binding and a live AT-SPI desktop/session.
+  - Integrated Linux adapter selection. An injected browser page now takes precedence and changing pages invalidates the cached adapter/session.
+  - Corrected keyboard fallback detection: AT-SPI does not claim keyboard injection.
+  - Added role aliases and mocked tests for session availability, tree traversal, redaction, actions, text entry, state-aware toggles, ambiguous windows, stale refs and adapter selection.
+  - Added scripts/verify_atspi.py, a read-only diagnostic that checks the live session/tree and prints aggregate counts only; it never performs actions or prints names/values.
+  - Updated the `sees_screen` proof claim to probe a real AT-SPI tree on Linux and retain UI Automation on Windows.
+  - Opened issue #80 and draft PR #81.
+
+CHECKS
+  - Fast, Linux and Windows CI are pending for the current PR head.
+  - No local checkout or owner-machine Omarchy/Wayland test was available in this session.
+
+NOT VERIFIED
+  - Real D-Bus/AT-SPI integration on the owner's machine.
+  - Whether target apps expose complete and accurate accessibility trees.
+  - Full hosted test suite on the current head.
+
+NEXT
+  - Resolve PR #81 CI, fix failures, then run the adapter on the owner's Omarchy session.
+  - Continue breadth-first audit and implementation; keep UI control's semantic-only behavior and safety gates intact.
 
 === 2026-12-01 — PR #59 merged up to main a second time (b1929db) ===
 
