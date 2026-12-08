@@ -1466,7 +1466,9 @@ def _readable_widget_text(widget, Qt) -> str:
         text = widget.currentText()
     else:
         text = ""
-    return " ".join(str(text or "").split())
+    # Collapse spaces and tabs, but keep line breaks: a plain-text newline is
+    # rendered as a line break and must be measured per line.
+    return "\n".join(" ".join(line.split()) for line in str(text or "").splitlines())
 
 
 def _widget_font_points(widget) -> float:
@@ -1499,7 +1501,10 @@ def _widget_readability_issues(widget, text: str, Qt, QFontMetrics):
         if metrics.height() > rect.height() + 2:
             issues.append(f"{type(widget).__name__}: text height {metrics.height()}px exceeds {rect.height()}px")
         if isinstance(widget, (QLabel, QAbstractButton)):
-            width = metrics.horizontalAdvance(text)
+            # A plain-text newline renders as a line break, so measure the
+            # widest line, not the concatenation of every line.
+            lines = text.splitlines() or [text]
+            width = max(metrics.horizontalAdvance(line) for line in lines)
             if width > rect.width() + 12:
                 issues.append(f"{type(widget).__name__}: text width {width}px exceeds {rect.width()}px")
     return points, issues
