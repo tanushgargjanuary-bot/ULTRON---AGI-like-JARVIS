@@ -142,8 +142,7 @@ mod tests {
         const VALID_FROM: u64 = 1_000_000_000_000_000_000;
 
         let normal = expiry_time_ns(CONFIDENCE, 1.0, VALID_FROM).expect("expires eventually");
-        let tripled =
-            expiry_time_ns(CONFIDENCE, 3.0, VALID_FROM).expect("expires eventually");
+        let tripled = expiry_time_ns(CONFIDENCE, 3.0, VALID_FROM).expect("expires eventually");
 
         let normal_elapsed = normal - VALID_FROM;
         let tripled_elapsed = tripled - VALID_FROM;
@@ -161,7 +160,12 @@ mod tests {
         let valid_from = 100 * DAY_NS;
         assert!(!is_expired(0.9, DEFAULT_DECAY_RATE, valid_from, valid_from));
         // One day later at 0.9 confidence: 0.9 * exp(-1/30) = 0.87, still fresh.
-        assert!(!is_expired(0.9, DEFAULT_DECAY_RATE, valid_from, valid_from + DAY_NS));
+        assert!(!is_expired(
+            0.9,
+            DEFAULT_DECAY_RATE,
+            valid_from,
+            valid_from + DAY_NS
+        ));
     }
 
     #[test]

@@ -31,8 +31,8 @@
 //! expects to be slow grant itself a long lease, which inverts the purpose.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 /// A held lease. Carries its generation, which is the fencing token.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,10 +62,16 @@ impl Lease {
 pub enum LeaseError {
     /// Another holder has the resource. The generation is included so the caller can tell a
     /// fresh competitor from a stale one.
-    Held { holder_pid: u32, generation: u64 },
+    Held {
+        holder_pid: u32,
+        generation: u64,
+    },
     /// The lease's generation is no longer the current one: someone acquired the resource
     /// after this lease was issued. This is a fence trip -- the action must not proceed.
-    Stale { expected: u64, actual: u64 },
+    Stale {
+        expected: u64,
+        actual: u64,
+    },
     NotFound,
     Expired,
 }
@@ -76,9 +82,15 @@ impl std::fmt::Display for LeaseError {
             Self::Held {
                 holder_pid,
                 generation,
-            } => write!(formatter, "E_LEASE_HELD: pid {holder_pid} generation {generation}"),
+            } => write!(
+                formatter,
+                "E_LEASE_HELD: pid {holder_pid} generation {generation}"
+            ),
             Self::Stale { expected, actual } => {
-                write!(formatter, "E_LEASE_STALE: expected {expected}, current {actual}")
+                write!(
+                    formatter,
+                    "E_LEASE_STALE: expected {expected}, current {actual}"
+                )
             }
             Self::NotFound => write!(formatter, "E_LEASE_NOT_FOUND"),
             Self::Expired => write!(formatter, "E_LEASE_EXPIRED"),
@@ -140,7 +152,9 @@ impl LeaseManager {
             30 * SEC
         } else if resource_uri.starts_with("file:///home/") {
             5 * SEC
-        } else if resource_uri.starts_with("file:///etc/") || resource_uri.starts_with("file:///usr/") {
+        } else if resource_uri.starts_with("file:///etc/")
+            || resource_uri.starts_with("file:///usr/")
+        {
             2 * SEC
         } else if resource_uri.starts_with("shell://") {
             10 * SEC
@@ -167,7 +181,12 @@ impl LeaseManager {
     /// An expired lease is replaced rather than refused: a holder that died without releasing
     /// must not deadlock the resource forever. The generation still increments, so the dead
     /// holder's lease is `Stale` if it ever returns.
-    pub fn acquire(&self, resource_uri: &str, holder_pid: u32, now_ns: u64) -> Result<Lease, LeaseError> {
+    pub fn acquire(
+        &self,
+        resource_uri: &str,
+        holder_pid: u32,
+        now_ns: u64,
+    ) -> Result<Lease, LeaseError> {
         let generation = self.next_generation();
         let ttl = Self::ttl_for(resource_uri);
         let lease = Lease {
@@ -178,7 +197,10 @@ impl LeaseManager {
             expires_ns: now_ns.saturating_add(ttl),
         };
 
-        let mut slots = self.slots.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut slots = self
+            .slots
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         match slots.get_mut(resource_uri) {
             Some(slot) => {
                 if let Some(existing) = &slot.lease {
@@ -211,8 +233,13 @@ impl LeaseManager {
     /// Refuses if the lease is stale: renewing a fence-tripped lease would let a superseded
     /// holder re-establish authority it has lost.
     pub fn renew(&self, lease: &Lease, now_ns: u64) -> Result<Lease, LeaseError> {
-        let mut slots = self.slots.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let slot = slots.get_mut(&lease.resource_uri).ok_or(LeaseError::NotFound)?;
+        let mut slots = self
+            .slots
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let slot = slots
+            .get_mut(&lease.resource_uri)
+            .ok_or(LeaseError::NotFound)?;
         if slot.generation != lease.generation {
             return Err(LeaseError::Stale {
                 expected: lease.generation,
@@ -233,7 +260,10 @@ impl LeaseManager {
     /// Release a lease. Idempotent: releasing twice is not an error, because a worker that
     /// died mid-cleanup will release again on restart.
     pub fn release(&self, lease: &Lease) {
-        let mut slots = self.slots.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut slots = self
+            .slots
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(slot) = slots.get_mut(&lease.resource_uri) {
             // Only clear if this lease is the current one. Clearing unconditionally would let
             // a superseded holder release the new holder's lease.
@@ -250,7 +280,10 @@ impl LeaseManager {
     /// acting until its TTL ran out.
     pub fn revoke(&self, resource_uri: &str, _reason: &str) -> bool {
         let generation = self.next_generation();
-        let mut slots = self.slots.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut slots = self
+            .slots
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         match slots.get_mut(resource_uri) {
             Some(slot) => {
                 slot.lease = None;
@@ -280,7 +313,10 @@ impl LeaseManager {
     /// told "expired" and would re-acquire -- taking the resource from the holder that
     /// superseded it.
     pub fn is_valid(&self, lease: &Lease, now_ns: u64) -> Result<(), LeaseError> {
-        let slots = self.slots.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let slots = self
+            .slots
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let slot = slots.get(&lease.resource_uri).ok_or(LeaseError::NotFound)?;
         if slot.generation != lease.generation {
             return Err(LeaseError::Stale {
@@ -331,7 +367,9 @@ mod tests {
     #[test]
     fn a_second_acquire_is_refused_while_the_first_is_live() {
         let manager = LeaseManager::new();
-        manager.acquire("app://slack", 100, 0).expect("first acquire");
+        manager
+            .acquire("app://slack", 100, 0)
+            .expect("first acquire");
         let error = manager
             .acquire("app://slack", 200, 0)
             .expect_err("the resource is held");
@@ -373,7 +411,9 @@ mod tests {
         // would be told "expired" and would re-acquire, stealing the resource back.
         let manager = LeaseManager::new();
         let a = manager.acquire("app://slack", 100, 0).expect("A acquires");
-        let b = manager.acquire("app://slack", 200, 31 * SEC).expect("B acquires");
+        let b = manager
+            .acquire("app://slack", 200, 31 * SEC)
+            .expect("B acquires");
         // Now ask much later still, when B's lease has ALSO expired.
         let verdict = manager.is_valid(&a, 1_000 * SEC);
         assert!(
@@ -425,7 +465,9 @@ mod tests {
         // Renewing a fence-tripped lease would let a superseded holder re-establish authority.
         let manager = LeaseManager::new();
         let a = manager.acquire("shell://x", 100, 0).expect("A acquires");
-        let _b = manager.acquire("shell://x", 200, 11 * SEC).expect("B acquires");
+        let _b = manager
+            .acquire("shell://x", 200, 11 * SEC)
+            .expect("B acquires");
         assert!(matches!(
             manager.renew(&a, 11 * SEC),
             Err(LeaseError::Stale { .. })
@@ -446,7 +488,9 @@ mod tests {
         // Clearing unconditionally would let the stalled worker release B's lease on wake.
         let manager = LeaseManager::new();
         let a = manager.acquire("app://slack", 100, 0).expect("A acquires");
-        let b = manager.acquire("app://slack", 200, 31 * SEC).expect("B acquires");
+        let b = manager
+            .acquire("app://slack", 200, 31 * SEC)
+            .expect("B acquires");
         manager.release(&a);
         assert!(
             manager.is_valid(&b, 31 * SEC).is_ok(),
@@ -523,8 +567,14 @@ mod adversarial_fencing {
             }
         }
 
-        assert_eq!(winners, 1, "exactly one holder may win a contested resource");
-        assert_eq!(held, 999, "every loser must report Held, not succeed silently");
+        assert_eq!(
+            winners, 1,
+            "exactly one holder may win a contested resource"
+        );
+        assert_eq!(
+            held, 999,
+            "every loser must report Held, not succeed silently"
+        );
     }
 
     #[test]

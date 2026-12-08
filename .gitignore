@@ -125,3 +125,7 @@ config/self_change/
 
 native/ultron-core/target/
 
+# Cargo build output for the root workspace (crates/).
+/target/
+/crates/**/target/
+

@@ -8,6 +8,10 @@ members = [
     "crates/ultron-execution",
     "crates/ultron-supervisor",
 ]
+# native/ultron-core is a separate Win32 program with its own Cargo.lock and its
+# own Windows-only CI job. crates/ultron-cdp is not a member yet: it is a
+# browser adapter kept out until its assets and tests are proven in CI.
+exclude = ["native/ultron-core", "crates/ultron-cdp"]
 resolver = "2"
 
 [profile.dev]

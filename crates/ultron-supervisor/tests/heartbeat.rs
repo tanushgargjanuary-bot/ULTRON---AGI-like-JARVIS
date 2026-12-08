@@ -61,7 +61,11 @@ async fn a_single_silent_timeout_window_is_not_fatal_but_exceeding_it_is() {
     let now = Instant::now();
     // Comfortably inside the window.
     assert!(
-        !is_unresponsive(now, now - Duration::from_millis(30), Duration::from_millis(60)),
+        !is_unresponsive(
+            now,
+            now - Duration::from_millis(30),
+            Duration::from_millis(60)
+        ),
         "a worker still inside its timeout window was declared dead"
     );
     // Just inside the boundary.
@@ -218,5 +222,9 @@ fn the_timeout_rule_is_the_one_in_the_blueprint() {
     let timeout = Duration::from_millis(6000);
     let now = Instant::now();
     assert!(!is_unresponsive(now, now - timeout, timeout));
-    assert!(is_unresponsive(now, now - timeout - Duration::from_millis(1), timeout));
+    assert!(is_unresponsive(
+        now,
+        now - timeout - Duration::from_millis(1),
+        timeout
+    ));
 }

@@ -219,7 +219,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 38 modules, 11,859 lines
+## `scripts/` — 38 modules, 11,863 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -234,7 +234,7 @@ edit the module docstring instead and run it again.
 | `check_install.py` | 93 | Is everything in requirements.txt really installed in this environment? | test_check_install, test_dependency_policy |
 | `check_mutations.py` | 224 | Targeted seeded mutation checks; not a comprehensive mutation score. | — |
 | `collect_install.py` | 444 | scripts/collect_install.py — find the DATA in an install folder, and prove it. | test_collect_install, test_launchers |
-| `deep_scan.py` | 543 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
+| `deep_scan.py` | 547 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
 | `evolve.py` | 265 | scripts/evolve.py — the missing engine for core/selfimprove.py. | test_evolve_script, test_runtime_files_ignored |
 | `fake_provider.py` | 300 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
 | `fast_verify.py` | 369 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
@@ -262,7 +262,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 138 modules, 38,217 lines
+## `tests/` — 138 modules, 38,225 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -396,7 +396,7 @@ edit the module docstring instead and run it again.
 | `test_ui_tree.py` | 297 | tests/test_ui_tree.py — the snapshot model, without an operating system. | test_ui_tree |
 | `test_unified_undo.py` | 632 | Tests for Issue #5: one unified `undo` command across all write tools and plugins. | — |
 | `test_update_releases.py` | 161 | Offline tests for release-manifest verification and local update-channel policy. | — |
-| `test_upstream_sync.py` | 1,651 | `scripts/upstream_sync.py`: it says truthfully what upstream Mark changed, and it changes nothing. | — |
+| `test_upstream_sync.py` | 1,659 | `scripts/upstream_sync.py`: it says truthfully what upstream Mark changed, and it changes nothing. | — |
 | `test_verify_script.py` | 247 | `scripts/verify.py`: it catches what the suite leaves behind, and it does only its job. | — |
 | `test_video_player.py` | 33 | Malformed model arguments must fail closed rather than crash video playback. | — |
 | `test_wake_word.py` | 178 | `core/wake_word.py`: one "Hey Jarvis" is one wake, and going to sleep forgets what was heard before. | — |

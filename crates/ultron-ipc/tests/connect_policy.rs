@@ -89,7 +89,10 @@ fn empty_policy_denies_everything_and_needs_no_supervisor() {
         }),
         ConnectDecision::Deny(DeniedTarget::PortNotAllowed { port: 11434 })
     );
-    assert_eq!(ConnectPolicy::loopback_port(1).filter_mode(), FilterMode::Supervised);
+    assert_eq!(
+        ConnectPolicy::loopback_port(1).filter_mode(),
+        FilterMode::Supervised
+    );
 }
 
 #[test]
@@ -286,10 +289,7 @@ fn injection_is_supported() -> Result<(), String> {
     let (major, minor) = unsafe {
         let mut name: libc::utsname = std::mem::zeroed();
         if libc::uname(&mut name) != 0 {
-            return Err(format!(
-                "uname failed: {}",
-                std::io::Error::last_os_error()
-            ));
+            return Err(format!("uname failed: {}", std::io::Error::last_os_error()));
         }
         let release = std::ffi::CStr::from_ptr(name.release.as_ptr())
             .to_string_lossy()
@@ -314,10 +314,7 @@ fn injection_is_supported() -> Result<(), String> {
     // it keeps every irreversible effect out of the test process.
     let pid = unsafe { libc::fork() };
     if pid < 0 {
-        return Err(format!(
-            "fork failed: {}",
-            std::io::Error::last_os_error()
-        ));
+        return Err(format!("fork failed: {}", std::io::Error::last_os_error()));
     }
     if pid == 0 {
         // Child: async-signal-safe calls only.
@@ -422,7 +419,12 @@ fn end_to_end_injection_when_supported() {
             pair.as_mut_ptr(),
         )
     };
-    assert_eq!(created, 0, "socketpair failed: {}", std::io::Error::last_os_error());
+    assert_eq!(
+        created,
+        0,
+        "socketpair failed: {}",
+        std::io::Error::last_os_error()
+    );
     let (parent_sock, child_sock) = (pair[0], pair[1]);
 
     // ---- 3. Fork.
@@ -436,14 +438,14 @@ fn end_to_end_injection_when_supported() {
             libc::close(parent_sock);
 
             let mode = FilterMode::Supervised;
-            let (listener_fd, keep_alive) =
-                match ultron_ipc::notify::connect::seccomp_filter(mode) {
-                    Ok(handle) => match handle.raw() {
-                        Some(fd) => (fd, handle),
-                        None => libc::_exit(90),
-                    },
-                    Err(_) => libc::_exit(91),
-                };
+            let (listener_fd, keep_alive) = match ultron_ipc::notify::connect::seccomp_filter(mode)
+            {
+                Ok(handle) => match handle.raw() {
+                    Some(fd) => (fd, handle),
+                    None => libc::_exit(90),
+                },
+                Err(_) => libc::_exit(91),
+            };
 
             // Hand the listener to the supervisor over SCM_RIGHTS. `keep_alive` owns the
             // fd, so it must not be dropped before this point.
@@ -549,13 +551,7 @@ fn end_to_end_injection_when_supported() {
     unsafe { libc::waitpid(pid, &mut status, 0) };
 
     let mut record = [0u8; 8];
-    let received = unsafe {
-        libc::read(
-            parent_sock,
-            record.as_mut_ptr() as *mut _,
-            record.len(),
-        )
-    };
+    let received = unsafe { libc::read(parent_sock, record.as_mut_ptr() as *mut _, record.len()) };
     stop.store(true, std::sync::atomic::Ordering::Relaxed);
     let stats = supervisor.join().expect("supervisor thread panicked");
     let _ = echo_thread.join();
@@ -566,7 +562,10 @@ fn end_to_end_injection_when_supported() {
     } else {
         -1
     };
-    assert_eq!(exit_code, 0, "child failed to complete; exit code {exit_code}");
+    assert_eq!(
+        exit_code, 0,
+        "child failed to complete; exit code {exit_code}"
+    );
 
     assert_eq!(received, 8, "child did not report a result record");
     let flags = record[0];
@@ -596,14 +595,22 @@ fn end_to_end_injection_when_supported() {
     // ADDFD the supervisor performed. In Supervised mode the filter has no ALLOW path
     // for connect(2), so a raw connect is impossible by construction; this asserts the
     // construction actually holds at runtime.
-    assert_eq!(stats.injected, 1, "supervisor injected {} fds, expected 1", stats.injected);
+    assert_eq!(
+        stats.injected, 1,
+        "supervisor injected {} fds, expected 1",
+        stats.injected
+    );
     assert!(
         stats.notifications >= 3,
         "only {} notifications for 3 connect attempts; the filter is not intercepting",
         stats.notifications
     );
     assert_eq!(stats.denied, 2, "expected 2 denials, saw {}", stats.denied);
-    assert_eq!(stats.addfd_failures, 0, "ADDFD failed {} times", stats.addfd_failures);
+    assert_eq!(
+        stats.addfd_failures, 0,
+        "ADDFD failed {} times",
+        stats.addfd_failures
+    );
 
     eprintln!(
         "connect_public=DENIED_EACCES\n\
@@ -646,7 +653,12 @@ fn bind_echo_server(port: u16) -> i32 {
             std::io::Error::last_os_error()
         );
         let listening = libc::listen(fd, 4);
-        assert_eq!(listening, 0, "listen(): {}", std::io::Error::last_os_error());
+        assert_eq!(
+            listening,
+            0,
+            "listen(): {}",
+            std::io::Error::last_os_error()
+        );
         fd
     }
 }
@@ -806,9 +818,7 @@ fn deny_all_filter_refuses_udp_and_raw_sockets() {
     if pid == 0 {
         unsafe {
             libc::close(parent_sock);
-            let _keep = match ultron_ipc::notify::connect::seccomp_filter(
-                FilterMode::DenyAll,
-            ) {
+            let _keep = match ultron_ipc::notify::connect::seccomp_filter(FilterMode::DenyAll) {
                 Ok(handle) => handle,
                 Err(_) => libc::_exit(91),
             };
@@ -844,9 +854,7 @@ fn deny_all_filter_refuses_udp_and_raw_sockets() {
     unsafe { libc::waitpid(pid, &mut status, 0) };
 
     let mut record = [0u8; 8];
-    let received = unsafe {
-        libc::read(parent_sock, record.as_mut_ptr() as *mut _, record.len())
-    };
+    let received = unsafe { libc::read(parent_sock, record.as_mut_ptr() as *mut _, record.len()) };
     assert_eq!(received, 8, "child did not report");
     assert_eq!(
         { libc::WEXITSTATUS(status) },
@@ -855,7 +863,11 @@ fn deny_all_filter_refuses_udp_and_raw_sockets() {
     );
 
     let flags = record[0];
-    assert_ne!(flags & UDP_DENIED, 0, "socket(AF_INET, SOCK_DGRAM, 0) was not denied");
+    assert_ne!(
+        flags & UDP_DENIED,
+        0,
+        "socket(AF_INET, SOCK_DGRAM, 0) was not denied"
+    );
     assert_ne!(flags & RAW_DENIED, 0, "SOCK_RAW was not denied");
     assert_ne!(
         flags & TCP_ALLOWED_DGRAM_FAMILY,

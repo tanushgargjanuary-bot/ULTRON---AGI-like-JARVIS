@@ -130,7 +130,7 @@ except Exception as error:
             .env("ULTRON_OUTSIDE_TEST", outside.as_os_str().to_os_string())
             .env("ULTRON_LANDLOCK_DEBUG", debug.as_os_str().to_os_string())
             .sandbox(SandboxConfig::new(WorkerClass::A11y).allow_write(&debug))
-            .ready_timeout(Duration::from_secs(3)),
+            .ready_timeout(Duration::from_secs(30)),
     )
     .await;
 

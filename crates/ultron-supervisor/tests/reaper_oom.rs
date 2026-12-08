@@ -16,10 +16,7 @@ use ultron_supervisor::reaper::{ExitReason, Reaper, WorkerRegistry};
 
 fn registry_and_reaper() -> (std::sync::Arc<WorkerRegistry>, std::sync::Arc<Reaper>) {
     let registry = std::sync::Arc::new(WorkerRegistry::new());
-    let reaper = std::sync::Arc::new(Reaper::new(
-        registry.clone(),
-        Duration::from_millis(10),
-    ));
+    let reaper = std::sync::Arc::new(Reaper::new(registry.clone(), Duration::from_millis(10)));
     (registry, reaper)
 }
 
@@ -131,7 +128,10 @@ async fn the_reaper_never_collects_a_pid_the_supervisor_owns() {
 
     // The owner's wait must still succeed and report the real exit code. If the reaper had
     // stolen the status this returns ECHILD / an error instead of exit code 7.
-    let status = child.wait().await.expect("the owner can still collect its own status");
+    let status = child
+        .wait()
+        .await
+        .expect("the owner can still collect its own status");
     assert_eq!(
         status.code(),
         Some(7),

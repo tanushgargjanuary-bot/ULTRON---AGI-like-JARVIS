@@ -30,7 +30,10 @@ fn spine_echo_commits_one_event() {
     let _ = std::fs::remove_file(&db_path);
 
     let spine_bin = spine_binary_path();
-    assert!(spine_bin.exists(), "ultron-spine binary not found at {spine_bin:?}");
+    assert!(
+        spine_bin.exists(),
+        "ultron-spine binary not found at {spine_bin:?}"
+    );
 
     // Spawn the spine binary with ULTRON_DB pointing at a temp file.
     let mut child = Command::new(&spine_bin)
@@ -49,9 +52,7 @@ fn spine_echo_commits_one_event() {
             .expect("write to spine stdin");
     }
 
-    let output = child
-        .wait_with_output()
-        .expect("wait for spine process");
+    let output = child.wait_with_output().expect("wait for spine process");
 
     // Exit code must be 0.
     assert!(
@@ -73,18 +74,12 @@ fn spine_echo_commits_one_event() {
     let count: i64 = connection
         .query_row("SELECT COUNT(*) FROM events", [], |row| row.get(0))
         .expect("query events count");
-    assert_eq!(
-        count, 1,
-        "exactly one event must be committed, got {count}"
-    );
+    assert_eq!(count, 1, "exactly one event must be committed, got {count}");
 
     let causal_seq: i64 = connection
         .query_row("SELECT causal_seq FROM events", [], |row| row.get(0))
         .expect("query causal_seq");
-    assert_eq!(
-        causal_seq, 1,
-        "causal_seq must be 1, got {causal_seq}"
-    );
+    assert_eq!(causal_seq, 1, "causal_seq must be 1, got {causal_seq}");
 
     let _ = std::fs::remove_file(&db_path);
     let _ = std::fs::remove_file(db_path.with_extension("sqlite3-wal"));

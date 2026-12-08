@@ -120,11 +120,7 @@ pub const BALD_ENSEMBLE_SIZE: usize = 5;
 /// carries no information and must score 0 regardless of the posterior's spread -- that is
 /// the property that makes BALD prefer "what editor does the user launch" over "what is the
 /// hostname" when the uncertainty is about the user's editor.
-pub fn bald_score(
-    _posterior: &BetaPosterior,
-    sensitivity: f64,
-    ensemble: &[BetaPosterior],
-) -> f64 {
+pub fn bald_score(_posterior: &BetaPosterior, sensitivity: f64, ensemble: &[BetaPosterior]) -> f64 {
     ensemble_spread(sensitivity, ensemble).powi(2) / MAX_PROBABILITY_VARIANCE
 }
 
@@ -346,7 +342,10 @@ mod tests {
 
     fn vocabulary() -> Vec<(CandidateQuery, f64)> {
         vec![
-            (CandidateQuery::new("shell.history.read", "shell://history"), 0.9),
+            (
+                CandidateQuery::new("shell.history.read", "shell://history"),
+                0.9,
+            ),
             (CandidateQuery::new("env.read", "env://EDITOR"), 0.35),
             (CandidateQuery::new("env.read", "env://HOSTNAME"), 0.0),
         ]
@@ -400,7 +399,10 @@ mod tests {
     fn an_expected_observation_is_not_surprising() {
         let posterior = BetaPosterior::from_confidence(0.9);
         let value = surprise(&posterior, true);
-        assert!(!exceeds_threshold(value), "an agreeing observation must not trigger");
+        assert!(
+            !exceeds_threshold(value),
+            "an agreeing observation must not trigger"
+        );
         assert!(value < 0.2, "expected a small surprise, got {value}");
     }
 

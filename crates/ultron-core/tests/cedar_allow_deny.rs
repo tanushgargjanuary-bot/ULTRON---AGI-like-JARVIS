@@ -69,8 +69,11 @@ fn cedar_allow_deny_and_policy_hash_are_stable_and_content_bound() {
     let path = temporary_policy_dir();
     fs::create_dir(&path).expect("create temporary policy directory");
     let policy_file = path.join("ultron-base.cedar");
-    fs::write(&policy_file, include_bytes!("../../../policy/ultron-base.cedar"))
-        .expect("write baseline policy");
+    fs::write(
+        &policy_file,
+        include_bytes!("../../../policy/ultron-base.cedar"),
+    )
+    .expect("write baseline policy");
     let first = PolicyEngine::from_directory(&path).expect("first policy load");
     let second = PolicyEngine::from_directory(&path).expect("second policy load");
     assert_eq!(first.policy_hash(), second.policy_hash());

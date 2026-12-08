@@ -1,0 +1,5 @@
+[toolchain]
+# Pinned so `cargo fmt` and `cargo clippy` give the same answer on every machine
+# and in CI. Update it in the same change as a Cargo.lock regeneration.
+channel = "1.96.0"
+components = ["rustfmt", "clippy"]

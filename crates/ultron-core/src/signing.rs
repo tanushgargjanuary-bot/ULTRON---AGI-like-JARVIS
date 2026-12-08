@@ -15,7 +15,10 @@ impl std::fmt::Display for SignatureError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidNonceLength(length) => {
-                write!(formatter, "expected a {NONCE_LENGTH}-byte nonce, got {length}")
+                write!(
+                    formatter,
+                    "expected a {NONCE_LENGTH}-byte nonce, got {length}"
+                )
             }
             Self::BadSignature => formatter.write_str(DENIAL_PROOF_BAD_SIGNATURE),
         }

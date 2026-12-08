@@ -298,11 +298,7 @@ pub fn hash_from_slice(bytes: &[u8]) -> Option<StateHash> {
 /// The signature is the design: `effect` is a closure taking no arguments and returning the
 /// world state *after* it ran, so it is impossible to record a post-hash for an effect that
 /// was not performed, or to perform the effect without having passed `check_pre`.
-pub fn effectuate<F>(
-    guard: &EffectGuard,
-    before: &WorldState,
-    effect: F,
-) -> EffectResult
+pub fn effectuate<F>(guard: &EffectGuard, before: &WorldState, effect: F) -> EffectResult
 where
     F: FnOnce() -> WorldState,
 {
@@ -403,7 +399,10 @@ mod tests {
         let result = effectuate(&guard, &state("running"), || state("crashed"));
         assert_eq!(result.outcome, EffectOutcome::FailedPostHashMismatch);
         assert_eq!(result.actual_post, Some(state("crashed").hash()));
-        assert!(!result.is_retryable(), "a landed effect must not be retried");
+        assert!(
+            !result.is_retryable(),
+            "a landed effect must not be retried"
+        );
         assert_eq!(result.outcome.events_outcome(), "FAILED_WORKER");
     }
 }

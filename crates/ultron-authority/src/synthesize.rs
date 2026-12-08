@@ -13,9 +13,7 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::Path;
 
-use crate::types::{
-    Capability, CapabilitySet, ReversibilityTier, Scope,
-};
+use crate::types::{Capability, CapabilitySet, ReversibilityTier, Scope};
 
 /// Minimal schema store: registered argument schema names.
 /// Deferred from Phase 0: full schema compilation lives here eventually.
@@ -85,21 +83,17 @@ impl SynthesizeTable {
     /// - capabilities must not be empty
     /// - scope_uris must not be empty
     /// - argument_schema must reference a registered schema in `schema_store`
-    pub fn load(
-        path: &Path,
-        schema_store: &SchemaStore,
-    ) -> Result<Self, SynthesizeError> {
-        let contents = std::fs::read_to_string(path)
-            .map_err(SynthesizeError::Io)?;
-        let file: SynthesizeFile = toml::from_str(&contents)
-            .map_err(SynthesizeError::Toml)?;
+    pub fn load(path: &Path, schema_store: &SchemaStore) -> Result<Self, SynthesizeError> {
+        let contents = std::fs::read_to_string(path).map_err(SynthesizeError::Io)?;
+        let file: SynthesizeFile = toml::from_str(&contents).map_err(SynthesizeError::Toml)?;
 
         let mut map = HashMap::new();
         for entry in file.mapping {
             if entry.scope_type != "ExactSet" {
-                return Err(SynthesizeError::InvalidEntry(
-                    format!("scope_type must be ExactSet, got {}", entry.scope_type),
-                ));
+                return Err(SynthesizeError::InvalidEntry(format!(
+                    "scope_type must be ExactSet, got {}",
+                    entry.scope_type
+                )));
             }
             if entry.capabilities.is_empty() {
                 return Err(SynthesizeError::InvalidEntry(
@@ -191,10 +185,7 @@ allow_shell = false
         );
         let store = SchemaStore::default();
         let result = SynthesizeTable::load(&path, &store);
-        assert!(
-            result.is_err(),
-            "scope_type = All must be rejected"
-        );
+        assert!(result.is_err(), "scope_type = All must be rejected");
         match result.unwrap_err() {
             SynthesizeError::InvalidEntry(msg) => {
                 assert!(msg.contains("scope_type must be ExactSet"));
