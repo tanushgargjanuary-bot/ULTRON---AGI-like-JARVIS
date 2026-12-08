@@ -1,12 +1,9 @@
 ## Current continuation point — 2026-12-03
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
-**Main baseline:** `eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b` (PR #77 documentation closeout merged)
-**Phase:** 2 — Recursive Leverage Engineering (RLE)
-**Active branch:** `phase2/meta-tool-opportunity-radar`
-**PR:** [#78 — Meta-Tool Opportunity Radar](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/pull/78)
-**Tested head:** `a2728f390c2ab51d5816bd458ae6e9b5c5840ae0`
-**Status:** implementation, generated module map and regression tests complete. Push fast gate, PR fast gate, Reviewdog and full Linux/Windows verification all pass on this exact head. CodeRabbit reviewed earlier revisions; its latest published review covered `4f3148a8dfc1b980a57c2c54ea365a061e22a9c4`, not the current code-tested head `a2728f390c2ab51d5816bd458ae6e9b5c5840ae0`. Prior actionable findings were fixed; no independent review of the current code-tested head is recorded. The repository manifest also forbids merging without explicit owner approval; do not merge on the basis of CI alone.
+**Repository:** `tanushgargjanuary-bot/Ultron-Jarvis`
+**Code merge commit:** `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (PR #76)
+**PR #76:** merged with a reversible merge commit.
+**Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.
 
 ### Phase 1 closeout
 
@@ -70,7 +67,7 @@ Implemented on `phase2/meta-tool-opportunity-radar`:
 
 **Historical detailed audit record begins:** 2026-11-20 — a review pass on branch `arena/850afbc9-ultron-agi-like-jarvis`, cut from `main` at `cf02c0e`, followed on 2026-11-21 by a second review whose twelve findings were all fixed, and then by the self-change work that was left (the button, the boot guard, the referee file `core/self_change.py`). See "Review pass 2026-11-20 and its follow-ups 2026-11-21" below for where the changes are. On 2026-11-22 that branch was merged as PR #22 (`df115bb`), and a follow-up branch, `arena/8c75f708-ultron-agi-like-jarvis`, added the way new Mark releases are followed (section 10).
 
-- **Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
+- **Repository:** `tanushgargjanuary-bot/Ultron-Jarvis`
 - **Visibility:** Public
 - **Permanent integration branch:** `main`
 - **`main` HEAD recorded in the 2026-11-26 historical snapshot:** `dc1f66e` (the merge of PR #40; not the current main SHA).
@@ -263,7 +260,7 @@ GitHub Actions:
 - Do not remove tracked historical records such as `log.txt`, `HANDOFF.md`, or `verification-results.txt` merely because they are large. Check their role and references first.
 - Root pointer files `ALGORITHMS.md`, `CUSTOM_ULTRON.md`, and `PUBLISH.md` intentionally preserve old links and packaging contracts. Their full guides live under `docs/reference/`.
 - `docs/MAP.md` is generated. Regenerate only when source modules/tests change.
-- The repository's public landing page is `readme.md` (lowercase).
+- The repository's public landing page is `README.md`.
 
 ## 8. Current limitations and unfinished work
 
@@ -326,7 +323,7 @@ The strategy is selective reuse. Review the exact source SHA and licence, compar
 
 ## 12. Read-first navigation
 
-1. [Repository README](../readme.md)
+1. [Repository README](../README.md)
 2. [Agent maintenance system](../docs/AGENT_MAINTENANCE.md)
 3. [MARK/JARVIS upstream research](../docs/UPSTREAM_RESEARCH.md)
 4. [Architecture](../ARCHITECTURE.md)

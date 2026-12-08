@@ -112,7 +112,7 @@ The planner reports completed tool-step outcomes to the local `KnowledgeStore`. 
 
 ## Reading order for a newcomer
 
-1. `readme.md` — what the product is, and what changed last.
+1. `README.md` — what the product is, and what changed last.
 2. `ARCHITECTURE.md` — this page.
 3. `docs/MAP.md` — the modules, generated.
 4. `DECISIONS.md` — what the owner decided, and where it is enforced.

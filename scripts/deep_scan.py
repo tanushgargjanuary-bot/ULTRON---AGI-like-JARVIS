@@ -34,7 +34,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SKIP_DIRS = {".git", ".venv", "__pycache__", ".ruff_cache", ".hypothesis",
-             "verification", "node_modules", "build", "dist"}
+             "verification", "node_modules", "build", "dist",
+             # The worker runtime spawned by ultron-supervisor tests is copied
+             # from the monorepo and synced upstream; the supervisor's own tests
+             # cover it, and local edits here would only diverge from upstream.
+             "ultron_workers"}
 
 HIGH, MEDIUM, LOW = "high", "medium", "low"
 

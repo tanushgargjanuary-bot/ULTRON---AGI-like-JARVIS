@@ -45,3 +45,6 @@ curriculum/**   linguist-data=true
 docs/**         linguist-documentation=true
 sidecar/**      linguist-vendored=true
 
+
+# Canonical protobuf vectors and dumps are opaque bytes, never text.
+*.bin binary

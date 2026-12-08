@@ -273,7 +273,9 @@ class IndexCostTests(unittest.TestCase):
 
     def test_a_query_against_a_large_index_stays_cheap(self):
         import time
+        from unittest import mock
 
+        from core import fuzzy as fuzzy_module
         from core.fuzzy import FuzzyIndex
 
         names = [f"Program Number {i} Edition" for i in range(580)] + [
@@ -285,13 +287,38 @@ class IndexCostTests(unittest.TestCase):
         for phrase in spoken:                       # warm the branch predictor
             index.query(phrase, limit=1)
 
+        # The cost this test protects is one full score per surviving candidate,
+        # and the bigram gate exists to keep that count near zero. Counting is
+        # the deterministic form of "cheap": an ungated query scores all 584
+        # names. The old wall-clock assertion flaked on a shared runner
+        # (2.0176 ms against a 2.0 ms limit), and a timing failure is not
+        # evidence of a regression, while this count is.
+        real_match_score = fuzzy_module.match_score
+        calls = {"n": 0}
+
+        def counting(*args, **kwargs):
+            calls["n"] += 1
+            return real_match_score(*args, **kwargs)
+
+        with mock.patch.object(fuzzy_module, "match_score", counting):
+            worst = 0
+            for _ in range(20):
+                for phrase in spoken:
+                    calls["n"] = 0
+                    index.query(phrase, limit=1)
+                    worst = max(worst, calls["n"])
+        self.assertLessEqual(worst, 10, f"{worst} full scorings for one query")
+
+        # Wall-clock as a smoke check only, with a wide margin: it still catches
+        # an order-of-magnitude regression (normalising every candidate was
+        # 11.7 ms) without failing because the runner was busy.
         start = time.perf_counter()
         rounds = 20
         for _ in range(rounds):
             for phrase in spoken:
                 index.query(phrase, limit=1)
         per_query_ms = (time.perf_counter() - start) * 1000 / (rounds * len(spoken))
-        self.assertLess(per_query_ms, 2.0, f"{per_query_ms:.2f} ms per query")
+        self.assertLess(per_query_ms, 8.0, f"{per_query_ms:.2f} ms per query")
 
     def test_the_gate_does_not_lose_the_matches_it_protects(self):
         from core.fuzzy import FuzzyIndex
