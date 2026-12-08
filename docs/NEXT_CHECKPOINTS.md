@@ -1,6 +1,6 @@
 ## Current continuation point — 2026-12-03
 
-**Repository:** `tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS`
+**Repository:** `tanushgargjanuary-bot/Ultron-Jarvis`
 **Code merge commit:** `0f5e4486df1ff8cb14c23ca98f8d30a5316e3a44` (PR #76)
 **PR #76:** merged with a reversible merge commit.
 **Post-merge full verification:** run [47136874710](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47136874710) was still running when this snapshot was prepared; recheck its final result before treating post-merge CI as complete.

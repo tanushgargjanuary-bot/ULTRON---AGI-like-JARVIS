@@ -1,6 +1,6 @@
 schema_version: "1.0"
 repository:
-  id: "github:tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS"
+  id: "github:tanushgargjanuary-bot/Ultron-Jarvis"
   profile: advanced
   status: active
   default_branch: main

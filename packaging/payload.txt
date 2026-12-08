@@ -18,7 +18,7 @@ run.bat
 setup.py
 requirements.txt
 requirements-dev.txt
-readme.md
+README.md
 LICENSE
 AGENTS.md
 ARCHITECTURE.md

@@ -2,7 +2,7 @@
 
 **Done.** The repository is live and it has the full history, not a snapshot.
 
-    https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS
+    https://github.com/tanushgargjanuary-bot/Ultron-Jarvis
     branch main · 7 commits · pushed 2026-11-06
 
 Ultron now ships its own next changes through `custom_jarvis/ship.py`. This page
@@ -61,5 +61,5 @@ file and holds nothing private.
 Ultron is a derivative of **FatihMakes/Mark-LVI**, licensed **CC BY-NC 4.0**.
 That licence allows publishing this work non-commercially **with attribution**.
 It does not allow selling it. Keep `LICENSE` and the attribution paragraph in
-`readme.md`; deleting them is the one change that makes the repository unlawful,
+`README.md`; deleting them is the one change that makes the repository unlawful,
 not the publication itself.

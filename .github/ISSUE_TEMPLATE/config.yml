@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
   - name: Report a security vulnerability (private)
-    url: https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/security/advisories/new
+    url: https://github.com/tanushgargjanuary-bot/Ultron-Jarvis/security/advisories/new
     about: Please report security problems privately, never in a public issue. See SECURITY.md.
   - name: The shared Notion space
     url: https://app.notion.com/p/Agents-one-place-one-format-4117855d70f181f8a85be8ebbe5066bc

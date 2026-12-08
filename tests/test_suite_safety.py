@@ -474,7 +474,7 @@ class Workflow(unittest.TestCase):
 
 class Licence(unittest.TestCase):
     def test_attribution_survives(self):
-        readme = (ROOT / "readme.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("FatihMakes", readme)
         self.assertIn("BY-NC", readme)
         self.assertIn("Creative Commons", readme)
