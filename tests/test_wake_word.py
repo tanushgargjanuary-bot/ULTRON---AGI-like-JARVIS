@@ -7,7 +7,7 @@ woke is still in there when it goes back to sleep, so words said minutes earlier
 phrase without it; that number was not reproduced here, because the real model is not run by these tests.
 A stand-in whose score stays above the threshold until it is reset behaves the way those buffers do.
 
-`main.py` imports `sounddevice` at module level, so `JarvisLive.sleep` is checked where it stands in the source
+`main.py` loads `sounddevice` only when microphone/speaker streams are opened, so `JarvisLive.sleep` can be checked without audio hardware
 and not run, as `tests/test_background_loops.py` does for the loops it checks. (Running it would take a second
 `exec`, and the debt ceiling for those is one.)
 """

@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Headless-safe audio import, 2026-12-04
+
+**What changed.** Removed the module-level `sounddevice` import from `main.py`. PortAudio now loads only inside the microphone and speaker stream operations. A subprocess regression test blocks all `sounddevice` imports and verifies that `import main` succeeds without audio hardware.
+
+**Why.** The Linux proof gate showed that importing `main.py` initialized PortAudio and failed when the hosted runner had no PulseAudio service. This prevented non-audio startup and made the `budgets` claim PARTIAL.
+
+**Boundary.** Real microphone/speaker operation still requires a working audio backend and remains an owner-machine check. Missing audio should fail when audio is requested, not while importing the application.
+
 ### Routing wiring proof for issue #3, 2026-12-01
 
 **What changed.** Added a regression test that checks `main.py` builds `RoutedLLM` and passes it to the pipeline engine. Strengthened the three-purpose routing test to check the exact model line for each selected route. Fixed `scripts/map.py` so a Windows console with an older code page escapes unsupported characters instead of failing while it prints the map. Made three test reads/captures use explicit UTF-8 so the Windows test suite does not depend on the machine's default code page.
