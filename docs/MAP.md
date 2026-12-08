@@ -106,7 +106,7 @@ edit the module docstring instead and run it again.
 | `brain.py` | 1,379 | Jarvis Brain - LLM reasoning, intent classification, and skill routing. | test_autonomy_upgrades, test_plan_state |
 | `compat.py` | 196 | Optional-dependency adapters; importing this module needs only Python. | test_autonomy_upgrades |
 | `decision.py` | 118 | Choose between candidate actions with arithmetic, not with a feeling. | test_decision_layers, test_display_text, test_gate_holds_input, test_glossary, test_launch_guard, test_local_detector, test_local_model, test_mcp_client, test_policy, test_removed_features, test_repair_judgment, test_self_modify_gate, test_suite_algorithms, test_suite_assistant, test_suite_safety, test_tool_contract, test_upstream_sync |
-| `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
+| `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_fuzzy, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
 | `failure_memory.py` | 175 | Bounded local incident signatures and cooldowns, not an authorization policy. | test_autonomy_upgrades |
 | `goal_verifier.py` | 147 | Deterministic, workspace-confined assertions; never executes project code. | test_autonomy_upgrades |
 | `health_center.py` | 421 | Persistent notices for detected failures, with safe background repair proposals. | test_health_center |
@@ -262,7 +262,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 138 modules, 38,192 lines
+## `tests/` — 138 modules, 38,219 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -310,7 +310,7 @@ edit the module docstring instead and run it again.
 | `test_file_processor_safety.py` | 30 | Tests that file processing refuses unsafe paths. | — |
 | `test_file_processor_undo.py` | 69 | Tests that processed files can be restored with undo. | — |
 | `test_find_files_sensitive.py` | 62 | A folder search must not walk into a key store. | — |
-| `test_fuzzy.py` | 374 | tests/test_fuzzy.py — the matcher, measured as an accuracy, not a vibe. | test_fuzzy |
+| `test_fuzzy.py` | 401 | tests/test_fuzzy.py — the matcher, measured as an accuracy, not a vibe. | test_fuzzy |
 | `test_gate_holds_input.py` | 120 | While the owner is being asked something, nothing but a read runs. | — |
 | `test_gemini_api_version.py` | 127 | Every Gemini client the program builds says which API version it wants. | — |
 | `test_gemini_local_auto_fallback.py` | 44 | Test automatic local model failover when cloud rungs are exhausted. | test_gemini_resilience |
