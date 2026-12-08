@@ -29,6 +29,7 @@ CREATED_AT_RUNTIME = {
     "config/api_keys.json", "memory/long_term.json", "state/active_plan.json",
     "plugins/_helper.py",       # AGENTS.md: the shape of a helper module's name
     "verification/deep-scan.json",   # written by `scripts/deep_scan.py --json`; the folder is ignored
+    "verification-results.txt",     # kept in git history; intentionally untracked since 2026-12-08
 }
 
 REFERENCE = re.compile(

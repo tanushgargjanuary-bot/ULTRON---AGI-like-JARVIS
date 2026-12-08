@@ -136,7 +136,7 @@ class GitignoreTests(unittest.TestCase):
             subprocess.run([self.GIT, "init", "-q", str(repo)], check=True)
             (repo / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
             for name in ("run.bat", "main.py", "requirements.txt", "log.txt",
-                         "ALGORITHMS.md", "verification-results.txt"):
+                         "ALGORITHMS.md"):
                 with self.subTest(name=name):
                     done = subprocess.run(
                         [self.GIT, "check-ignore", "-q", name], cwd=repo, check=False
