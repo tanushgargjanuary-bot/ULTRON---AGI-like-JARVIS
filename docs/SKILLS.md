@@ -236,3 +236,16 @@ It never collects window titles, documents or command lines outside that one
 Java case. `background_status` exposes the same read inside the skill engine, and
 `main.py` puts one compact line into the session prompt, so the assistant starts
 each session knowing what is open instead of asking.
+
+
+## Meta-tool opportunity radar (Phase 2)
+
+ULTRON can now look for repeated multi-step workflows and propose a reusable skill pack. See [Meta-Tool Opportunity Radar](META_TOOL_RADAR.md) for the thresholds, storage contract and approval path.
+
+- The planner records only attempted tool names, per-step success and elapsed time.
+- The local store mines contiguous sequences of 2-8 tools. It keeps at most 500 patterns.
+- A candidate needs at least three successful observations, at least three attempts and an observed success rate of at least 80%.
+- Existing skills suppress duplicate candidates.
+- Only reviewed read-only tools with a static argument template can be built. Unknown or variable arguments are reported as blockers, never guessed.
+- `meta_tool_opportunities` is read-only. `build_meta_tool` installs the exact reviewed JSON pack only after approval.
+- Generated packs are data, not source code. They cannot add tools, write files or bypass the existing skill-pack validator.

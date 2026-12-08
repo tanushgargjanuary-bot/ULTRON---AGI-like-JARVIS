@@ -1683,6 +1683,57 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 
 
 **Proof integration.** Updated `scripts/proof_gate.py` so `sees_screen` checks an actual AT-SPI accessibility-tree snapshot on Linux, while retaining Windows UI Automation on Windows. Added tests for Linux AT-SPI success and missing-session skip. This does not make screen pixels or owner-machine interaction proven on a headless runner.
+---
+## 2026-12-03 — Phase 2 Meta-Tool Opportunity Radar
+
+**Objective.** Implement Recursive Leverage Engineering: detect repeated workflows, score whether they justify a reusable meta-tool, and build the safe ones through ULTRON's existing skill-pack mechanism.
+
+**Implementation branch.** `phase2/meta-tool-opportunity-radar` (based on main after PR #77).
+
+**Changes.**
+- Added bounded local workflow-pattern storage to `KnowledgeStore`: ordered tool-name n-grams (2-8 steps), attempts, successes, successful execution time and last-seen time. Only registered tool names are retained; unknown model-generated names are discarded. No task text, arguments, paths, outputs or file contents are stored.
+- Added planner completion callback and service collector. Only the attempted prefix is recorded; each sequence succeeds only if every tool in it completed. Preview-only plans are excluded.
+- Added `meta_tool_opportunities` (read-only) and `build_meta_tool` (approval-gated) tools.
+- The radar requires at least three successful repeats, three attempts and 80% observed success rate; reports Wilson lower bound and a non-ROI priority heuristic.
+- The builder installs only validated JSON skill packs composed of read-only tools with reviewed static argument templates. It does not generate or execute source code.
+- Added unit and service integration tests for privacy, storage, success/failure accounting, thresholds, duplicate suppression, pack validation and approval denial.
+- Added `docs/META_TOOL_RADAR.md` and updated architecture, skill guide, README, index and changelog.
+
+**Verification.** Tested head `1aa624e2ade16bcb54ec95ad479981718f292ff0`: fast push [47166696446](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166696446), PR fast [47166709716](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709716), Reviewdog [47166709794](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709794), and full Linux/Windows [47166709810](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47166709810) all passed. Linux: 3,189 tests, 1,000 stress scenarios, 15 seeded mutations, migration checks passed, proof 24 PROVEN / 13 PARTIAL. Windows: 3,189 tests (1,595 + 1,594 shards), 1,000 stress scenarios, 15 seeded mutations, migration checks passed, proof 28 PROVEN / 9 PARTIAL. Linux optional instrument report: 17 passed, 2 hosted-environment failures (no display/PulseAudio), 15 skipped. Windows native report: 24 passed, 0 failed, 12 skipped.
+
+**Independent review.** CodeRabbit reviewed the initial PR diff and found four actionable issues. All four were fixed and their review threads resolved. A fresh review request on the later telemetry implementation was rate-limited; latest-head independent review remains open. Do not merge until that requirement is satisfied.
+
+**Environment limitation.** `scripts/agent_workspace.py` was not run because this session has no mounted Git checkout and the container cannot resolve GitHub. Remote branch/file/commit evidence is available; local working-tree state is unknown.
+
+**Next.** Obtain a fresh independent review of the final PR head, fix any findings, rerun required checks, then merge only if the review and checks pass.
+
+
+---
+## 2026-12-03 — Phase 2 final verification and review gate
+
+**Exact tested head.** `b78c8503bae8bc3f8b44043ec3755de24f10dec1` on `phase2/meta-tool-opportunity-radar`.
+
+**Verification.**
+- Push fast gate [47172833650](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172833650), PR fast gate [47172846741](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172846741), and Reviewdog [47172846921](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172846921) passed.
+- Full verify [47172847017](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172847017) passed on Linux and Windows.
+- Linux: 3,189 tests, 1,000 stress scenarios, 15 targeted seeded mutations, migration checks passed; proof 24 PROVEN / 13 PARTIAL. Optional instruments: 17 passed, 2 environment failures (no display/PulseAudio), 15 skipped.
+- Windows: 3,189 tests (1,595 + 1,594 shards), 1,000 stress scenarios, 15 targeted seeded mutations, migration checks passed; proof 28 PROVEN / 9 PARTIAL. Optional instruments: 24 passed, 0 failed, 12 skipped.
+- The module map was regenerated from the fast-gate output and passed the exact-head fast checks.
+
+**Review.** CodeRabbit's four findings from its initial review were fixed and their threads resolved. Re-review requests for the final refactored head were rate-limited; Copilot review was requested but no result was returned. Independent review of the final head remains open.
+
+**Governance.** `.aes/manifest.yml` requires independent review and explicit owner approval before merge. PR #78 remains open; no merge was performed.
+
+**Documentation.** Corrected the guide link in the docs-root handoff. Updated the current checkpoint and architecture handoff with exact CI evidence, review status and next actions.
+
+**Next.** Obtain final-head independent review, resolve findings, obtain owner merge approval, then verify post-merge main. Phase 3 candidate: evidence-led wiring of existing knapsack selection into memory prompt assembly; preserve current policy until replay tests demonstrate improvement.
+
+
+### Phase 2 review closeout — 2026-12-03
+
+CodeRabbit completed the independent review of code/test head `b78c8503bae8bc3f8b44043ec3755de24f10dec1`. It found one additional issue: the docs-root handoff used a guide link that resolved outside `docs/`. Corrected it to `META_TOOL_RADAR.md` on the current PR head `d741d3c7df8fa237af1363257a4792c16d7175af`, replied with the exact resolution and closed the review thread. All five review threads are resolved. The Copilot review request returned no review and was not relied on.
+
+The current docs-head full verification [47174851640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47174851640) was in progress at this entry. The prior code/test head passed full Linux/Windows verification [47172847017](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172847017). Merge remains blocked only on final docs-head CI and explicit owner approval required by `.aes/manifest.yml`.
 ## 2026-12-04 — breadth-first capability baseline
 
 **Asked for.** Start building ULTRON breadth-first: establish what already exists, touch remaining capabilities in functional slices, then harden.

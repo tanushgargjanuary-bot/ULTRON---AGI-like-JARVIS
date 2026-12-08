@@ -108,6 +108,10 @@ class Plan:
     current_step_index: int = 0
     is_completed: bool = False
     success: bool = False
+    # Per-invocation telemetry; deliberately omitted from checkpoint serialization.
+    workflow_observations: List[Dict[str, Any]] = field(
+        default_factory=list, repr=False, compare=False
+    )
 
     def get_current_step(self) -> Optional[PlanStep]:
         """The step the plan is on, or None when it is past the end."""
@@ -202,6 +206,7 @@ class AutonomousPlanner:
             None
         )
         self.on_checkpoint: Optional[Callable[[Dict[str, Any]], None]] = None
+        self.on_plan_completed: Optional[Callable[[Plan], None]] = None
 
     def _record_post_mortem(self, plan: Plan) -> None:
         """Store a privacy-minimal lesson only after a terminal execution failure."""
@@ -358,6 +363,11 @@ class AutonomousPlanner:
             result = self._execute(
                 goal, intent_override, force_plan, plan_only, prepared_steps
             )
+            if not plan_only and self.on_plan_completed is not None:
+                try:
+                    self.on_plan_completed(result.plan)
+                except Exception:
+                    logger.exception("Could not record completed plan pattern")
             return result
         finally:
             if self.governor:
@@ -626,6 +636,13 @@ class AutonomousPlanner:
             finally:
                 if hasattr(self.tool_registry, "on_approval"):
                     self.tool_registry.on_approval = previous_approval_observer
+            plan.workflow_observations.append(
+                {
+                    "tool_name": step.tool_name,
+                    "execution_time": tool_res.execution_time,
+                    "success": bool(tool_res.success),
+                }
+            )
             step.execution_time = tool_res.execution_time
             step.verification = tool_res.metadata.get(
                 "verification", "executed_unverified" if tool_res.success else "failed"

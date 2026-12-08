@@ -4,7 +4,7 @@ The ledger in `custom_jarvis/metacog.py` is the arithmetic. These are the handle
 the assistant actually reaches for, so that "how sure are you, and why" has an
 answer that comes from a record instead of from tone of voice.
 
-Eleven tools, three jobs:
+Thirteen tools, four jobs:
 
     before a claim      record_prediction, open_predictions
     after the fact      resolve_prediction
@@ -12,9 +12,10 @@ Eleven tools, three jobs:
     after a task        record_lesson, record_attempt
     deciding            decide (rank candidate actions by expected value)
     anytime             calibration_report, coverage_report
+    evolution           meta_tool_opportunities, build_meta_tool
 
-All read-only except the three that record, all local, all bounded by the ledger's
-own limits. Nothing here executes project code or touches the workspace.
+The radar reads only bounded local tool-name patterns. Its builder installs a
+read-only JSON skill pack after approval; it never generates or executes source.
 """
 
 from __future__ import annotations
@@ -31,11 +32,170 @@ def _json(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, default=str)[:8000]
 
 
-def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = None) -> None:
+def _register_meta_tool_opportunities(registry, knowledge, current_tool_names):
+    @registry.register(
+        name="meta_tool_opportunities",
+        description=(
+            "Use it when repeated multi-step work may be worth turning into a reusable meta-tool. "
+            "Reads local aggregate tool-name patterns only; it never reads task text, arguments or outputs."
+        ),
+        category="metacognition",
+        parameters={
+            "type": "object",
+            "properties": {"limit": {"type": "integer"}},
+            "required": [],
+        },
+    )
+    def meta_tool_opportunities(limit: int = 5) -> ToolResult:
+        if knowledge is None:
+            return ToolResult(False, error="Workflow-pattern storage is not connected.")
+        from custom_jarvis.meta_tool_radar import find_opportunities, make_pack
+        from custom_jarvis.skills import SKILL_BY_ID
+
+        patterns = knowledge.workflow_patterns(limit=500)
+        tool_names = current_tool_names()
+        candidates = find_opportunities(
+            patterns,
+            tool_names,
+            skills=tuple(SKILL_BY_ID.values()),
+            limit=max(1, min(int(limit or 5), 5)),
+        )
+        for candidate in candidates:
+            if candidate["buildable"]:
+                try:
+                    candidate["proposed_pack"] = make_pack(candidate, tool_names)
+                except (TypeError, ValueError) as error:
+                    candidate["buildable"] = False
+                    candidate["blockers"] = [str(error)]
+        data = {
+            "patterns_observed": len(patterns),
+            "minimum_successful_repeats": 3,
+            "minimum_success_rate": 0.8,
+            "candidates": candidates,
+            "privacy": (
+                "Local only. Stores registered tool names, attempt/success counts and durations; no goals, "
+                "arguments, paths, outputs, file contents or user messages."
+            ),
+        }
+        return ToolResult(True, output=_json(data), data=data)
+
+
+def _register_build_meta_tool(registry, knowledge, pack_directory, current_tool_names):
+    @registry.register(
+        name="build_meta_tool",
+        description=(
+            "Use it when the owner has reviewed a buildable radar candidate and its exact proposed pack. "
+            "Installs a read-only JSON skill recipe in local state only; the full pack is shown for approval. "
+            "It does not invoke GitHub shipping."
+        ),
+        category="metacognition",
+        parameters={
+            "type": "object",
+            "properties": {
+                "candidate_id": {"type": "string"},
+                "pack": {
+                    "type": "object",
+                    "properties": {
+                        "id": {"type": "string"},
+                        "title": {"type": "string"},
+                        "purpose": {"type": "string"},
+                        "steps": {
+                            "type": "array",
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "tool": {"type": "string"},
+                                    "args": {
+                                        "type": "object",
+                                        "properties": {"path": {"type": "string"}},
+                                    },
+                                },
+                                "required": ["tool", "args"],
+                            },
+                        },
+                    },
+                    "required": ["id", "title", "purpose", "steps"],
+                },
+            },
+            "required": ["candidate_id", "pack"],
+        },
+    )
+    def build_meta_tool(candidate_id: str, pack: Dict[str, Any]) -> ToolResult:
+        if knowledge is None or pack_directory is None:
+            return ToolResult(False, error="The local skill-pack store is not connected.")
+        from custom_jarvis import skillpacks
+        from custom_jarvis.meta_tool_radar import find_opportunities, make_pack
+        from custom_jarvis.skills import SKILL_BY_ID
+
+        patterns = knowledge.workflow_patterns(limit=500)
+        tool_names = current_tool_names()
+        candidates = find_opportunities(
+            patterns,
+            tool_names,
+            skills=tuple(SKILL_BY_ID.values()),
+            limit=500,
+        )
+        candidate = next(
+            (row for row in candidates if row["candidate_id"] == str(candidate_id)),
+            None,
+        )
+        if candidate is None:
+            return ToolResult(
+                False,
+                error="That candidate is stale or no longer qualifies. Refresh the opportunity report.",
+            )
+        if not candidate["buildable"]:
+            return ToolResult(
+                False,
+                error="This sequence has no reviewed safe argument template: "
+                      + "; ".join(candidate["blockers"]),
+            )
+        try:
+            expected_pack = make_pack(candidate, tool_names)
+        except (TypeError, ValueError) as error:
+            return ToolResult(False, error=str(error))
+        if not isinstance(pack, dict) or pack != expected_pack:
+            return ToolResult(
+                False,
+                error="The proposed pack changed. Refresh the opportunity report and approve its exact pack.",
+            )
+        installed = skillpacks.install(expected_pack, pack_directory, tool_names)
+        if not installed["ok"]:
+            return ToolResult(False, output=installed["note"], error=installed["note"],
+                              data=installed)
+        data = {
+            "installed": True,
+            "id": installed["id"],
+            "steps": len(expected_pack["steps"]),
+            "observed_attempts": candidate["attempts"],
+            "observed_successful_repeats": candidate["successful_repeats"],
+            "observed_success_rate": candidate["success_rate"],
+            "confidence_lower_bound": candidate["confidence_lower_bound"],
+            "code_generated": False,
+            "read_only": True,
+            "scope": "local_state_only",
+            "shipped_to_github": False,
+        }
+        return ToolResult(True, output=_json(data), data=data)
+
+
+def register_metacog_tools(
+    registry: ToolRegistry,
+    ledger: Optional[Ledger] = None,
+    *,
+    knowledge=None,
+    pack_directory=None,
+    available_tools=None,
+) -> None:
     """Attach the metacognitive tools. Idempotent: a second call does nothing."""
     if registry.get("calibration_report"):
         return
     ledger = ledger or Ledger("metacog.json")
+
+    def current_tool_names():
+        if available_tools is not None:
+            return list(available_tools)
+        return [row.get("name", "") for row in registry.list_tools()]
 
     def register(name: str, description: str,
                  properties: Dict[str, Any], required: List[str]):
@@ -239,3 +399,6 @@ def register_metacog_tools(registry: ToolRegistry, ledger: Optional[Ledger] = No
         except (TypeError, ValueError) as error:
             return ToolResult(False, output="", error=str(error))
         return ToolResult(True, output=_json(result), data=result)
+
+    _register_meta_tool_opportunities(registry, knowledge, current_tool_names)
+    _register_build_meta_tool(registry, knowledge, pack_directory, current_tool_names)
