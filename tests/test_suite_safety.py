@@ -418,8 +418,8 @@ class IgnoreRules(unittest.TestCase):
         self.assertEqual([line for line in patterns if "#" in line], [])
 
     def test_the_build_record_is_tracked_on_purpose(self):
-        # log.txt and verification-results.txt are the project's own record and
-        # test_bootstrap asserts they stay visible. Nothing here may hide them.
+        # log.txt is the project's own build record and test_bootstrap asserts it
+        # stays visible. Nothing here may hide it.
         import subprocess
         import tempfile
         git = __import__("shutil").which("git")
@@ -429,11 +429,16 @@ class IgnoreRules(unittest.TestCase):
             repo = Path(temp)
             subprocess.run([git, "init", "-q", str(repo)], check=True)
             (repo / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
-            for name in ("log.txt", "verification-results.txt", "main.py"):
+            for name in ("log.txt", "main.py"):
                 with self.subTest(name=name):
                     done = subprocess.run([git, "check-ignore", "-q", name],
                                           cwd=repo, check=False)
                     self.assertEqual(done.returncode, 1, f"{name} must stay visible")
+            # verification-results.txt is a stale snapshot; its record stays in
+            # git history and the tree must not grow another copy.
+            done = subprocess.run([git, "check-ignore", "-q", "verification-results.txt"],
+                                  cwd=repo, check=False)
+            self.assertEqual(done.returncode, 0, "verification-results.txt must be ignored")
 
 
 class Workflow(unittest.TestCase):
