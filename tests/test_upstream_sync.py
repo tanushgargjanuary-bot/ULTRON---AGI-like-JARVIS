@@ -1488,8 +1488,16 @@ class TheScheduledWorkflow(unittest.TestCase):
         return found
 
     def test_it_may_read_the_repository_and_write_issues_and_nothing_else(self):
-        self.assertEqual([line.strip() for line in self.under("permissions")], ["contents: read", "issues: write"])
-        self.assertEqual(len(re.findall(r"(?m)^\s*permissions:", self.text)), 1, "a block inside the job could widen it")
+        # The workflow token is read-only by default; the single job that files the issue
+        # asks for issues: write and nothing more. A second top-level scope, or any extra
+        # line in the job's block, would widen it.
+        self.assertEqual([line.strip() for line in self.under("permissions")], ["contents: read"])
+        blocks = re.findall(r"(?m)^([ \t]*)permissions:[ \t]*$", self.text)
+        self.assertEqual(blocks, ["", "    "], "one top-level block and one job-level block")
+        job_block = re.search(r"(?m)^    permissions:\n((?:      .*\n)+)", self.text)
+        self.assertIsNotNone(job_block, "the write scope belongs to the job, not the workflow")
+        granted = [line.strip() for line in job_block.group(1).splitlines()]
+        self.assertEqual(granted, ["issues: write"], "the job may write issues and nothing else")
 
     def test_it_starts_on_a_schedule_or_by_hand_and_by_nothing_a_stranger_can_do(self):
         triggers = {line.strip().rstrip(":") for line in self.under("on") if not line.startswith("    ")}
