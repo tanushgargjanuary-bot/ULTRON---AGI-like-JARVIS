@@ -107,7 +107,7 @@ edit the module docstring instead and run it again.
 | `brain.py` | 1,379 | Jarvis Brain - LLM reasoning, intent classification, and skill routing. | test_autonomy_upgrades, test_plan_state |
 | `compat.py` | 196 | Optional-dependency adapters; importing this module needs only Python. | test_autonomy_upgrades |
 | `decision.py` | 118 | Choose between candidate actions with arithmetic, not with a feeling. | test_decision_layers, test_display_text, test_gate_holds_input, test_glossary, test_launch_guard, test_local_detector, test_local_model, test_mcp_client, test_policy, test_removed_features, test_repair_judgment, test_self_modify_gate, test_suite_algorithms, test_suite_assistant, test_suite_safety, test_tool_contract, test_upstream_sync |
-| `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
+| `evidence.py` | 203 | Bounded file verification and conflict-aware write backups. | test_autonomy_upgrades, test_bandit_weighted, test_crash, test_dependency_policy, test_doc_references, test_evolve_script, test_fuzzy, test_plan_state, test_proof_gate, test_provider_schema, test_repair_judgment, test_suite_algorithms, test_suite_assistant, test_unified_undo |
 | `failure_memory.py` | 175 | Bounded local incident signatures and cooldowns, not an authorization policy. | test_autonomy_upgrades |
 | `goal_verifier.py` | 147 | Deterministic, workspace-confined assertions; never executes project code. | test_autonomy_upgrades |
 | `health_center.py` | 421 | Persistent notices for detected failures, with safe background repair proposals. | test_health_center |
@@ -220,7 +220,7 @@ edit the module docstring instead and run it again.
 | `config_manager.py` | 1,033 | Settings and keys: the one module that reads and writes `config/api_keys.json`. | test_atomic_file, test_bugfix_pass, test_config_safety, test_curriculum, test_edge_cases, test_file_controller_hardening, test_gemini_resilience, test_hud_fixes, test_local_fallback, test_mark_integration, test_native_watch, test_persona_switch_settings, test_philosophy, test_providers_panel_reports, test_providers_panel_threads, test_runtime_files_ignored, test_shipping, test_suite_assistant, test_triggers, test_ui_settings_writes, test_verify_script |
 | `memory_manager.py` | 802 | The long-term memory: what the user has asked Ultron to remember. | test_atomic_file, test_edge_cases, test_memory_changes, test_memory_safety, test_proof_gate, test_runtime_files_ignored, test_session_memory_search, test_suite_assistant, test_suite_safety, test_unified_undo, test_verify_script |
 
-## `scripts/` — 39 modules, 11,945 lines
+## `scripts/` — 39 modules, 11,949 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -235,7 +235,7 @@ edit the module docstring instead and run it again.
 | `check_install.py` | 93 | Is everything in requirements.txt really installed in this environment? | test_check_install, test_dependency_policy |
 | `check_mutations.py` | 224 | Targeted seeded mutation checks; not a comprehensive mutation score. | — |
 | `collect_install.py` | 444 | scripts/collect_install.py — find the DATA in an install folder, and prove it. | test_collect_install, test_launchers |
-| `deep_scan.py` | 543 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
+| `deep_scan.py` | 547 | Read the whole tree and report what a reviewer would complain about. | test_doc_references, test_suite_assistant |
 | `evolve.py` | 265 | scripts/evolve.py — the missing engine for core/selfimprove.py. | test_evolve_script, test_runtime_files_ignored |
 | `fake_provider.py` | 300 | A local stand-in for any OpenAI-compatible model server. | test_live_transport |
 | `fast_verify.py` | 369 | Fast, offline verification for every branch update. | test_fast_gate_groups, test_fast_verify |
@@ -264,7 +264,7 @@ edit the module docstring instead and run it again.
 | `verify_display.py` | 162 | Does the window actually draw? Render it and look at the pixels. | test_suite_algorithms |
 | `verify_windows.py` | 386 | What only real Windows can answer, asked on real Windows. | test_suite_algorithms, test_ui_bridge |
 
-## `tests/` — 140 modules, 38,776 lines
+## `tests/` — 140 modules, 38,811 lines
 
 | Module | Lines | What it is | Test |
 |---|---|---|---|
@@ -312,7 +312,7 @@ edit the module docstring instead and run it again.
 | `test_file_processor_safety.py` | 30 | Tests that file processing refuses unsafe paths. | — |
 | `test_file_processor_undo.py` | 69 | Tests that processed files can be restored with undo. | — |
 | `test_find_files_sensitive.py` | 62 | A folder search must not walk into a key store. | — |
-| `test_fuzzy.py` | 374 | tests/test_fuzzy.py — the matcher, measured as an accuracy, not a vibe. | test_fuzzy |
+| `test_fuzzy.py` | 401 | tests/test_fuzzy.py — the matcher, measured as an accuracy, not a vibe. | test_fuzzy |
 | `test_gate_holds_input.py` | 120 | While the owner is being asked something, nothing but a read runs. | — |
 | `test_gemini_api_version.py` | 127 | Every Gemini client the program builds says which API version it wants. | — |
 | `test_gemini_local_auto_fallback.py` | 44 | Test automatic local model failover when cloud rungs are exhausted. | test_gemini_resilience |
@@ -399,7 +399,7 @@ edit the module docstring instead and run it again.
 | `test_ui_tree.py` | 297 | tests/test_ui_tree.py — the snapshot model, without an operating system. | test_ui_tree |
 | `test_unified_undo.py` | 632 | Tests for Issue #5: one unified `undo` command across all write tools and plugins. | — |
 | `test_update_releases.py` | 161 | Offline tests for release-manifest verification and local update-channel policy. | — |
-| `test_upstream_sync.py` | 1,651 | `scripts/upstream_sync.py`: it says truthfully what upstream Mark changed, and it changes nothing. | — |
+| `test_upstream_sync.py` | 1,659 | `scripts/upstream_sync.py`: it says truthfully what upstream Mark changed, and it changes nothing. | — |
 | `test_verify_atspi.py` | 59 | Privacy and availability tests for the read-only AT-SPI diagnostic. | — |
 | `test_verify_script.py` | 247 | `scripts/verify.py`: it catches what the suite leaves behind, and it does only its job. | — |
 | `test_video_player.py` | 33 | Malformed model arguments must fail closed rather than crash video playback. | — |
