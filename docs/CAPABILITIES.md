@@ -41,6 +41,8 @@ privacy, and limitations.
 
 | Capability | What it is | What it buys | Cost | Risk |
 |---|---|---|---|---|
+| **AT-SPI2 semantic desktop adapter — prototype candidate** | Linux accessibility-tree backend; uses the app venv when available or a constrained system-Python worker when the distro binding targets another Python ABI. Semantic actions only; no coordinate or keyboard fallback. | Named-control reading and actions in supported Linux apps | Optional distro packages and a local JSON-line worker | Existing policy/approval gates remain authoritative; password values are redacted; owner-machine proof required |
+| **Explicit plan preview/execution — prototype candidate** | Exposes the existing multi-step planner through JARVIS with bounded registered-tool steps, non-mutating preview, and per-action approvals on execution. | Model can propose a workflow; owner reviews preview and approves gated actions | No new tool permissions; optional checkpoint persistence requires separate approval | No model-supplied approval state is trusted; workspace and tool registry are revalidated |
 | **UI Automation** | The accessibility tree: roles, names, values, patterns | Acting on named controls instead of coordinates; no focus theft | **Built** (`core/ui_tree.py`, `core/ui_action.py`, `core/ui_windows.py`, `actions/ui_control.py`) — bridge unverified on Windows | Reads whatever is on screen |
 | **Windows.Media.Ocr** | The OCR engine built into Windows 10/11 | Text from windows with no accessibility tree, without uploading an image | **Deferred:** Microsoft documents this API as supported only for desktop apps with package identity (MSIX). ULTRON's current direct Python launch path does not establish that identity; verify packaging before implementation. Also needs an installed OCR language pack. | A screenshot is still sensitive input; local OCR does not remove screenshot consent |
 | **UI Automation events** | Change notifications pushed by the OS when a window changes | Stop polling. "Tell me when the download finishes" becomes free instead of a loop of screenshots | Event subscription plumbing; must unsubscribe or the OS leaks | Low |
@@ -53,6 +55,8 @@ privacy, and limitations.
 ---
 
 ## 2. Knowing what the machine is doing
+
+- **Battery and root-volume status — built:** the existing read-only `system_status` tool now reports charge percentage, charging state, root-volume usage and free GiB where the operating system exposes them. Unsupported or unavailable readings are `null`, never guessed. It does not enumerate files or expose paths.
 
 | Capability | What it is | What it buys | Cost | Risk |
 |---|---|---|---|---|

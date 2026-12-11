@@ -7,7 +7,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from core import ui_atspi
+from core import ui_atspi, ui_atspi_sidecar
 from core.ui_action import Session, UiError
 
 
@@ -121,7 +121,6 @@ def fake_module():
         STATE_SHOWING="showing",
         STATE_ACTIVE="active",
         STATE_CHECKED="checked",
-        STATE_PROTECTED="protected",
         DESKTOP_COORDS=0,
     )
 
@@ -150,7 +149,9 @@ class AvailabilityTests(unittest.TestCase):
 
     def test_missing_binding_is_not_advertised(self):
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"), \
-             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None):
+             mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=None), \
+             mock.patch.object(ui_atspi_sidecar, "system_python_available",
+                        return_value=(False, "system Python unavailable")):
             usable, reason = ui_atspi.available()
         self.assertFalse(usable)
         self.assertIn("pyatspi", reason)
@@ -170,8 +171,10 @@ class AvailabilityTests(unittest.TestCase):
         )
         with mock.patch.object(ui_atspi.platform, "system", return_value="Linux"):
             with mock.patch.object(ui_atspi.importlib.util, "find_spec", return_value=object()):
-                with mock.patch.dict(sys.modules, {"pyatspi": module}):
-                    usable, reason = ui_atspi.available()
+                with mock.patch("core.ui_atspi_sidecar.system_python_available",
+                                return_value=(False, "system Python unavailable")):
+                    with mock.patch.dict(sys.modules, {"pyatspi": module}):
+                        usable, reason = ui_atspi.available()
         self.assertFalse(usable)
         self.assertIn("session is unavailable", reason)
 
@@ -203,6 +206,13 @@ class SnapshotAndActionTests(unittest.TestCase):
 
     def test_app_filter_matches_the_application_name(self):
         self.assertEqual(self.adapter.snapshot("notes").name, "Notes")
+
+    def test_drill_resolves_public_snapshot_ref_to_native_control(self):
+        session = Session(self.adapter)
+        snapshot = session.observe()
+        search = snapshot.find("Search")
+        drilled = session.drill(search.ref)
+        self.assertEqual(next(iter(drilled.entries.values())).name, "Search")
 
     def test_multiple_windows_without_active_state_are_not_guessed(self):
         first = FakeAccessible("frame", "One", states={"visible", "showing"})
@@ -255,6 +265,14 @@ class SnapshotAndActionTests(unittest.TestCase):
         result = session.act("Search", "set_value", "ultron")
         self.assertTrue(result.ok)
         self.assertEqual(self.tree[3].editable.value, "ultron")
+
+    def test_text_entry_rejects_values_over_limit_without_mutation(self):
+        session = Session(self.adapter)
+        session.observe()
+        result = session.act("Search", "set_value", "x" * 4001)
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error.code, "INVALID_ARGUMENT")
+        self.assertEqual(self.tree[3].editable.value, "")
 
     def test_toggle_chooses_the_action_matching_current_state(self):
         checkbox = FakeAccessible("check box", "Enabled",

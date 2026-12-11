@@ -58,6 +58,10 @@ The source is already separated into packages, but it is not a conventional `src
 
 Before any future move, search code, tests, scripts, workflows, docs, packaging metadata, and user-facing launch commands for the old path. Move only a clean, independently testable unit; retain a compatibility import if callers require it; regenerate `docs/MAP.md`; and run the relevant tests plus the Windows CI job. Do not move or edit protected safety files as part of a layout cleanup.
 
+## Architecture direction
+
+The repository is being evolved as a modular monolith. See [Target System Architecture](specifications/TARGET_SYSTEM_ARCHITECTURE.md) for ownership boundaries, the target tool-execution lifecycle, trust model and staged migration. That document explicitly distinguishes current implementation from planned contracts.
+
 ## Reading and verification path
 
 1. Start with [`README.md`](../README.md) for product and setup context.

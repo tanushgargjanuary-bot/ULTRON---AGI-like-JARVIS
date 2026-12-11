@@ -22,28 +22,30 @@ WINDOW_ROLES = frozenset({"frame", "window", "dialog", "alert"})
 
 
 def available() -> tuple[bool, str]:
-    """Return whether Linux and its optional pyatspi binding are present."""
+    """Check direct pyatspi first, then a distro system-Python sidecar."""
     if platform.system() != "Linux":
         return False, f"AT-SPI is a Linux desktop API; this is {platform.system()}"
+    direct_reason = "pyatspi is not visible in the application environment"
     try:
         present = importlib.util.find_spec("pyatspi") is not None
     except (ImportError, ValueError):
         present = False
-    if not present:
-        return False, (
-            "the pyatspi binding is not installed; install the distribution's "
-            "AT-SPI2 Python binding and session service"
-        )
+    if present:
+        try:
+            module = importlib.import_module("pyatspi")
+            registry = getattr(module, "Registry", None)
+            desktop = registry.getDesktop(0) if registry is not None else None
+            if desktop is not None:
+                return True, "pyatspi"
+            direct_reason = "the AT-SPI desktop is unavailable in the application environment"
+        except Exception as exc:
+            direct_reason = f"AT-SPI session is unavailable in the application environment ({type(exc).__name__}: {exc})"
     try:
-        module = importlib.import_module("pyatspi")
-        registry = getattr(module, "Registry", None)
-        desktop = registry.getDesktop(0) if registry is not None else None
-        if desktop is None:
-            return False, "the AT-SPI desktop is unavailable; check the session bus and accessibility service"
+        from core.ui_atspi_sidecar import system_python_available
+        usable, reason = system_python_available()
+        return (True, reason) if usable else (False, f"{direct_reason}; {reason}")
     except Exception as exc:
-        return False, f"the AT-SPI session is unavailable ({type(exc).__name__}: {exc})"
-    return True, "pyatspi"
-
+        return False, f"{direct_reason}; system-Python sidecar probe failed ({type(exc).__name__})"
 
 def _safe_call(obj: Any, name: str, *args, default=None):
     """Call an optional AT-SPI method without making one broken widget abort a tree."""
@@ -152,15 +154,48 @@ class AtspiAdapter:
         self.retain = retain
         self._availability = availability
         self._controls: dict[str, Any] = {}
+        self._snapshot_refs: dict[str, str] = {}
         self._snapshot_id = ""
+        self._sidecar = None
 
-    def capabilities(self) -> set[str]:
+    def _ensure_sidecar(self) -> None:
+        if self._sidecar is not None:
+            return
         if self._availability is None:
             self._availability = available()
-        return {"atspi"} if self._availability[0] else set()
+        if not self._availability[0]:
+            return
+        reason = str(self._availability[1] or "")
+        if "system-Python AT-SPI sidecar" not in reason:
+            return
+        try:
+            from core.ui_atspi_sidecar import SystemPythonAtspiAdapter
+            self._sidecar = SystemPythonAtspiAdapter()
+        except Exception as exc:
+            self._availability = (
+                False,
+                f"system-Python sidecar failed ({type(exc).__name__}: {str(exc)[:180]})",
+            )
+
+    def capabilities(self) -> set[str]:
+        self._ensure_sidecar()
+        if self._sidecar is not None:
+            return self._sidecar.capabilities()
+        return {"atspi"} if self._availability and self._availability[0] else set()
+
+    def close(self) -> None:
+        """Release the optional system-Python worker when this adapter is discarded."""
+        if self._sidecar is not None:
+            self._sidecar.close()
+            self._sidecar = None
+        self._controls.clear()
+        self._snapshot_refs.clear()
 
     def set_snapshot_id(self, snapshot_id: str) -> None:
         self._snapshot_id = str(snapshot_id or "")
+        self._ensure_sidecar()
+        if self._sidecar is not None:
+            self._sidecar.set_snapshot_id(self._snapshot_id)
 
     def _module(self):
         try:
@@ -204,21 +239,36 @@ class AtspiAdapter:
                  max_depth: int | None = None) -> Node:
         from core.ui_action import ui_error
 
+        self._ensure_sidecar()
+        if self._sidecar is not None:
+            return self._sidecar.snapshot(app, root_ref, max_depth)
         try:
             module = self._module()
             if root_ref:
-                control = self._controls.get(str(root_ref))
+                native_id = self._snapshot_refs.get(str(root_ref))
+                control = self._controls.get(native_id or "")
                 if control is None:
                     raise ui_error("STALE_REF", "the region is no longer retained; take a new snapshot")
             else:
                 control = self._window(module, app)
             self._controls = {}
+            self._snapshot_refs = {}
             counter = [0]
             root = self._build(control, module,
                                self.max_depth if max_depth is None else max(1, int(max_depth)),
                                counter)
             if root is None:
                 raise ui_error("NO_TREE", "the accessible window exposes no readable controls")
+            # Public refs are assigned by Snapshot.capture's depth-first order.
+            # Index the finished tree, not the raw AT-SPI walk: failed child
+            # lookups are omitted from the public tree and must not shift refs.
+            stack = [root]
+            index = 0
+            while stack:
+                node = stack.pop()
+                self._snapshot_refs[f"@{self._snapshot_id}:e{index}"] = str(node.node_id or "")
+                index += 1
+                stack.extend(reversed(node.children))
             return root
         except Exception as exc:
             if getattr(exc, "code", None):
@@ -232,13 +282,15 @@ class AtspiAdapter:
         counter[0] += 1
         role = _role(control)
         name = _name(control)
-        enabled = _state(control, module, "STATE_ENABLED", None) is True
+        enabled_state = _state(control, module, "STATE_ENABLED", None)
         showing = _state(control, module, "STATE_SHOWING", None)
         visible_state = _state(control, module, "STATE_VISIBLE", None)
+        enabled = enabled_state is True
         visible = showing is True and visible_state is True
-        protected = _state(control, module, "STATE_PROTECTED", None)
-        # Unknown protection state is sensitive: do not read text or expose actions.
-        sensitive = protected is not False or "password" in role
+        # AT-SPI exposes password fields through their role, not STATE_PROTECTED.
+        # Failed per-control state queries also fail closed without hiding normal controls.
+        state_unknown = enabled_state is None or showing is None or visible_state is None
+        sensitive = "password" in role or role == "unknown" or state_unknown
 
         value = ""
         if not sensitive and role in {"entry", "text", "text field"}:
@@ -294,57 +346,24 @@ class AtspiAdapter:
     def perform(self, entry, action: str, value: str = "") -> None:
         from core.ui_action import ui_error
 
+        self._ensure_sidecar()
+        if self._sidecar is not None:
+            return self._sidecar.perform(entry, action, value)
         control = self._controls.get(str(getattr(entry, "node_id", "") or ""))
         if control is None:
             raise ui_error("STALE_REF", "the accessible object is no longer retained; take a new snapshot")
         verb = str(action or "").strip().lower()
         try:
-            if verb in {"type", "set_value"}:
-                editable = _query(control, "EditableText")
-                if editable is None:
-                    raise ui_error("UNSUPPORTED_ACTION", "this control does not expose editable text")
-                accepted = _safe_call(editable, "setTextContents", str(value), default=False)
-                if accepted is False:
-                    raise ui_error("ADAPTER_FAILED", "AT-SPI rejected the text value")
-                return
-
-            rows = _action_rows(control)
-            if verb == "toggle":
-                labels = {label for _, label in rows}
-                if "toggle" in labels:
-                    wanted = {"toggle"}
-                else:
-                    checked = _state(control, self._module(), "STATE_CHECKED", None)
-                    if checked is None:
-                        raise ui_error(
-                            "UNSUPPORTED_ACTION",
-                            "the current checked state is unavailable; refusing to guess",
-                        )
-                    wanted = {"uncheck"} if checked else {"check"}
-            else:
-                wanted = {
-                    "click": {"click", "press", "activate", "show menu"},
-                    "invoke": {"click", "press", "activate", "show menu"},
-                    "press": {"click", "press", "activate", "show menu"},
-                    "select": {"select", "choose"},
-                    "expand": {"expand", "open"},
-                }.get(verb)
-            if not wanted:
-                raise ui_error("UNSUPPORTED_ACTION", f"'{verb}' is not supported by the AT-SPI adapter")
-            interface = _query(control, "Action")
-            for index, label in rows:
-                if label in wanted:
-                    accepted = _safe_call(interface, "doAction", index, default=False)
-                    if accepted is False:
-                        raise ui_error("ADAPTER_FAILED", f"AT-SPI action '{label}' was rejected")
-                    return
-            raise ui_error("UNSUPPORTED_ACTION", f"the control exposes no AT-SPI action for '{verb}'")
+            _perform_control_action(control, verb, value, self._module())
         except Exception as exc:
             if getattr(exc, "code", None):
                 raise
             raise ui_error("ADAPTER_FAILED", f"{type(exc).__name__}: {exc}") from exc
 
     def probe(self, entry) -> tuple[bool, bool] | None:
+        self._ensure_sidecar()
+        if self._sidecar is not None:
+            return self._sidecar.probe(entry)
         control = self._controls.get(str(getattr(entry, "node_id", "") or ""))
         if control is None:
             return None
@@ -356,3 +375,61 @@ class AtspiAdapter:
             return showing is True and visible_state is True, enabled is True
         except Exception:
             return None
+
+_ACTION_TARGETS = {
+    "click": {"click", "press", "activate", "show menu"},
+    "invoke": {"click", "press", "activate", "show menu"},
+    "press": {"click", "press", "activate", "show menu"},
+    "select": {"select", "choose"},
+    "expand": {"expand", "open"},
+}
+
+
+def _set_text_value(control: Any, value: str) -> None:
+    from core.ui_action import ui_error
+
+    if len(str(value or "")) > 4000:
+        raise ui_error("INVALID_ARGUMENT", "AT-SPI text value exceeds the 4000-character limit")
+    editable = _query(control, "EditableText")
+    if editable is None:
+        raise ui_error("UNSUPPORTED_ACTION", "this control does not expose editable text")
+    accepted = _safe_call(editable, "setTextContents", str(value), default=False)
+    if accepted is False:
+        raise ui_error("ADAPTER_FAILED", "AT-SPI rejected the text value")
+
+
+def _toggle_targets(control: Any, rows, module: Any) -> set[str]:
+    from core.ui_action import ui_error
+
+    labels = {label for _, label in rows}
+    if "toggle" in labels:
+        return {"toggle"}
+    checked = _state(control, module, "STATE_CHECKED", None)
+    if checked is None:
+        raise ui_error("UNSUPPORTED_ACTION", "the current checked state is unavailable; refusing to guess")
+    return {"uncheck"} if checked else {"check"}
+
+
+def _invoke_control_action(control: Any, verb: str, wanted: set[str], rows) -> None:
+    from core.ui_action import ui_error
+
+    if not wanted:
+        raise ui_error("UNSUPPORTED_ACTION", f"'{verb}' is not supported by the AT-SPI adapter")
+    interface = _query(control, "Action")
+    for index, label in rows:
+        if label not in wanted:
+            continue
+        accepted = _safe_call(interface, "doAction", index, default=False)
+        if accepted is False:
+            raise ui_error("ADAPTER_FAILED", f"AT-SPI action '{label}' was rejected")
+        return
+    raise ui_error("UNSUPPORTED_ACTION", f"the control exposes no AT-SPI action for '{verb}'")
+
+
+def _perform_control_action(control: Any, verb: str, value: str, module: Any) -> None:
+    if verb in {"type", "set_value"}:
+        _set_text_value(control, value)
+        return
+    rows = _action_rows(control)
+    wanted = _toggle_targets(control, rows, module) if verb == "toggle" else _ACTION_TARGETS.get(verb)
+    _invoke_control_action(control, verb, wanted, rows)

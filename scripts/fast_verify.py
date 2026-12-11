@@ -211,6 +211,37 @@ def run_fast_checks(environment: dict[str, str]) -> list[bool]:
             120,
         ),
         (
+            "architecture dependency boundaries",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_architecture_boundaries.py",
+                "-q",
+            ],
+            60,
+        ),
+        # Keep the launcher contract and read-only distro diagnostics in the fast gate.
+        (
+            "Linux launcher and Debian/Arch compatibility regressions",
+            [
+                sys.executable,
+                "-m",
+                "unittest",
+                "discover",
+                "-s",
+                "tests",
+                "-p",
+                "test_bootstrap.py",
+                "-q",
+            ],
+            90,
+        ),
+        (
             "quota and routing accounting regressions",
             [
                 sys.executable,

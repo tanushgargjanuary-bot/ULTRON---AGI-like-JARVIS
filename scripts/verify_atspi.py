@@ -29,7 +29,7 @@ def _walk(node: Node) -> Iterator[Node]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", default="", help="optional substring matching an application or window title")
-    parser.add_argument("--depth", type=int, default=6, choices=range(1, 10),
+    parser.add_argument("--depth", type=int, default=6, choices=range(1, 9),
                         help="maximum accessibility-tree depth (default: 6)")
     args = parser.parse_args(argv)
 

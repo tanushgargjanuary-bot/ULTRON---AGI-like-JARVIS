@@ -1734,3 +1734,164 @@ The fix is in `ui.py`: `_LiveRelay` and `_live_relay()`, one object that outlive
 CodeRabbit completed the independent review of code/test head `b78c8503bae8bc3f8b44043ec3755de24f10dec1`. It found one additional issue: the docs-root handoff used a guide link that resolved outside `docs/`. Corrected it to `META_TOOL_RADAR.md` on the current PR head `d741d3c7df8fa237af1363257a4792c16d7175af`, replied with the exact resolution and closed the review thread. All five review threads are resolved. The Copilot review request returned no review and was not relied on.
 
 The current docs-head full verification [47174851640](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47174851640) was in progress at this entry. The prior code/test head passed full Linux/Windows verification [47172847017](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47172847017). Merge remains blocked only on final docs-head CI and explicit owner approval required by `.aes/manifest.yml`.
+## 2026-12-04 — breadth-first capability baseline
+
+**Asked for.** Start building ULTRON breadth-first: establish what already exists, touch remaining capabilities in functional slices, then harden.
+
+**Built.** Audited the live `main` tree (598 paths; 140 test paths) and the 37 product claims in `scripts/proof_gate.py`. Added `docs/CAPABILITY_MATRIX.md` to distinguish source presence, integration, hosted proof and owner-machine proof. Extended the existing read-only `system_status` tool with battery percentage, charging state, root-volume usage and free GiB. Unavailable readings return `null`. Updated the model-facing tool description and added regression tests.
+
+**Checked.** The first fast gate caught trailing whitespace in the matrix; fixed it and restored document spacing. Fresh fast, Linux and Windows checks are pending on the latest branch head. No local checkout was available, so no local tests were run.
+
+**Left.** Verify latest CI, then continue with the next high-leverage capability slice. The 37-claim functional baseline is not complete. Owner-machine sensor and desktop proof remains separate.
+
+
+## 2026-12-04 — PR #79 hosted verification completed
+
+**Evidence.** PR #79 head `03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78` passed fast gates, Reviewdog, CodeFactor, and the full Linux/Windows workflow. Each OS passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux proof gate remained 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Linux optional instruments reported 17 passed, 2 non-blocking environment failures (no display and no PulseAudio), 15 skipped. Windows reported 24 passed, 0 failed, 12 skipped.
+
+**Interpretation.** The new battery and root-volume telemetry passed hosted regression on both operating systems. This does not prove owner-machine sensors or desktop hardware. PR #79 remains a draft pending owner review and explicit approval.
+
+
+## 2026-12-04 — PR #79 docs follow-up verified
+
+The docs-only follow-up head `f8272f7a337097c98be89b895f8fa2a08cc10733` passed fast gates, Reviewdog, CodeFactor, and full Linux/Windows workflows. The proof matrix and handoff now reflect the exact PARTIAL reasons from the recorded Linux/Windows proof logs.
+
+
+## 2026-12-04 — refreshed breadth-first verification and handoff
+
+**Checked.** Re-read the live PR heads, review threads and Actions results. PR #79's full Linux/Windows workflow passed on head `fb010b469024ce0adef62b1aa466a94b482eb712` (run [47274072443](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47274072443)): 3,166 tests per OS; Linux proof 24 PROVEN / 13 PARTIAL, Windows 28 PROVEN / 9 PARTIAL. PR #81 passed full Linux/Windows CI (run [47190317054](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190317054)); PR #83 passed full Linux/Windows CI (run [47190113436](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47190113436)); PR #85 passed full verification and its isolated Chromium job explicitly required a PROVEN browser result (run [47272172190](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47272172190)). PR #87 passed full Linux/Windows verification (run [47273421686](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47273421686)): 3,166 tests per OS, Linux 24 PROVEN / 13 PARTIAL and Windows 29 PROVEN / 8 PARTIAL; Windows `budgets` is PROVEN using current RSS, not peak RSS.
+
+**Updated.** Refreshed `docs/CAPABILITY_MATRIX.md`, `docs/NEXT_CHECKPOINTS.md`, and this current system handoff with exact evidence boundaries and the four active proof PRs. Updated PR #79's description with PR #87's completed Windows evidence. Updated PR #87's verification section and commented on issue #86; the issue remains open until review and merge.
+
+**Review hygiene.** Corrected two stale hard-coded PR #78 review-head references in its handoff docs and resolved the corresponding CodeRabbit review threads. The new PR #78 head is `a2728f390c2ab51d5816bd458ae6e9b5c5840ae0`; its fast checks and Reviewdog pass, and its full verification run is still in progress.
+
+**Not proven.** No local checkout was mounted, so no local test command or local working-tree audit was run. No owner-machine Omarchy/Wayland, Windows desktop, microphone, speaker, camera, live-provider, visible browser-profile or UI-legibility test was run. No PR was merged and no issue was closed.
+
+**Next.** Recheck the latest docs-only PR #79 head and PR #78 full verification. Obtain independent review and explicit owner approval before merging. Then run the owner-machine proof checklist, beginning with Omarchy AT-SPI and real audio/browser/sensor checks.
+
+
+## 2026-12-04 — ULTRON prototype v0: Linux launcher
+
+**Requested.** Build the complete ULTRON prototype first, then tighten it. Began with the highest-value user-machine gap: a repeatable Linux/Omarchy launch path for the existing desktop application.
+
+**Built.** Created branch `prototype/omarchy-desktop-v0` from the capability-audit candidate. Added root `run.sh`: supported Python selection (3.11–3.13), repository-local virtual environment, non-destructive preservation of an incompatible environment, X11/Wayland session check, PortAudio preflight, shared bootstrap invocation, optional browser-download skip, and forced setup mode. Updated installation guide and README with explicit preview status and current limitations.
+
+**Checked.** Ran `bash -n`, help-output check, and invalid-option handling in the available container. All passed. The container has no GitHub DNS/network and no mounted repository checkout, so the full launcher, dependency install, and GUI could not be executed. GitHub Actions are the next verification source.
+
+**Not proven.** No owner Omarchy launch, microphone/speaker, camera, Wayland/AT-SPI, browser-profile, desktop action, or DPI proof. PortAudio remains required because the current main branch imports `sounddevice` at startup; PR #83 is not integrated into this branch.
+
+**Next.** Verify exact branch CI. Then integrate lazy audio and AT-SPI into the prototype candidate, followed by a complete conversation-to-tool-to-evidence acceptance scenario. Keep all owner-machine claims marked unverified until run on the target PC.
+
+
+## 2026-12-04 — prototype v0: lazy audio startup
+
+**Built.** Ported the lazy-audio change from PR #83 into the prototype candidate: `main.py` no longer imports `sounddevice` at module import; microphone and speaker stream methods import it only when audio is requested. Added `tests/test_main_import_without_audio.py`, updated bootstrap's critical-import expectation, removed the obsolete test-time audio mock, and updated the Linux launcher/docs so PortAudio is optional for text/UI startup.
+
+**Reason.** The original Linux launch path unnecessarily initialized PortAudio before the user requested audio. A missing audio backend should disable audio use, not prevent the desktop assistant from starting.
+
+**Checks.** The original PR #83 head passed full Linux/Windows CI. The combined PR #79 candidate now needs fresh exact-head fast, Reviewdog, Linux and Windows checks. The shell launcher syntax/help checks passed earlier; no owner-machine audio or GUI test was run.
+
+**Next.** Verify the combined candidate. Investigate the Python ABI boundary for Linux AT-SPI before integrating PR #81: Arch's system `python-atspi` package is installed for the system Python, while ULTRON uses an isolated Python 3.11–3.13 environment. Then build the complete end-to-end acceptance workflow.
+
+
+## 2026-12-04 — prototype v0: Linux AT-SPI integration
+
+**Built.** Ported the Linux AT-SPI2 semantic adapter, adapter selection, proof-gate evidence, read-only diagnostic, and regression tests into the PR #79 prototype candidate. Added a system-Python sidecar because Arch's distro `python-atspi` binding is tied to the system Python ABI while ULTRON runs an isolated Python 3.11–3.13 venv. The sidecar exchanges bounded JSON-line messages, forwards only desktop-session variables, and does not inherit provider API keys.
+
+**Safety.** Semantic actions only; no coordinate or keyboard fallback. Hidden/disabled controls expose no actions; unknown visibility/protection metadata fails closed; password values are redacted. Existing policy/approval gates remain authoritative.
+
+**Checks.** Exact-head CI is pending. No real Omarchy/Wayland desktop or GTK application was available in this session. Run `python scripts/verify_atspi.py` on the owner machine after installing `python-atspi` and `at-spi2-core`.
+
+**Next.** Verify exact-head fast, Linux and Windows workflows; then test a real GTK app and a full conversation → plan → approval → semantic action → evidence path.
+
+
+## 2026-12-04 — prototype v0: explicit plan preview and execution
+
+**Built.** Exposed the existing AutonomousPlanner through the `custom_jarvis` plugin with `preview_plan` and `execute_plan`. Plans contain bounded lists of registered tool names and JSON arguments. Preview is non-mutating; execution runs through the existing ControlledRegistry/AddonRegistry, workspace restrictions, and per-action on-screen approval gate.
+
+**Safety.** The service validates workspace, goal, step count, registered tool names, and argument types. It rebuilds each step from an allowlist and discards model-supplied step IDs, outputs, execution state, and approval flags. Optional knowledge-store checkpoint persistence requires separate approval.
+
+**Tests added.** Preview does not execute; supplied approval state is ignored; allowed writes execute only after approval; denied writes do not mutate the workspace; unknown tools and invalid step counts are rejected; previews cannot persist checkpoints.
+
+**Checks.** Exact-head fast/full CI is pending. The end-to-end hosted tests exercise the real service and workspace tool registry; owner-machine UI approval and full Omarchy interaction remain unverified.
+
+**Next.** Run exact-head verification, then execute the complete voice/text → plan preview → approval → tool → evidence → response workflow on Omarchy.
+
+
+## 2026-12-04 — scoped Linux launcher exception
+
+**Asked for.** The owner approved a narrowly scoped, documented exception for the existing root `run.sh`, solely as the Linux/Omarchy preview launcher. All other repository governance must remain in force.
+
+**Changed.** Recorded the decision in `DECISIONS.md`; narrowed the no-launcher rule in `WORKING-PHILOSOPHY.md` and `docs/MAINTAINERS.md`; added the precise boundary to `AGENTS.md` and `docs/INSTALL.md`. The exception does not authorize any other launcher or installer. The Windows `run.bat` and `run.ps1` files are unchanged. The shell launcher continues to use the shared bootstrap and repository-local virtual environment and does not install system packages or use `sudo`.
+
+**Tests added.** `tests/test_bootstrap.py` now checks Bash syntax, help output, invalid-option rejection, shared-bootstrap delegation, absence of system-package/download commands, and the exact documented exception.
+
+**Not proven.** Hosted checks on the latest branch head are pending. No complete dependency setup, live ULTRON launch, or owner Omarchy/Wayland hardware proof was run. Do not promote the Linux platform claim based on static launcher tests alone.
+
+**Next.** Read exact-head fast, Reviewdog and full Linux/Windows CI; fix any failures. Then run `bash ./run.sh --skip-browsers` on the owner's Omarchy machine and record the actual result.
+
+
+## 2026-12-04 — cross-platform Chromium proof integrated into prototype
+
+**Asked for.** Continue assembling the prototype and close high-value hosted proof gaps without making the main regression jobs unnecessarily heavy.
+
+**Built.** Ported the completed browser-proof work from PR #85 into PR #79. The proof gate now launches headless Chromium against a generated local fixture and verifies page load, text read, click, typing and screenshot. Added separate Linux and Windows browser jobs to the full verification workflow. Each job runs only the browser claim and explicitly rejects any verdict other than `PROVEN`.
+
+**Safety.** No live website, user profile, credentials or visible browser is used. The main Linux/Windows regression jobs keep their lean dependency sets. Dedicated browser evidence is kept separate from the 37-claim full proof-gate totals.
+
+**Tests added.** Browser claim success and failure tests; workflow-contract test requiring both OS jobs.
+
+**Not proven.** Exact-head CI is pending. A hosted headless browser does not prove interaction with the owner's visible browser profile or logged-in sessions.
+
+**Next.** Verify the exact branch head across fast checks, Reviewdog, full Linux/Windows suites and both dedicated Chromium jobs. Close PR #85 as superseded only after the combined candidate passes.
+
+
+## 2026-12-04 — ULTRON prototype v0 reaches 81.1% hosted proof coverage
+
+**Candidate.** PR #79, exact head `d2e103209462b626923c019a18e9d93b934816aa`.
+
+**Completed.**
+- Owner-approved, narrowly scoped root `run.sh` Linux/Omarchy exception is implemented, documented and regression-tested. Other launcher restrictions remain active.
+- PR #88 review hardening is integrated into the prototype branch. All 13/13 inline review threads are resolved.
+- PR #85 Chromium proof is integrated as separate Linux and Windows jobs. Both jobs require a `PROVEN` browser verdict against a local fixture.
+- PR #87 Windows memory fallback is integrated; Windows current RSS is labelled accurately and not misrepresented as peak RSS.
+- The deterministic fake provider now issues a scoped `file_controller` call; the proof validates exact arguments, executes the action, reads back the result and checks the tool-result round trip.
+- Provider switching exercises the real post-transcription `RoutedLLM.handle_switch` path, provider-ID persistence, route logging and fail-closed unknown-provider handling.
+- The proof refactor was split into focused helpers. Existing complexity and exception-debt ceilings were preserved.
+
+**Exact-head verification.** Run [47309387129](https://github.com/tanushgargjanuary-bot/ULTRON---AGI-like-JARVIS/actions/runs/47309387129) passed fast checks, Reviewdog, full Linux and Windows suites, and both Chromium jobs. Standard proof gate: Linux 27/37 PROVEN; Windows 31/37 PROVEN. Dedicated browser jobs add one proven browser claim per OS, yielding consolidated hosted evidence of 60/74 (81.1%). This is not overall product completion or owner-machine proof.
+
+**Review and delivery.** PR #88 was squash-merged into PR #79's feature branch. PR #85 and #87 were closed as superseded. PR #79 remains open; no merge to `main` was performed.
+
+**Still unproven on owner hardware.** Omarchy/Wayland AT-SPI with a real GTK application, microphone, speaker, camera, UI legibility at owner DPI, visible browser behavior and live-provider answer/tool-selection quality.
+
+**Next.** Run the approved launcher on Omarchy; verify AT-SPI against a real application; test physical audio and camera; then acceptance-test one complete text/voice → plan preview → approval → execution → evidence → response workflow.
+
+
+## 2026-12-04 — system design baseline
+
+**Goal.** Improve ULTRON's architecture without a risky wholesale rewrite.
+
+**Decision.** Keep a modular monolith with ports-and-adapters boundaries. Do not introduce microservices or move source files for appearance. Preserve the existing desktop process and optional sidecars.
+
+**Delivered.**
+- Added `docs/specifications/TARGET_SYSTEM_ARCHITECTURE.md`: system context, component ownership, canonical model-to-tool lifecycle, dependency rules, capability/execution contracts, state separation, threat boundaries, reliability requirements, native integration criteria, migration stages and definition of done.
+- Linked the target architecture from `ARCHITECTURE.md`, `docs/INDEX.md` and `docs/STRUCTURE.md`.
+- Added `tests/test_architecture_boundaries.py` to enforce that provider adapters do not depend on UI, tools, agent internals or persistence, and that the safety kernel does not depend on providers, capabilities or planners.
+
+**Scope.** This is an architecture baseline and enforceable first set of boundaries, not a claim that the full target gateway or all contracts already exist. Existing action/plugin/bridge entry points remain in place during staged migration.
+
+**Next.** Run the new fitness tests and full exact-head CI. Then inventory actual tool dispatch paths and consolidate them behind one typed descriptor/registry without weakening policy or breaking platform-specific loaders.
+
+
+---
+
+## 2026-12-04 — Debian/Arch integration and Windows CI correction
+
+**Asked for.** Continue the ULTRON prototype toward the 90% milestone, using DEVKIT guidance and preserving owner decisions.
+
+**Built.** PR #90 was squash-merged into the PR #79 feature branch. The branch now contains read-only Debian/Ubuntu and Arch/Omarchy diagnostics, existing uv-managed Python discovery, Linux compatibility tests, installation guidance and the generated module map. A fresh full CI run exposed three Windows failures in Linux-only shell tests. Marked those tests to skip on Windows; Linux CI remains responsible for executing them.
+
+**Evidence before this correction.** On exact head `2fe64e29af9e981ef8c20c42c1e663ecccf55ac0`, fast gates passed, the Linux full suite passed with 27/37 proof claims PROVEN, and both dedicated Chromium jobs passed. The Windows full suite ran 1,622 tests and 1,000 stress scenarios but failed exactly three Bash-based Linux diagnostic tests; its proof gate did not run. Reviewdog passed. CodeFactor reported 1 major and 3 minor findings, not yet triaged. No local checkout was available for running `scripts/agent_workspace.py` or local tests; hosted CI is the verification path.
+
+**Next.** Verify the Windows skip correction on a new exact head. Then triage CodeFactor's four findings, rerun the full matrix, and close hosted-testable proof gaps without mislabeling owner hardware or live-provider tests. The 90% target is 67/74 OS-specific proof claims on one exact head.

@@ -1,7 +1,8 @@
 # Architecture — read this before you change anything
 
 One page, in the order a change travels: what the layers are, where each kind of
-addition belongs, and which test refuses a mistake. `docs/MAP.md` is the generated
+addition belongs, and which test refuses a mistake. The target design, trust boundaries,
+contracts and staged migration are specified in [Target System Architecture](docs/specifications/TARGET_SYSTEM_ARCHITECTURE.md). `docs/MAP.md` is the generated
 module-by-module version of this; `docs/INDEX.md` lists every document.
 
 ## The six layers
@@ -118,3 +119,13 @@ The planner reports completed tool-step outcomes to the local `KnowledgeStore`. 
 4. `DECISIONS.md` — what the owner decided, and where it is enforced.
 5. `GATEKEEPERS.md` — what is proven, and what is not.
 6. `HANDOFF.md` — how the last build was made and what it cost.
+
+
+## Linux AT-SPI system-Python boundary
+
+The application venv does not import distro site-packages. On Arch, `python-atspi` is built for the system interpreter, so the optional AT-SPI adapter probes the system Python and starts `scripts/atspi_worker.py` only when the direct venv import is unavailable. The worker uses a bounded JSON-line protocol, keeps native accessibility object references inside the worker process, and forwards only desktop-session environment variables. Provider API keys and other process secrets are excluded. The main application retains policy, approval, target visibility, and action validation; the worker exposes only the existing semantic adapter operations.
+
+
+## Explicit plan execution through JARVIS
+
+The existing `custom_jarvis` plugin exposes `preview_plan` and `execute_plan`. A plan contains only registered tool names and JSON arguments, is limited by the planner's step budget, and must target the selected workspace. Preview is non-mutating. Execution goes through the same `AddonRegistry`, workspace policy, and per-action approval callback as direct tool calls. The service rebuilds each step from a fixed allowlist and discards model-supplied approval flags or execution state. Optional knowledge-store checkpoints require separate approval.

@@ -45,6 +45,52 @@ NOT VERIFIED
 NEXT
   - Resolve PR #81 CI, fix failures, then run the adapter on the owner's Omarchy session.
   - Continue breadth-first audit and implementation; keep UI control's semantic-only behavior and safety gates intact.
+=== 2026-12-04 — Debian/Arch compatibility integration and Windows CI fix ===
+
+DONE
+  - Squash-merged PR #90 into PR #79's feature branch; no merge to main.
+  - Recorded current exact-head CI: fast gates, Linux full suite and both Chromium jobs passed; Windows suite failed three Bash-dependent Linux compatibility tests.
+  - Marked Linux shell diagnostics to skip on Windows; Linux CI continues to execute them.
+  - Set a measurable 90% milestone: at least 67/74 OS-specific proof claims PROVEN on one exact head.
+  - Updated the current handoff, capability matrix and session records. Kept the previous 60/74 figure historical rather than reusing stale evidence.
+
+CHECKS
+  - Before correction, current head 2fe64e29af9e981ef8c20c42c1e663ecccf55ac0: fast gate PASS; Linux full suite PASS (27/37 proof claims); Windows suite FAIL (3 Linux-shell test failures, 1,622 tests run, 1,000 stress scenarios passed); Linux and Windows dedicated Chromium jobs PASS; Reviewdog PASS; CodeFactor FAIL (1 major, 3 minor).
+  - The Windows skip correction is committed next; its new CI result is pending.
+
+LIMITS
+  - No owner Omarchy/Wayland, physical audio/camera, visible desktop, owner DPI or live-provider quality proof.
+  - CodeFactor findings remain to triage. CodeRabbit review was skipped for manual review; Kilo review lacked credits.
+  - No merge to main.
+
+NEXT
+  - Confirm the Windows suite and proof gate pass on the corrected exact head.
+  - Triage CodeFactor's four findings.
+  - Close hosted-testable proof gaps toward 67/74 without counting simulations or stale results.
+  - Obtain owner-machine evidence for real hardware and Omarchy.
+
+=== 2026-12-04 — breadth-first capability baseline and machine status slice ===
+
+DONE
+  - Audited the recursive main tree at eef0ab82cc6d5d0a519e0cfdbaeceb6c4b26465b: 598 paths, including 33 action modules, 100 core paths, 38 custom-JARVIS paths, 18 plugins, 13 providers, 36 native paths, 39 scripts and 140 test paths.
+  - Added docs/CAPABILITY_MATRIX.md with the 37 proof-gate claims, existing subsystem map, documented OS-level gaps, and a breadth-first completion definition.
+  - Extended the existing read-only system_status result with battery percentage, charging state, root-volume usage and free GiB. Unavailable readings return null.
+  - Updated the model-facing system_status description and added tests for normal readings, unavailable readings and description coverage.
+  - Opened PR #79 as a draft. It remains separate from PR #78; neither was merged.
+
+CHECKS
+  - The first fast gate failed only because docs/CAPABILITY_MATRIX.md had trailing whitespace. The whitespace was removed and the document spacing restored.
+  - PR #79 head 03ea9bbf8d7cf4f8f00edf4b53d19551a5a5fa78 passed fast gates, Reviewdog, CodeFactor, Linux and Windows CI.
+  - Linux and Windows each passed 3,166 tests, 1,000 stress scenarios and 15 targeted seeded mutations. Linux optional instruments: 17 passed, 2 environment failures, 15 skipped; Windows: 24 passed, 0 failed, 12 skipped.
+  - No local checkout or local test execution was available in this session.
+
+NOT VERIFIED
+  - Owner-machine battery reporting and real desktop interaction.
+  - Full hosted verification for the latest commit.
+  - Any claim that the breadth-first functional baseline is complete.
+
+NEXT
+  - Resolve the current CI results, then continue with the next highest-value missing capability. UI Automation event subscriptions and power/session events are candidates; inspect lifecycle and Windows-only proof before implementing.
 
 === 2026-12-01 — PR #59 merged up to main a second time (b1929db) ===
 
@@ -4011,3 +4057,76 @@ The same gate run also flagged 31 pre-existing duplicate-import findings in test
 
 
 2026-12-03 Phase 2 verification: tested PR #78 head 1aa624e2ade16bcb54ec95ad479981718f292ff0. Fast push 47166696446, PR fast 47166709716, Reviewdog 47166709794, and full Linux/Windows run 47166709810 passed. Linux and Windows each passed 3,189 tests, 1,000 stress scenarios, 15 targeted seeded mutations and migration checks. Proof gates: Linux 24 PROVEN / 13 PARTIAL; Windows 28 PROVEN / 9 PARTIAL. Linux optional instruments: 17 passed, 2 hosted environment failures (no display/PulseAudio), 15 skipped. Windows native capabilities: 24 passed, 0 failed, 12 skipped. CodeRabbit's initial review found four issues; all were fixed and threads resolved. A fresh final-head review request was rate-limited, so latest-head independent review remains open. Local agent_workspace.py was not run because no Git checkout was mounted; local working-tree state is unknown.
+=== 2026-12-04 — breadth-first hosted proof refresh ===
+  - PR #79 full Linux/Windows run 47274072443 passed: 3,166 tests/OS; Linux 24 PROVEN / 13 PARTIAL, Windows 28/9.
+  - PR #81 full Linux/Windows run 47190317054 passed.
+  - PR #83 full Linux/Windows run 47190113436 passed; real mic/speaker hardware remains unproven.
+  - PR #85 full checks and isolated Chromium run 47272172190 passed; dedicated browser claim required PROVEN. Visible desktop/profile path remains unproven.
+  - PR #87 full Linux/Windows run 47273421686 passed: 3,166 tests/OS; Windows 29 PROVEN / 8 PARTIAL, budgets proven from current RSS.
+  - Refreshed capability matrix and current handoff. Corrected two stale PR #78 review-head instructions and resolved both threads.
+  - PR #78 current head a2728f390c2ab51d5816bd458ae6e9b5c5840ae0: fast + Reviewdog pass; full verify still running.
+  - No owner-machine checks, no local tests, no PR merges, no issue closures.
+  - Next: recheck final current-head CI; independent reviews and explicit owner approvals; owner-machine proof.
+
+
+=== 2026-12-04 — ULTRON prototype v0: Linux launcher ===
+  - Created prototype/omarchy-desktop-v0 from capability-audit candidate 917b509ff43cdeef7f8cedb9441f410e697388a2.
+  - Added run.sh: Python 3.11–3.13 selection, local .venv, non-destructive environment preservation, X11/Wayland and PortAudio checks, shared bootstrap, optional browser skip and forced setup.
+  - Updated docs/INSTALL.md and readme.md. Linux is labelled preview, not owner-proven.
+  - bash -n, help and invalid-option checks passed. Full setup/GUI not run; no local checkout or desktop available.
+  - Next: verify CI; integrate lazy audio + AT-SPI; then test a complete conversation → plan → approval → tool → evidence path.
+
+
+=== 2026-12-04 — prototype v0: lazy audio startup ===
+  - Ported PR #83's lazy sounddevice imports into PR #79's prototype candidate.
+  - main.py now imports sounddevice only when microphone/speaker streams open; text/UI startup no longer requires PortAudio.
+  - Added tests/test_main_import_without_audio.py; updated bootstrap and routing regression tests.
+  - Removed PortAudio preflight from run.sh and updated README/install docs: PortAudio is optional until audio is used.
+  - Original PR #83 passed full CI; combined candidate requires fresh exact-head fast, Reviewdog and Linux/Windows CI.
+  - AT-SPI PR #81 has a likely Python ABI/venv integration blocker on Arch; resolve before porting.
+
+
+=== 2026-12-04 — prototype v0: Linux AT-SPI integration ===
+  - Ported the Linux AT-SPI2 semantic adapter, adapter selection, proof-gate probe, diagnostic, and regression tests into PR #79's prototype candidate.
+  - Added a system-Python sidecar for Arch's python-atspi package versus ULTRON's isolated Python 3.11–3.13 venv. Bounded JSON-line protocol; only desktop-session env vars are forwarded; provider API keys are excluded.
+  - Semantic actions only. Hidden/disabled and unknown-visibility controls fail closed; password values redacted; existing approval policy remains.
+  - Exact-head CI pending. Real Omarchy/Wayland GTK proof not run; owner should install python-atspi + at-spi2-core and run scripts/verify_atspi.py.
+
+
+=== 2026-12-04 — prototype v0: explicit plan preview and execution ===
+  - Added custom_jarvis preview_plan and execute_plan operations using the existing AutonomousPlanner.
+  - Plans accept only registered tool names + JSON arguments, are bounded by max_steps, require a selected workspace, and discard model-supplied IDs, outputs, execution state and prior approval flags.
+  - Preview is non-mutating. Execution uses existing AddonRegistry approval and workspace policy. Optional persisted checkpoints require separate approval.
+  - Added service integration tests for preview, approved execution, denied mutation, unknown tools, step bounds and checkpoint restrictions.
+  - Exact-head fast/full CI pending; owner-machine voice/UI approval and Omarchy end-to-end proof remain open.
+
+
+=== 2026-12-04 — approved Linux/Omarchy launcher exception ===
+  - Owner explicitly approved root run.sh as the sole exception to the no-new-launchers rule, limited to Linux/Omarchy preview.
+  - Kept run.bat and run.ps1 unchanged. run.sh delegates to scripts/bootstrap.py and the repository-local .venv; no sudo, system package installation, or direct code download.
+  - Updated DECISIONS.md, WORKING-PHILOSOPHY.md, AGENTS.md, docs/MAINTAINERS.md and docs/INSTALL.md to define the exact exception and prohibit other launchers.
+  - Added tests for Bash syntax, help, invalid options, bootstrap delegation, prohibited package/network commands and policy documentation.
+  - Hosted fast/full CI for the final head is pending. No owner-machine Omarchy launch is claimed.
+
+
+=== 2026-12-04 — cross-platform Chromium proof integrated ===
+  - Ported the isolated Playwright/Chromium proof from PR #85 into PR #79's prototype candidate.
+  - Added Linux and Windows jobs to verify.yml; both require proof_gate.py --only browser to return a PROVEN verdict.
+  - Updated claim_browser to run the real browser verifier against a generated local page with a 120-second timeout.
+  - Added positive/negative browser-claim tests and workflow-contract tests for both OS jobs.
+  - No live website, user browser profile, credentials or visible browser is used.
+  - Dedicated browser evidence remains separate from the full 37-claim proof-gate totals.
+  - Exact-head fast, Reviewdog, Linux/Windows and Chromium jobs are pending.
+
+
+=== 2026-12-04 — ULTRON prototype v0 reaches 81.1% hosted proof coverage ===
+  - Candidate: PR #79 head d2e103209462b626923c019a18e9d93b934816aa.
+  - Exact-head run 47309387129 passed fast checks, Reviewdog, full Linux/Windows suites and both dedicated Chromium proof jobs.
+  - Standard proof gate: Linux 27/37 PROVEN; Windows 31/37 PROVEN (58/74).
+  - Dedicated Linux + Windows Chromium jobs each prove browser; consolidated evidence 60/74 (81.1%), explicitly replacing the two standard-gate browser PARTIAL results.
+  - Added safe deterministic model-to-tool execution proof and transcribed provider-switch runtime/persistence proof.
+  - Root run.sh Linux/Omarchy exception approved, documented and tested; all other launcher restrictions retained.
+  - PR #88 integrated into PR #79; 13/13 inline review threads resolved.
+  - PR #85 and #87 closed as superseded after porting browser proof and Windows RSS fallback.
+  - No merge to main.
+  - Remaining owner proof: Omarchy/Wayland, physical audio/camera, visible browser/desktop, UI legibility and live-provider quality.

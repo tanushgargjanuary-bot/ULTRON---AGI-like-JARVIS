@@ -24,7 +24,8 @@ USED BY
 BEHAVIOURS, chosen by the model name the client asks for
     echo            streams a short answer in several SSE chunks
     slow            the same, with a delay between chunks
-    tools           first request returns a tool call, later requests answer
+    tools           first request returns an open_app call, later requests answer
+    tools-file      returns a bounded file_controller write and a completion after its result
     truncate        closes the stream in the middle of a word
     garbage         sends bytes that are not SSE at all
     unauth          401 with an HTML body, the way a proxy does
@@ -39,6 +40,7 @@ BEHAVIOURS, chosen by the model name the client asks for
 from __future__ import annotations
 
 import json
+import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -163,7 +165,26 @@ class _Handler(BaseHTTPRequestHandler):
             # The "tools" model has to be able to answer a NON-streamed request
             # too, or a caller that asks once and gets no tool call cannot tell
             # "this server has no tools" from "this server only speaks SSE".
-            if model.startswith("tools") and not any(
+            if model.startswith("tools-file"):
+                if any(m.get("role") == "tool" for m in messages):
+                    message = {"role": "assistant", "content": "The file was written."}
+                    finish = "stop"
+                else:
+                    target_name = os.path.basename(
+                        os.environ.get("ULTRON_PROOF_TOOL_TARGET", "proof-gate-tool-call.txt")
+                    )
+                    content = os.environ.get(
+                        "ULTRON_PROOF_TOOL_CONTENT", "the model tool call reached the disk"
+                    )[:1024]
+                    args = {"action": "write", "path": "documents",
+                            "name": target_name,
+                            "content": content}
+                    message = {"role": "assistant", "content": "",
+                               "tool_calls": [{"id": "call-file-1", "type": "function",
+                                               "function": {"name": "file_controller",
+                                                            "arguments": json.dumps(args)}}]}
+                    finish = "tool_calls"
+            elif model.startswith("tools") and not any(
                     m.get("role") == "tool" for m in messages):
                 message = {"role": "assistant", "content": "",
                            "tool_calls": [{"id": "call-1", "type": "function",
@@ -213,6 +234,25 @@ class _Handler(BaseHTTPRequestHandler):
             self._write(_text_chunk("The answer is"))
             self.wfile.write(b"0\r\n\r\n")          # stop mid-sentence
             self.wfile.flush()
+            return
+
+        if model.startswith("tools-file"):
+            already_called = any(m.get("role") == "tool" for m in messages)
+            if not already_called:
+                target_name = os.path.basename(
+                    os.environ.get("ULTRON_PROOF_TOOL_TARGET", "proof-gate-tool-call.txt")
+                )
+                content = os.environ.get(
+                    "ULTRON_PROOF_TOOL_CONTENT", "the model tool call reached the disk"
+                )[:1024]
+                args = {"action": "write", "path": "documents",
+                        "name": target_name,
+                        "content": content}
+                self._write(_tool_chunk("file_controller", json.dumps(args)))
+                self._write(DONE)
+                return
+            self._write(_text_chunk("The file was written."))
+            self._write(DONE)
             return
 
         if model.startswith("tools"):

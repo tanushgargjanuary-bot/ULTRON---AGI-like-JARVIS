@@ -830,6 +830,63 @@ class QuietRamTests(unittest.TestCase):
         self.assertEqual(result["ram_percent"], 99)
         self.assertEqual(result["ram_total_gb"], 16)
 
+    def test_explicit_system_status_includes_battery_and_root_disk(self):
+        a, b, c, d = self.snapshot()
+        battery = SimpleNamespace(percent=72.4, power_plugged=True)
+        disk = SimpleNamespace(percent=81.2, free=25 * 1024**3)
+        with a, b, c, d:
+            with patch.object(system_monitor.psutil, "sensors_battery",
+                              return_value=battery), patch.object(
+                    system_monitor.psutil, "disk_usage", return_value=disk):
+                result = system_monitor.get_system_status()
+        self.assertEqual(result["battery_percent"], 72.4)
+        self.assertIs(result["battery_plugged"], True)
+        self.assertEqual(result["disk_percent"], 81.2)
+        self.assertEqual(result["disk_free_gb"], 25.0)
+
+    def test_system_status_does_not_guess_unknown_charging_state(self):
+        a, b, c, d = self.snapshot()
+        battery = SimpleNamespace(percent=48.0, power_plugged=None)
+        with a, b, c, d:
+            with patch.object(system_monitor.psutil, "sensors_battery",
+                              return_value=battery), patch.object(
+                    system_monitor.psutil, "disk_usage",
+                    return_value=SimpleNamespace(percent=10, free=90 * 1024**3)):
+                result = system_monitor.get_system_status()
+        self.assertEqual(result["battery_percent"], 48.0)
+        self.assertIsNone(result["battery_plugged"])
+
+    def test_system_status_reports_unavailable_battery_and_disk_truthfully(self):
+        a, b, c, d = self.snapshot()
+        with a, b, c, d:
+            with patch.object(system_monitor.psutil, "sensors_battery",
+                              return_value=None), patch.object(
+                    system_monitor.psutil, "disk_usage",
+                    side_effect=OSError("unavailable")):
+                result = system_monitor.get_system_status()
+        self.assertIsNone(result["battery_percent"])
+        self.assertIsNone(result["battery_plugged"])
+        self.assertIsNone(result["disk_percent"])
+        self.assertIsNone(result["disk_free_gb"])
+
+    def test_system_status_tool_description_mentions_new_metrics(self):
+        root = Path(__file__).resolve().parents[1]
+        tree = ast.parse((root / "main.py").read_text(encoding="utf-8"))
+        declarations = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(getattr(target, "id", "") == "TOOL_DECLARATIONS"
+                    for target in node.targets)
+        )
+        description = next(
+            item["description"] for item in declarations
+            if item.get("name") == "system_status"
+        )
+        self.assertIn("battery charge", description)
+        self.assertIn("root-disk usage", description)
+        self.assertIn("unavailable", description)
+
     def test_proactive_prompt_forbids_ram_nags(self):
         from actions.proactive import ProactiveEngine
 

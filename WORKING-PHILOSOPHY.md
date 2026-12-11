@@ -124,7 +124,7 @@ Each of these has been broken once, and the cost is in `docs/engineering/HISTORI
 | Hardcode a provider, a model name or a feature list | He asked for a system that switches by voice and configures itself |
 | Write to `config/api_keys.json` directly | It holds his keys; `memory/config_manager.py` owns it |
 | Edit the referee: `core/policy.py`, `core/confirm.py`, `core/self_change.py`, `core/boot_guard.py`, `scripts/proof_gate.py`, `scripts/bootstrap.py`, `run.bat`, `run.ps1` | A system that can rewrite its own referee has none |
-| Add a launcher file | The installer reuses `run.ps1`; a second entry point is a second thing to break |
+| Add any launcher other than the explicitly approved root `run.sh` for the Linux/Omarchy preview | This is the sole exception, approved 2026-12-04. It must use the shared bootstrap and repository-local environment; it does not authorize another launcher or installer. `run.bat` and `run.ps1` remain unchanged. |
 | Keep a promise in a docstring that has no file behind it | Three docstrings described a WhatsApp driver that did not exist |
 | Enforce a workspace size/file-count ceiling | The owner withdrew the 100 MB / 5,000-file budget on 2026-11-07. Keep caches, build output, and machine state out of Git, but do not impose an arbitrary size limit. |
 | Add a network call, a download or a model change without consent | The owner decides what leaves the machine |
