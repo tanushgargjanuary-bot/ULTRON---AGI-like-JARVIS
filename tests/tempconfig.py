@@ -46,4 +46,4 @@ class WithATemporaryConfig(unittest.TestCase):
     def read_settings(self) -> dict:
         if not cm.CONFIG_FILE.exists():
             return {}
-        return json.loads(cm.CONFIG_FILE.read_text(encoding="utf-8"))
+        return cm._unprotect_config_secrets(json.loads(cm.CONFIG_FILE.read_text(encoding="utf-8")))
