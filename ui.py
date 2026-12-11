@@ -165,6 +165,22 @@ def _ghost_btn_qss(color: str | None = None, radius: int = 3, extra: str = "") -
     )
 
 
+def _pri_btn_qss() -> str:
+    return (
+        f"QPushButton {{ background: transparent; color: {C.PRI}; "
+        f"border: 1px solid {C.PRI_DIM}; border-radius: 3px; }} "
+        f"QPushButton:hover {{ background: {C.PRI_GHO}; border: 1px solid {C.PRI}; }}"
+    )
+
+
+def _green_btn_qss(extra: str = "") -> str:
+    return (
+        f"QPushButton {{ background: #001a08; color: {C.GREEN}; "
+        f"border: 1px solid {C.GREEN_D}; border-radius: 3px;{extra} }} "
+        f"QPushButton:hover {{ background: #002010; }}"
+    )
+
+
 def _style_toggle_btn(btn: QPushButton, label: str, enabled: bool) -> None:
     btn.setText(f"{label}: {'ON' if enabled else 'OFF'}")
     if enabled:
@@ -1847,13 +1863,7 @@ class SetupOverlay(QWidget):
         add_btn.setFixedHeight(28)
         add_btn.setFont(QFont("Courier New", 8, QFont.Weight.Bold))
         add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        add_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.PRI};
-                border: 1px solid {C.PRI_DIM}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ background: {C.PRI_GHO}; border: 1px solid {C.PRI}; }}
-        """)
+        add_btn.setStyleSheet(_pri_btn_qss())
         add_btn.clicked.connect(self._add_provider)
         add_row.addWidget(add_btn)
         add_row.addStretch()
@@ -2458,13 +2468,7 @@ class CustomizeOverlay(QWidget):
         save_btn.setFixedHeight(34)
         save_btn.setFont(QFont("Courier New", 9, QFont.Weight.Bold))
         save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        save_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.PRI};
-                border: 1px solid {C.PRI_DIM}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ background: {C.PRI_GHO}; border: 1px solid {C.PRI}; }}
-        """)
+        save_btn.setStyleSheet(_pri_btn_qss())
         save_btn.clicked.connect(self._save)
         btn_row.addWidget(save_btn)
 
@@ -2493,11 +2497,7 @@ class CustomizeOverlay(QWidget):
                         border: 1px solid {C.PRI}; border-radius: 3px; }}
                 """)
             else:
-                b.setStyleSheet(f"""
-                    QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                        border: 1px solid {C.BORDER}; border-radius: 3px; }}
-                    QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-                """)
+                b.setStyleSheet(_ghost_btn_qss())
 
     # ── interface scale ──────────────────────────────────────────────────────
     def _on_scale_pick(self, value: float):
@@ -2553,11 +2553,7 @@ class CustomizeOverlay(QWidget):
                         border: 1px solid {C.PRI}; border-radius: 3px; }}
                 """)
             else:
-                btn.setStyleSheet(f"""
-                    QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                        border: 1px solid {C.BORDER}; border-radius: 3px; }}
-                    QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-                """)
+                btn.setStyleSheet(_ghost_btn_qss())
 
     # ── theme and colour flow ────────────────────────────────────────────────
     def _choose_theme(self, theme_id: str):
@@ -2851,13 +2847,7 @@ class PluginManagerOverlay(QWidget):
         """Draw the toggle button as ON (green) or OFF (dim)."""
         if enabled:
             btn.setText("ON")
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: #001a08; color: {C.GREEN};
-                    border: 1px solid {C.GREEN_D}; border-radius: 3px;
-                }}
-                QPushButton:hover {{ background: #002010; }}
-            """)
+            btn.setStyleSheet(_green_btn_qss())
         else:
             btn.setText("OFF")
             btn.setStyleSheet(f"""
@@ -7806,13 +7796,7 @@ class MainWindow(QMainWindow):
             return
         if enabled:
             self._autostart_btn.setText("◉  AUTO-START: ON")
-            self._autostart_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: #001a08; color: {C.GREEN};
-                    border: 1px solid {C.GREEN_D}; border-radius: 3px;
-                }}
-                QPushButton:hover {{ background: #002010; }}
-            """)
+            self._autostart_btn.setStyleSheet(_green_btn_qss())
         else:
             self._autostart_btn.setText("◉  AUTO-START: OFF")
             self._autostart_btn.setStyleSheet(f"""
