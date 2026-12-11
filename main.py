@@ -2284,11 +2284,15 @@ class JarvisLive:
                                 asyncio.create_task(_cam_close())
 
                     if response.tool_call:
-                        fn_responses = []
+                        from core.custom_gate import dispatch_batch as _dispatch_batch
                         for fc in response.tool_call.function_calls:
                             print(f"[JARVIS] 📞 {fc.name}")
-                            fr = await self._execute_tool(fc)
-                            fn_responses.append(fr)
+                        fn_responses = await _dispatch_batch(
+                            response.tool_call.function_calls,
+                            self._execute_tool_approved,
+                            self.ui,
+                            types.FunctionResponse,
+                        )
                         await self.session.send_tool_response(
                             function_responses=fn_responses
                         )

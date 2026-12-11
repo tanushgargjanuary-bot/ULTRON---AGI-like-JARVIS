@@ -17,7 +17,7 @@ import tempfile
 import threading
 import time
 
-from core import failures, identity
+from core import failures, identity, secret_store
 from core.atomic_file import replace_with_retry
 from pathlib import Path
 
@@ -97,6 +97,8 @@ def load_api_keys() -> dict:
         _report("config_manager.load", f"Failed to load api_keys.json: {e}", e,
                 str(CONFIG_FILE))
         return {}
+    if isinstance(data, dict):
+        data = _unprotect_config_secrets(data)
     return data if isinstance(data, dict) else {}
 
 def get_gemini_key() -> str | None:
@@ -473,6 +475,36 @@ class _UnreadableConfig(dict):
     """
 
 
+def _protect_config_secrets(data: dict) -> dict:
+    """Return a copy of *data* with API keys DPAPI-protected when supported."""
+    out = secret_store.protect_mapping(data, ("gemini_api_key",))
+    provs = out.get("providers")
+    if isinstance(provs, dict) and isinstance(provs.get("creds"), dict):
+        creds_copy = {}
+        for pid, entry in provs["creds"].items():
+            if isinstance(entry, dict):
+                creds_copy[pid] = secret_store.protect_mapping(entry, ("api_key",))
+            else:
+                creds_copy[pid] = entry
+        out["providers"] = dict(provs, creds=creds_copy)
+    return out
+
+
+def _unprotect_config_secrets(data: dict) -> dict:
+    """Return a copy of *data* with DPAPI-protected API keys decrypted in memory."""
+    out = secret_store.unprotect_mapping(data, ("gemini_api_key",))
+    provs = out.get("providers")
+    if isinstance(provs, dict) and isinstance(provs.get("creds"), dict):
+        creds_copy = {}
+        for pid, entry in provs["creds"].items():
+            if isinstance(entry, dict):
+                creds_copy[pid] = secret_store.unprotect_mapping(entry, ("api_key",))
+            else:
+                creds_copy[pid] = entry
+        out["providers"] = dict(provs, creds=creds_copy)
+    return out
+
+
 def _load_for_write() -> dict:
     """Read api_keys.json for a read-modify-write, without losing what is in it.
 
@@ -506,7 +538,7 @@ def _load_for_write() -> dict:
     except (ValueError, RecursionError):
         parsed = None            # UnicodeDecodeError and JSONDecodeError are ValueErrors
     if isinstance(parsed, dict):
-        return parsed
+        return _unprotect_config_secrets(parsed)
     if raw.strip():
         backup = CONFIG_FILE.with_name(f"{CONFIG_FILE.name}.broken-{int(time.time())}")
         try:
@@ -542,7 +574,7 @@ def _write_config(data: dict) -> bool:
     if not ensure_config_dir():
         return False
     try:
-        text = json.dumps(data, indent=4)
+        text = json.dumps(_protect_config_secrets(data), indent=4)
     except (TypeError, ValueError) as e:
         _report("config_manager.write",
                 f"Could not save settings: a value cannot be written as JSON: {e}",

@@ -119,6 +119,42 @@ async def dispatch(fc, handler, player, response_factory):
     return response_factory(id=fc.id, name=name, response={"result": message})
 
 
+async def dispatch_batch(calls, handler, player, response_factory):
+    """Dispatch a turn's tool-call batch atomically against confirmation races.
+
+    If ANY call in the batch requires human confirmation (`not decision.allow`),
+    all `ROUTINE` calls in that same batch are refused immediately so a model
+    cannot emit `[guarded_call, computer_control]` in one message and act before
+    the confirmation banner locks. `OBSERVE` (read-only) calls remain allowed.
+    """
+    call_list = list(calls or [])
+    batch_needs_confirm = any(
+        not policy.decide(fc.name, getattr(fc, "args", None)).allow
+        for fc in call_list
+    )
+
+    responses = []
+    for fc in call_list:
+        decision = policy.decide(fc.name, getattr(fc, "args", None))
+        if batch_needs_confirm and decision.allow and decision.tier is not policy.Tier.OBSERVE:
+            responses.append(
+                response_factory(
+                    id=fc.id,
+                    name=fc.name,
+                    response={
+                        "result": (
+                            f"Another call in this turn requires user confirmation. "
+                            f"I did not run {fc.name}, because it could change the machine "
+                            f"or answer that confirmation. Ask the user to answer it first."
+                        )
+                    },
+                )
+            )
+            continue
+        responses.append(await dispatch(fc, handler, player, response_factory))
+    return responses
+
+
 def verdict(name: str, args=None) -> str:
     """One-line policy answer, for status output and tests."""
     return str(policy.decide(name, args))
