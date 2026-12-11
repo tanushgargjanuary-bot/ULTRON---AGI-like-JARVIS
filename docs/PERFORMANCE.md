@@ -7,7 +7,7 @@ disagree with it by running it.
 
 ## 1. The Python half of one exchange: 0.165 ms
 
-`python scripts/profile_turn.py`, median of 100 runs per stage:
+`python the removed turn profiler`, median of 100 runs per stage:
 
 | Stage of a turn | Median | p95 |
 |---|---|---|
@@ -48,7 +48,7 @@ paid once and buys the background supervision.
 |---|---|---|---|---|
 | One 30 ms audio frame (level, RMS, crossings) | 53.9 µs | 21.9 µs | 56.5 µs | **1.49 µs** |
 
-`scripts/bench_hybrid.py`. C is 36× faster **only** when nothing is copied; with a
+`the removed hybrid benchmark`. C is 36× faster **only** when nothing is copied; with a
 copy it is slower than Python.
 
 | Component | Size | Start | Resident | Event latency |
@@ -114,7 +114,7 @@ picture appeared.
 ## 6. The prompt, measured and guarded
 
 The system instruction is not a Python cost; it is a token cost that the provider
-pays on **every** request. Measured with `scripts/profile_turn.py`:
+pays on **every** request. Measured with `the removed turn profiler`:
 
 | Part | Characters | Share |
 |---|---|---|

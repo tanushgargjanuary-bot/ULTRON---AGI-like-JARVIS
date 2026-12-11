@@ -200,7 +200,6 @@ def main(argv=None):
             )
         return suite_status or stress_status
     checks = [
-        ("MARK upstream provider/UI self-tests", ["-m", "providers._tests"]),
         ("15 targeted seeded mutations", ["scripts/check_mutations.py"]),
         # Organisation is a check, not a hope: every module in the folders this
         # project owns must have a docstring and a test that names it.

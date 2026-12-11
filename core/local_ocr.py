@@ -21,19 +21,6 @@ def available() -> bool:
         return False
 
 
-def unavailable_reason() -> str:
-    """Say why local OCR cannot run (Pillow, `pytesseract` or the Tesseract program is missing), or
-    "local OCR is available".
-    """
-    if importlib.util.find_spec("PIL") is None:
-        return "Pillow is missing; install the optional OCR extra"
-    if importlib.util.find_spec("pytesseract") is None:
-        return "pytesseract is missing; install the optional OCR extra"
-    if shutil.which("tesseract") is None:
-        return "the local Tesseract OCR executable is missing"
-    return "local OCR is available"
-
-
 def extract_text(image_bytes: bytes, *, ocr_engine=None, image_module=None) -> str:
     """Extract text locally from PNG/JPEG/WebP bytes.
 

@@ -7,7 +7,6 @@ Installs only the packages that are actually missing, then exits cleanly.
 from __future__ import annotations
 
 import importlib.util
-import platform
 import subprocess
 import sys
 from typing import Callable
@@ -90,56 +89,3 @@ def _pip(package: str, log: Callable | None = None) -> bool:
 
 
 # ── Public API ────────────────────────────────────────────────────────────
-
-def install_for_config(config: dict, log: Callable | None = None) -> None:
-    """
-    Install all missing packages required by *config*.
-
-    Blocking — always call from a background thread.
-    Progress is reported via the optional *log* callback (receives a str).
-    """
-    stt = config.get("stt_engine", "whisper").lower()
-    tts = config.get("tts_engine", "edgetts").lower()
-
-    needed: list[tuple[str, str]] = list(_CORE)
-    needed += _STT.get(stt, [])
-    needed += _TTS.get(tts, [])
-    if platform.system() == "Windows":
-        needed += _WINDOWS
-
-    # Deduplicate (preserve order, key = pip name)
-    seen: set[str] = set()
-    unique: list[tuple[str, str]] = []
-    for mod, pkg in needed:
-        if pkg not in seen:
-            seen.add(pkg)
-            unique.append((mod, pkg))
-
-    missing = [(mod, pkg) for mod, pkg in unique if not _available(mod)]
-
-    if not missing:
-        if log:
-            log("SYS: All dependencies already installed ✓")
-        return
-
-    pkg_names = ", ".join(p for _, p in missing)
-    if log:
-        log(f"SYS: Installing {len(missing)} package(s): {pkg_names}")
-
-    for _mod, pkg in missing:
-        _pip(pkg, log)
-
-    # Playwright: install the package + download Chromium browser
-    if not _available("playwright"):
-        _pip("playwright", log)
-        if log:
-            log("SYS: Downloading Playwright browser (Chromium, ~150 MB — one-time)…")
-        subprocess.run(
-            [sys.executable, "-m", "playwright", "install", "chromium"],
-            capture_output=True,
-        )
-        if log:
-            log("SYS: Playwright browser ready.")
-
-    if log:
-        log("SYS: All dependencies ready ✓")

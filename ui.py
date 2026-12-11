@@ -156,6 +156,43 @@ _PALETTE_DEFAULTS: dict[str, str] = {k: getattr(C, k) for k in _HUE_LINKED}
 DEFAULT_UI_COLOR = _PALETTE_DEFAULTS["PRI"]
 
 
+def _ghost_btn_qss(color: str | None = None, radius: int = 3, extra: str = "") -> str:
+    fg = color or C.TEXT_MED
+    return (
+        f"QPushButton {{ background: transparent; color: {fg}; "
+        f"border: 1px solid {C.BORDER}; border-radius: {radius}px;{extra} }} "
+        f"QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}"
+    )
+
+
+def _pri_btn_qss() -> str:
+    return (
+        f"QPushButton {{ background: transparent; color: {C.PRI}; "
+        f"border: 1px solid {C.PRI_DIM}; border-radius: 3px; }} "
+        f"QPushButton:hover {{ background: {C.PRI_GHO}; border: 1px solid {C.PRI}; }}"
+    )
+
+
+def _green_btn_qss(extra: str = "") -> str:
+    return (
+        f"QPushButton {{ background: #001a08; color: {C.GREEN}; "
+        f"border: 1px solid {C.GREEN_D}; border-radius: 3px;{extra} }} "
+        f"QPushButton:hover {{ background: #002010; }}"
+    )
+
+
+def _style_toggle_btn(btn: QPushButton, label: str, enabled: bool) -> None:
+    btn.setText(f"{label}: {'ON' if enabled else 'OFF'}")
+    if enabled:
+        btn.setStyleSheet(
+            f"QPushButton {{ background: #001a08; color: {C.GREEN}; "
+            f"border: 1px solid {C.GREEN_D}; border-radius: 3px; text-align: left; padding: 0 8px; }} "
+            f"QPushButton:hover {{ background: #002010; }}"
+        )
+    else:
+        btn.setStyleSheet(_ghost_btn_qss(C.TEXT_DIM, extra=" text-align: left; padding: 0 8px;"))
+
+
 def _mix_colour(a, b, k: float):
     """Move colour `a` a fraction `k` of the way to colour `b`, alpha included.
 
@@ -1826,13 +1863,7 @@ class SetupOverlay(QWidget):
         add_btn.setFixedHeight(28)
         add_btn.setFont(QFont("Courier New", 8, QFont.Weight.Bold))
         add_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        add_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.PRI};
-                border: 1px solid {C.PRI_DIM}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ background: {C.PRI_GHO}; border: 1px solid {C.PRI}; }}
-        """)
+        add_btn.setStyleSheet(_pri_btn_qss())
         add_btn.clicked.connect(self._add_provider)
         add_row.addWidget(add_btn)
         add_row.addStretch()
@@ -2406,13 +2437,7 @@ class CustomizeOverlay(QWidget):
         df_btn.setFixedSize(64, 20)
         df_btn.setFont(QFont("Courier New", 8, QFont.Weight.Bold))
         df_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        df_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        df_btn.setStyleSheet(_ghost_btn_qss())
         df_btn.clicked.connect(lambda: self._choose_theme("classic_cyan"))
         clr_hdr.addWidget(df_btn)
         lay.addLayout(clr_hdr)
@@ -2443,13 +2468,7 @@ class CustomizeOverlay(QWidget):
         save_btn.setFixedHeight(34)
         save_btn.setFont(QFont("Courier New", 9, QFont.Weight.Bold))
         save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        save_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.PRI};
-                border: 1px solid {C.PRI_DIM}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ background: {C.PRI_GHO}; border: 1px solid {C.PRI}; }}
-        """)
+        save_btn.setStyleSheet(_pri_btn_qss())
         save_btn.clicked.connect(self._save)
         btn_row.addWidget(save_btn)
 
@@ -2457,13 +2476,7 @@ class CustomizeOverlay(QWidget):
         cancel_btn.setFixedHeight(34)
         cancel_btn.setFont(QFont("Courier New", 9))
         cancel_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        cancel_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        cancel_btn.setStyleSheet(_ghost_btn_qss())
         cancel_btn.clicked.connect(self._cancel)
         btn_row.addWidget(cancel_btn)
         lay.addLayout(btn_row)
@@ -2484,11 +2497,7 @@ class CustomizeOverlay(QWidget):
                         border: 1px solid {C.PRI}; border-radius: 3px; }}
                 """)
             else:
-                b.setStyleSheet(f"""
-                    QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                        border: 1px solid {C.BORDER}; border-radius: 3px; }}
-                    QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-                """)
+                b.setStyleSheet(_ghost_btn_qss())
 
     # ── interface scale ──────────────────────────────────────────────────────
     def _on_scale_pick(self, value: float):
@@ -2544,11 +2553,7 @@ class CustomizeOverlay(QWidget):
                         border: 1px solid {C.PRI}; border-radius: 3px; }}
                 """)
             else:
-                btn.setStyleSheet(f"""
-                    QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                        border: 1px solid {C.BORDER}; border-radius: 3px; }}
-                    QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-                """)
+                btn.setStyleSheet(_ghost_btn_qss())
 
     # ── theme and colour flow ────────────────────────────────────────────────
     def _choose_theme(self, theme_id: str):
@@ -2798,13 +2803,7 @@ class PluginManagerOverlay(QWidget):
         close_btn.setFixedHeight(30)
         close_btn.setFont(QFont("Courier New", 9))
         close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        close_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px;
-            }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        close_btn.setStyleSheet(_ghost_btn_qss())
         close_btn.clicked.connect(self.hide)
         lay.addWidget(close_btn)
         self.adjustSize()
@@ -2848,13 +2847,7 @@ class PluginManagerOverlay(QWidget):
         """Draw the toggle button as ON (green) or OFF (dim)."""
         if enabled:
             btn.setText("ON")
-            btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: #001a08; color: {C.GREEN};
-                    border: 1px solid {C.GREEN_D}; border-radius: 3px;
-                }}
-                QPushButton:hover {{ background: #002010; }}
-            """)
+            btn.setStyleSheet(_green_btn_qss())
         else:
             btn.setText("OFF")
             btn.setStyleSheet(f"""
@@ -2987,11 +2980,7 @@ class ConfirmBanner(_HudOverlay):
         no.setFixedHeight(32)
         no.setFont(QFont("Courier New", 9))
         no.setCursor(Qt.CursorShape.PointingHandCursor)
-        no.setStyleSheet(f"""
-            QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px; }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        no.setStyleSheet(_ghost_btn_qss())
         no.clicked.connect(lambda: self.answered.emit(False))
         row.addWidget(no)
         lay.addLayout(row)
@@ -3237,11 +3226,7 @@ class AudioDeviceOverlay(_HudOverlay):
         cancel.setFixedHeight(32)
         cancel.setFont(QFont("Courier New", 9))
         cancel.setCursor(Qt.CursorShape.PointingHandCursor)
-        cancel.setStyleSheet(f"""
-            QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px; }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        cancel.setStyleSheet(_ghost_btn_qss())
         cancel.clicked.connect(self.hide)
         row.addWidget(cancel)
         lay.addLayout(row)
@@ -3550,11 +3535,7 @@ class MemoryOverlay(_HudOverlay):
         close.setFixedHeight(30)
         close.setFont(QFont("Courier New", 9))
         close.setCursor(Qt.CursorShape.PointingHandCursor)
-        close.setStyleSheet(f"""
-            QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px; }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        close.setStyleSheet(_ghost_btn_qss())
         close.clicked.connect(self.hide)
         self._lay.addWidget(close)
 
@@ -5067,11 +5048,7 @@ class PluginSettingsOverlay(QWidget):
         close_btn.setFixedHeight(34)
         close_btn.setFont(QFont("Courier New", 9))
         close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        close_btn.setStyleSheet(f"""
-            QPushButton {{ background: transparent; color: {C.TEXT_MED};
-                border: 1px solid {C.BORDER}; border-radius: 3px; }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        close_btn.setStyleSheet(_ghost_btn_qss())
         close_btn.clicked.connect(self.hide)
         btn_row.addWidget(close_btn)
         root.addLayout(btn_row)
@@ -7149,13 +7126,7 @@ class MainWindow(QMainWindow):
         dismiss.setFont(QFont("Courier New", 8))
         dismiss.setFixedHeight(18)
         dismiss.setCursor(Qt.CursorShape.PointingHandCursor)
-        dismiss.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.TEXT_DIM};
-                border: 1px solid {C.BORDER}; border-radius: 2px; padding: 0 5px;
-            }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        dismiss.setStyleSheet(_ghost_btn_qss(C.TEXT_DIM, radius=2, extra=" padding: 0 5px;"))
         dismiss.clicked.connect(w.hide)
         hdr.addWidget(dismiss)
         lay.addLayout(hdr)
@@ -7448,13 +7419,7 @@ class MainWindow(QMainWindow):
         quit_btn.setFont(QFont("Courier New", 8))
         quit_btn.setFixedHeight(18)
         quit_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        quit_btn.setStyleSheet(f"""
-            QPushButton {{
-                background: transparent; color: {C.TEXT_DIM};
-                border: 1px solid {C.BORDER}; border-radius: 2px; padding: 0 5px;
-            }}
-            QPushButton:hover {{ color: {C.TEXT}; border-color: {C.BORDER_B}; }}
-        """)
+        quit_btn.setStyleSheet(_ghost_btn_qss(C.TEXT_DIM, radius=2, extra=" padding: 0 5px;"))
         quit_btn.clicked.connect(self._hide_quiz)
         hdr.addWidget(quit_btn)
         lay.addLayout(hdr)
@@ -7831,13 +7796,7 @@ class MainWindow(QMainWindow):
             return
         if enabled:
             self._autostart_btn.setText("◉  AUTO-START: ON")
-            self._autostart_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: #001a08; color: {C.GREEN};
-                    border: 1px solid {C.GREEN_D}; border-radius: 3px;
-                }}
-                QPushButton:hover {{ background: #002010; }}
-            """)
+            self._autostart_btn.setStyleSheet(_green_btn_qss())
         else:
             self._autostart_btn.setText("◉  AUTO-START: OFF")
             self._autostart_btn.setStyleSheet(f"""
@@ -8119,53 +8078,13 @@ class MainWindow(QMainWindow):
     def _update_watch_btn(self, enabled: bool):
         """Draw the freeze watch switch: green when on, dim when off. It shows the saved choice, not whether the
         helper is running right now: the program may be missing, and `_toggle_watch` says so."""
-        if not hasattr(self, '_watch_btn'):
-            return
-        if enabled:
-            self._watch_btn.setText("◈  FREEZE WATCH: ON")
-            self._watch_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: #001a08; color: {C.GREEN};
-                    border: 1px solid {C.GREEN_D}; border-radius: 3px;
-                    text-align: left; padding: 0 8px;
-                }}
-                QPushButton:hover {{ background: #002010; }}
-            """)
-        else:
-            self._watch_btn.setText("◈  FREEZE WATCH: OFF")
-            self._watch_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: transparent; color: {C.TEXT_DIM};
-                    border: 1px solid {C.BORDER}; border-radius: 3px;
-                    text-align: left; padding: 0 8px;
-                }}
-                QPushButton:hover {{ color: {C.TEXT}; border: 1px solid {C.BORDER_B}; }}
-            """)
+        if hasattr(self, '_watch_btn'):
+            _style_toggle_btn(self._watch_btn, "◈  FREEZE WATCH", enabled)
 
     def _update_brief_btn(self, enabled: bool):
         """Draw the morning-brief button as ON (green) or OFF (dim)."""
-        if not hasattr(self, '_brief_btn'):
-            return
-        if enabled:
-            self._brief_btn.setText("☀  MORNING BRIEF: ON")
-            self._brief_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: #001a08; color: {C.GREEN};
-                    border: 1px solid {C.GREEN_D}; border-radius: 3px;
-                    text-align: left; padding: 0 8px;
-                }}
-                QPushButton:hover {{ background: #002010; }}
-            """)
-        else:
-            self._brief_btn.setText("☀  MORNING BRIEF: OFF")
-            self._brief_btn.setStyleSheet(f"""
-                QPushButton {{
-                    background: transparent; color: {C.TEXT_DIM};
-                    border: 1px solid {C.BORDER}; border-radius: 3px;
-                    text-align: left; padding: 0 8px;
-                }}
-                QPushButton:hover {{ color: {C.TEXT}; border: 1px solid {C.BORDER_B}; }}
-            """)
+        if hasattr(self, '_brief_btn'):
+            _style_toggle_btn(self._brief_btn, "☀  MORNING BRIEF", enabled)
 
     # ── Customization ────────────────────────────────────────────────────────────
 
@@ -8989,10 +8908,3 @@ class JarvisUI:
     @property
     def assistant_name(self) -> str:
         return self._win._assistant_name
-
-    def start_speaking(self):
-        self.set_state("SPEAKING")
-
-    def stop_speaking(self):
-        if not self.muted:
-            self.set_state("LISTENING")
