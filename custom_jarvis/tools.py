@@ -65,17 +65,6 @@ if not logger.handlers:
 
 
 # Enable Per-Monitor DPI awareness on Windows to prevent coordinate scaling offsets
-def _enable_dpi_awareness():
-    if os.name == "nt":
-        try:
-            # Per-Monitor DPI Aware (Windows 8.1 / 10 / 11)
-            ctypes.windll.shcore.SetProcessDpiAwareness(2)
-        except Exception:
-            try:
-                # System DPI Aware (Windows Vista / 7)
-                ctypes.windll.user32.SetProcessDPIAware()
-            except Exception:
-                pass
 
 
 # MARK owns process DPI and Qt setup; do not change it on import.
