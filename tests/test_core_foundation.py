@@ -6,7 +6,7 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from core import avatar_mesh, platform_support, viseme
+from core import avatar_mesh, orchestrator, platform_support, viseme
 
 
 class AvatarMeshTests(unittest.TestCase):
@@ -43,6 +43,12 @@ class VisemeTests(unittest.TestCase):
         self.assertEqual(frames[0], (0.0, 0.0, 0.0))
         self.assertTrue(0.0 <= frames[1][1] <= 1.0)
         self.assertTrue(-1.0 <= frames[1][2] <= 1.0)
+
+
+class OrchestratorShimTests(unittest.TestCase):
+    def test_engine_pipeline_reexports_core_orchestrator(self):
+        from providers import engine_pipeline
+        self.assertIs(engine_pipeline.PipelineEngine, orchestrator.PipelineEngine)
 
 
 if __name__ == "__main__":

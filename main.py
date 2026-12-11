@@ -3144,7 +3144,7 @@ class JarvisLive:
 
         from memory.config_manager import get_pipeline, get_provider_config
         from providers import registry
-        from providers.engine_pipeline import PipelineEngine
+        from core.orchestrator import PipelineEngine
 
         local = getattr(self, "_local_plan", None)
         pipe = dict(local["pipeline"]) if local else get_pipeline()

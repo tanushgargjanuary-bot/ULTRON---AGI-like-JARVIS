@@ -48,6 +48,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from core.sandbox import run_sandboxed
+
 _GUIDE_FILES = ("AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md", ".github/CONTRIBUTING.md",
                 ".cursorrules", ".github/copilot-instructions.md")
 _GUIDE_CHARS = 40_000
@@ -575,14 +577,13 @@ def run_tests(folder: Path, stack: dict) -> dict | None:
     env = dict(os.environ, CI="1", PYTHONDONTWRITEBYTECODE="1", QT_QPA_PLATFORM="offscreen",
                PYTHONIOENCODING="utf-8")
     try:
-        r = subprocess.run(cmd, cwd=str(folder), env=env, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace", timeout=_TEST_TIMEOUT)
-    except subprocess.TimeoutExpired:
-        return {"ok": False, "failed": ["(the test run timed out)"],
-                "output": f"Tests did not finish within {_TEST_TIMEOUT}s."}
+        r = run_sandboxed(cmd, cwd=str(folder), env=env, timeout_s=_TEST_TIMEOUT)
     except OSError as e:
         return None if "not found" in str(e).lower() else \
             {"ok": False, "failed": ["(could not start)"], "output": str(e)}
+    if r.timed_out:
+        return {"ok": False, "failed": ["(the test run timed out)"],
+                "output": f"Tests did not finish within {_TEST_TIMEOUT}s."}
     output = (r.stdout or "") + "\n" + (r.stderr or "")
     failed = sorted({m for rx in _FAIL_RE for m in rx.findall(output)})
     # "no tests ran" (pytest 5, unittest "Ran 0 tests") is not a failure.
