@@ -138,13 +138,100 @@ def _get_root_disk_status() -> tuple[float | None, float | None]:
         return None, None
 
 
+def get_power_session_status() -> dict:
+    """Return AC power, battery-saver, and lock-state telemetry without subprocesses."""
+    battery_percent, battery_plugged = _get_battery_status()
+    battery_saver: bool | None = None
+    battery_life_sec: int | None = None
+    desktop_locked: bool | None = None
+
+    if _OS == "Windows":
+        try:
+            class _SYSTEM_POWER_STATUS(ctypes.Structure):
+                _fields_ = [
+                    ("ACLineStatus", ctypes.c_ubyte),
+                    ("BatteryFlag", ctypes.c_ubyte),
+                    ("BatteryLifePercent", ctypes.c_ubyte),
+                    ("SystemStatusFlag", ctypes.c_ubyte),
+                    ("BatteryLifeTime", ctypes.c_ulong),
+                    ("BatteryFullLifeTime", ctypes.c_ulong),
+                ]
+
+            sps = _SYSTEM_POWER_STATUS()
+            if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(sps)):
+                if sps.ACLineStatus in (0, 1):
+                    battery_plugged = bool(sps.ACLineStatus)
+                if 0 <= sps.BatteryLifePercent <= 100:
+                    battery_percent = float(sps.BatteryLifePercent)
+                battery_saver = bool(sps.SystemStatusFlag & 1)
+                if sps.BatteryLifeTime != 0xFFFFFFFF:
+                    battery_life_sec = int(sps.BatteryLifeTime)
+        except Exception:
+            pass
+
+        try:
+            hdesk = ctypes.windll.user32.OpenInputDesktop(0, False, 0x0001)
+            if hdesk:
+                ctypes.windll.user32.CloseDesktop(hdesk)
+                desktop_locked = False
+            else:
+                desktop_locked = True
+        except Exception:
+            pass
+
+    return {
+        "battery_percent": battery_percent,
+        "battery_plugged": battery_plugged,
+        "battery_saver": battery_saver,
+        "battery_life_sec": battery_life_sec,
+        "desktop_locked": desktop_locked,
+    }
+
+
+def get_hardware_inventory() -> dict:
+    """Bounded cross-platform hardware inventory (zero subprocesses)."""
+    ram = psutil.virtual_memory()
+    freq = None
+    try:
+        cf = psutil.cpu_freq()
+        freq = round(float(cf.max or cf.current), 0) if cf else None
+    except Exception:
+        pass
+    disk_pct, disk_free_gb = _get_root_disk_status()
+    info: dict = {
+        "os": _OS,
+        "arch": platform.machine(),
+        "cpu_cores_physical": psutil.cpu_count(logical=False),
+        "cpu_cores_logical": psutil.cpu_count(logical=True),
+        "cpu_max_mhz": freq,
+        "ram_total_gb": round(ram.total / 1024 ** 3, 1),
+        "disk_percent": disk_pct,
+        "disk_free_gb": disk_free_gb,
+        "gpu_name": None,
+        "system_model": None,
+    }
+    if _OS == "Windows":
+        try:
+            import wmi  # type: ignore
+            c = wmi.WMI()
+            cs = c.Win32_ComputerSystem()
+            if cs:
+                info["system_model"] = f"{cs[0].Manufacturer} {cs[0].Model}".strip()
+            gpus = c.Win32_VideoController()
+            if gpus:
+                info["gpu_name"] = str(gpus[0].Name or "").strip() or None
+        except Exception:
+            pass
+    return info
+
+
 def get_system_status() -> dict:
     """Snapshot of current system metrics for the system_status tool."""
     cpu  = psutil.cpu_percent(interval=0.2)
     ram  = psutil.virtual_memory()
     temp = _get_cpu_temp()
     gpu  = _get_gpu_usage()
-    battery_percent, battery_plugged = _get_battery_status()
+    power = get_power_session_status()
     disk_percent, disk_free_gb = _get_root_disk_status()
 
     boot_time   = psutil.boot_time()
@@ -161,8 +248,10 @@ def get_system_status() -> dict:
         "gpu_percent":   round(gpu,  1) if gpu  >= 0 else None,
         "uptime":        f"{uptime_h}h {uptime_m}m",
         "process_count": len(psutil.pids()),
-        "battery_percent": battery_percent,
-        "battery_plugged": battery_plugged,
+        "battery_percent": power["battery_percent"],
+        "battery_plugged": power["battery_plugged"],
+        "battery_saver": power["battery_saver"],
+        "desktop_locked": power["desktop_locked"],
         "disk_percent": disk_percent,
         "disk_free_gb": disk_free_gb,
     }

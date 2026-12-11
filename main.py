@@ -116,6 +116,7 @@ from core import reconnect_policy as _reconnect
 from core import tool_prompt, tool_usage
 from core import crash as _crash
 from core import action_audit as _action_audit
+from core.tool_gateway import ExecutionContext, ToolGateway, strip_null_args
 from core.leaf_generations import LeafGenerations
 from custom_jarvis import local_fallback as _local
 from custom_jarvis import mcp_client as _mcp
@@ -1722,48 +1723,144 @@ class JarvisLive:
         from core.custom_gate import dispatch
         return await dispatch(fc, self._execute_tool_approved, self.ui, types.FunctionResponse)
 
-    async def _execute_tool_approved(self, fc) -> "types.FunctionResponse":
-        """Execute one approved action and publish its result to the session."""
-        name = fc.name
-# A model that omits an optional argument and one that sends "topic": null are
-# saying the same thing, but only the first is safe: dict.get(key, default)
-# returns the default only when the key is ABSENT, so an explicit null arrives as
-# None and .lower() / .strip() raise. Every inline tool below reads args this way,
-# so the nulls are dropped once, here.
-        args = {k: v for k, v in (fc.args or {}).items() if v is not None}
+    def _build_gateway(self) -> ToolGateway:
+        """Build the unified capability gateway with session-bound inline handlers."""
+        gw = ToolGateway()
 
+        async def _recall_memory(args: dict, _ctx: ExecutionContext) -> str:
+            return search_memory(str(args.get("query") or ""), limit=8)
+
+        async def _tools_status(args: dict, _ctx: ExecutionContext) -> str:
+            from core import tool_catalog
+            wanted = str(args.get("tool") or "").strip()
+            if wanted:
+                return tool_catalog.describe(wanted)
+            entries = tool_catalog.build()
+            return (
+                tool_catalog.render_text(entries)
+                + "\n\n"
+                + tool_usage.render([entry.name for entry in entries])
+            )
+
+        async def _daily_digest(_args: dict, _ctx: ExecutionContext) -> str:
+            from core import digest as digest_mod
+            report = digest_mod.build()
+            return (
+                digest_mod.render_text(report)
+                + "\n\nSpoken version: "
+                + digest_mod.render_speech(report)
+            )
+
+        async def _undo(args: dict, _ctx: ExecutionContext) -> str:
+            action = str(args.get("action", "")).lower().strip()
+            return await asyncio.to_thread(undo_stack.undo_command, action)
+
+        async def _screen_process(args: dict, _ctx: ExecutionContext) -> str:
+            now = time.monotonic()
+            cooldown = 4.0
+            if self._vision_busy or (now - self._vision_last_time) < cooldown:
+                wait = max(0, cooldown - (now - self._vision_last_time))
+                print(f"[Vision] ⏳ Cooldown active ({wait:.1f}s remaining) — ignoring duplicate call")
+                return "Vision is still processing the previous request. I will not call this again."
+            self._vision_busy = True
+            self._vision_last_time = now
+            angle = str(args.get("angle") or "screen").lower()
+            user_text = str(args.get("text") or "What do you see?")
+            if angle == "camera":
+                img_b, mime_t = await asyncio.to_thread(_capture_camera)
+                self.ui.start_camera_stream()
+                self._vision_cam_active = True
+                print(f"[Vision] 📷 Camera: {len(img_b):,} bytes")
+                stall = "camera"
+            else:
+                img_b, mime_t = await asyncio.to_thread(_capture_screen)
+                print(f"[Vision] 🖥️  Screen: {len(img_b):,} bytes")
+                stall = "screen"
+            self._pending_vision = (img_b, mime_t, user_text, angle)
+            return (
+                f"[VISION_ACTIVE] {stall.capitalize()} captured and attached to this "
+                f"same exchange. Do not acknowledge and do not answer yet — the image "
+                f"is arriving with this result. Reply once, from what you actually see in it."
+            )
+
+        async def _close_camera(_args: dict, _ctx: ExecutionContext) -> str:
+            self.ui.stop_camera_stream()
+            return "Camera closed."
+
+        async def _system_status(_args: dict, _ctx: ExecutionContext) -> str:
+            return str(await asyncio.to_thread(get_system_status))
+
+        async def _manage_monitor(args: dict, _ctx: ExecutionContext) -> str:
+            action = str(args.get("action") or "").lower().strip()
+            topic = str(args.get("topic") or "").strip()
+            if action == "add" and topic:
+                return await asyncio.to_thread(add_monitor, topic)
+            if action == "remove" and topic:
+                return await asyncio.to_thread(remove_monitor, topic)
+            if action == "list":
+                topics = await asyncio.to_thread(list_monitors)
+                return ("Monitoring: " + ", ".join(topics)) if topics else "No topics are being monitored."
+            return "Specify action (add/remove/list) and a topic."
+
+        async def _shutdown_jarvis(_args: dict, _ctx: ExecutionContext) -> str:
+            self.ui.write_log("SYS: Shutdown requested.")
+
+            async def _do_shutdown():
+                await self._save_session_summary()
+                if self.session:
+                    try:
+                        await self.session.send_client_content(
+                            turns={"role": "user", "parts": [{"text": "Say a brief natural goodbye to the user."}]},
+                            turn_complete=True,
+                        )
+                    except Exception:
+                        pass
+                await asyncio.sleep(1.5)
+                try:
+                    await asyncio.to_thread(_mcp.close_all, getattr(self, "_mcp_clients", []))
+                except Exception as error:
+                    print(f"[MCP] shutdown cleanup failed: {error}")
+                _boot_guard("mark_healthy")
+                import os as _os
+                _os._exit(0)
+
+            asyncio.create_task(_do_shutdown())
+            return "Done."
+
+        for tool_name, fn in (
+            ("recall_memory", _recall_memory),
+            ("tools_status", _tools_status),
+            ("daily_digest", _daily_digest),
+            ("undo", _undo),
+            ("screen_process", _screen_process),
+            ("close_camera", _close_camera),
+            ("system_status", _system_status),
+            ("manage_monitor", _manage_monitor),
+            ("shutdown_jarvis", _shutdown_jarvis),
+        ):
+            gw.register_inline(tool_name, fn)
+        return gw
+
+    async def _execute_tool_approved(self, fc) -> "types.FunctionResponse":
+        """Execute one approved action through ToolGateway and publish its result."""
+        name = fc.name
+        args = strip_null_args(fc.args)
         print(f"[JARVIS] 🔧 {name}  {args}")
-        # Which hand was used. Recorded here because this is the one point every
-        # approved call passes through; without it, a feature that is never chosen
-        # and a feature that is never needed look identical from outside.
-        tool_usage.note(name)
-        _t_tool = time.monotonic()
         self.ui.set_state("THINKING")
 
-
-        # Memory is permanent, so it is a decision the user makes: the write
-        # parks behind the same on-screen confirmation the shutdown path uses,
-        # and nothing is stored until CONFIRM is pressed. The policy table has
-        # said GUARDED all along; this is the call site that never asked it.
-        #
-        # Named `write_outcome`, not `outcome`: one local assignment to
-        # `outcome` would make the module import a local for the whole method,
-        # and the web_search mirror's `outcome.unwrap(r)` below would raise
-        # UnboundLocalError on every successful search.
         if name == "save_memory":
+            tool_usage.note(name)
             category = str(args.get("category") or "notes")
-            key      = str(args.get("key") or "")
-            value    = str(args.get("value") or "")
+            key = str(args.get("key") or "")
+            value = str(args.get("value") or "")
             if not (key and value):
-                # `ok` for a write that never happened is the one answer a
-                # memory tool must not give: the model reports it as remembered
-                # and the user believes them.
                 if not self.ui.muted:
                     self.ui.set_state("LISTENING")
                 return types.FunctionResponse(
-                    id=fc.id, name=name,
-                    response={"result": "Nothing was saved: I need both a key "
-                                        "and a value."})
+                    id=fc.id,
+                    name=name,
+                    response={"result": "Nothing was saved: I need both a key and a value."},
+                )
             write_outcome = request_memory_write(category, key, value, update_memory_with_undo)
             if write_outcome.get("result") == "ok":
                 print(f"[Memory] 💾 save_memory (approved): {category}/{key} = {value}")
@@ -1773,218 +1870,74 @@ class JarvisLive:
                 self.ui.set_state("LISTENING")
             return types.FunctionResponse(id=fc.id, name=name, response=write_outcome)
 
-        loop   = asyncio.get_event_loop()
-        result = "Done."
+        if name == "file_processor" and not args.get("file_path") and self.ui.current_file:
+            args["file_path"] = self.ui.current_file
+        if (
+            name == "dev_agent"
+            and not args.get("folder")
+            and self.ui.current_file
+            and Path(self.ui.current_file).is_dir()
+            and str(args.get("mode") or "").lower() != "status"
+        ):
+            args["folder"] = self.ui.current_file
+            args["mode"] = "improve"
 
-        try:
-            if name == "recall_memory":
-                # Local file search: no network, no second model. Kept out of
-                # the executor deliberately — it is a dictionary scan over a few
-                # hundred short strings, and a thread hop would cost more than
-                # the work itself.
-                result = search_memory(str(args.get("query") or ""), limit=8)
+        gateway = getattr(self, "_gateway", None)
+        if gateway is None:
+            gateway = self._build_gateway()
+            self._gateway = gateway
 
-            elif name == "tools_status":
-                # Self-knowledge from the same sources the app uses, so the answer
-                # matches reality instead of a list written by hand. The usage line
-                # is the part that is not a claim: it says which of them have ever
-                # been reached for, so a tool nobody calls can be found and fixed.
-                # The module import at the top of this file already binds
-                # `tool_usage`, and it must stay the only binding: importing
-                # it here too would make the name local for the whole method,
-                # and `tool_usage.note(name)` above would raise
-                # UnboundLocalError on every approved tool call.
-                from core import tool_catalog
-                wanted = str(args.get("tool") or "").strip()
-                if wanted:
-                    result = tool_catalog.describe(wanted)
-                else:
-                    entries = tool_catalog.build()
-                    result = (tool_catalog.render_text(entries) + "\n\n"
-                              + tool_usage.render([entry.name for entry in entries]))
+        ctx = ExecutionContext.create(
+            name,
+            args,
+            workspace=str(self.ui.current_file or ""),
+        )
+        action_ctx = {
+            "player": self.ui,
+            "speak": self.speak,
+            "response": None,
+            "session_memory": None,
+        }
+        gw_outcome = await gateway.dispatch(
+            name,
+            args,
+            context=ctx,
+            mcp_tools=getattr(self, "_mcp_tools", None),
+            action_registry=self._action_registry,
+            plugin_registry=self._plugin_registry,
+            action_ctx=action_ctx,
+            plugin_player=self.ui,
+            on_error=lambda n, exc: (traceback.print_exc(), self.speak_error(n, exc)),
+        )
+        result = gw_outcome.raw_result
 
-            elif name == "daily_digest":
-                # Read-only by construction (core/digest.py): three files in,
-                # words out. `speech` is short so it cannot hold the floor.
-                from core import digest as digest_mod
-                report = digest_mod.build()
-                result = (digest_mod.render_text(report) + "\n\nSpoken version: "
-                          + digest_mod.render_speech(report))
-
-            elif name == "undo":
-                action = str(args.get("action", "")).lower().strip()
-                result = await loop.run_in_executor(None, undo_stack.undo_command, action)
-
-            elif name == "screen_process":
-                import time as _t_mod
-                _now = _t_mod.monotonic()
-                _cooldown = 4.0  # seconds — covers echo window after speaking ends
-                if self._vision_busy or (_now - self._vision_last_time) < _cooldown:
-                    _wait = max(0, _cooldown - (_now - self._vision_last_time))
-                    print(f"[Vision] ⏳ Cooldown active ({_wait:.1f}s remaining) — ignoring duplicate call")
-                    result = "Vision is still processing the previous request. I will not call this again."
-                else:
-                    self._vision_busy      = True
-                    self._vision_last_time = _now
-                    angle     = str(args.get("angle") or "screen").lower()
-                    user_text = str(args.get("text") or "What do you see?")
-                    if angle == "camera":
-                        img_b, mime_t = await loop.run_in_executor(None, _capture_camera)
-                        self.ui.start_camera_stream()
-                        self._vision_cam_active = True
-                        print(f"[Vision] 📷 Camera: {len(img_b):,} bytes")
-                        _stall = "camera"
-                    else:
-                        img_b, mime_t = await loop.run_in_executor(None, _capture_screen)
-                        print(f"[Vision] 🖥️  Screen: {len(img_b):,} bytes")
-                        _stall = "screen"
-                    self._pending_vision = (img_b, mime_t, user_text, angle)
-                    # The image is attached to this same exchange, so there is
-                    # nothing to stall for and nothing to announce. Asking for an
-                    # acknowledgement here is what produced two spoken answers —
-                    # the model filled that turn by answering the question from
-                    # imagination, then answered it again once it could see.
-                    result = (
-                        f"[VISION_ACTIVE] {_stall.capitalize()} captured and attached to this "
-                        f"same exchange. Do not acknowledge and do not answer yet — the image "
-                        f"is arriving with this result. Reply once, from what you actually see "
-                        f"in it."
-                    )
-
-            elif name == "close_camera":
-                self.ui.stop_camera_stream()
-                result = "Camera closed."
-
-            elif name == "system_status":
-                r = await loop.run_in_executor(None, get_system_status)
-                result = str(r)
-
-            elif name == "manage_monitor":
-                action = str(args.get("action") or "").lower().strip()
-                topic  = str(args.get("topic") or "").strip()
-                if action == "add" and topic:
-                    result = await asyncio.to_thread(add_monitor, topic)
-                elif action == "remove" and topic:
-                    result = await asyncio.to_thread(remove_monitor, topic)
-                elif action == "list":
-                    topics = await asyncio.to_thread(list_monitors)
-                    result = ("Monitoring: " + ", ".join(topics)) if topics else "No topics are being monitored."
-                else:
-                    result = "Specify action (add/remove/list) and a topic."
-
-            elif name == "shutdown_jarvis":
-                self.ui.write_log("SYS: Shutdown requested.")
-                async def _do_shutdown():
-                    """Save the final session summary and close owned MCP processes before exit."""
-                    await self._save_session_summary()
-                    if self.session:
-                        try:
-                            await self.session.send_client_content(
-                                turns={"role": "user", "parts": [{"text": "Say a brief natural goodbye to the user."}]},
-                                turn_complete=True,
-                            )
-                        except Exception:
-                            pass
-                    await asyncio.sleep(1.5)
-                    try:
-                        await asyncio.to_thread(
-                            _mcp.close_all, getattr(self, "_mcp_clients", [])
-                        )
-                    except Exception as error:
-                        print(f"[MCP] shutdown cleanup failed: {error}")
-                    # A spoken shutdown is a normal end, and os._exit skips the exit handlers and the
-                    # end of main(): without this, a change Ultron made to its own code would be put
-                    # back at the next launch if the owner shut down within the first minute.
-                    _boot_guard("mark_healthy")
-                    import os as _os
-                    _os._exit(0)
-                asyncio.create_task(_do_shutdown())
-
-            elif name in getattr(self, "_mcp_tools", {}):
-                # A server on this machine, called through the policy gate like any
-                # other tool: its name is unknown to the policy tables, so the answer
-                # is "ask" and this branch is only reached after the owner said yes.
-                _row = self._mcp_tools[name]
-                r = await loop.run_in_executor(None, lambda: _row["handler"](args))
-                result = r or "Done."
-
-            elif self._action_registry.has(name):
-                # file_processor: fall back to the currently-uploaded file when none is given
-                if name == "file_processor" and not args.get("file_path") and self.ui.current_file:
-                    args["file_path"] = self.ui.current_file
-                # dev_agent: a folder in the upload box is where the work goes.
-                #
-                # Decided HERE, not left to the model. Told plainly in the tool
-                # description, it still answered "create a quiz plugin" with
-                # mode='build' — a brand-new project in Desktop/JarvisProjects,
-                # nowhere near the folder the user had just handed it. Somebody
-                # who loads a folder and asks for something means "in this
-                # folder", so every coding request goes there; clearing the
-                # upload box (✕) is how to ask for a separate new project.
-                if (name == "dev_agent" and not args.get("folder")
-                        and self.ui.current_file
-                        and Path(self.ui.current_file).is_dir()
-                        and str(args.get("mode") or "").lower() != "status"):
-                    args["folder"] = self.ui.current_file
-                    args["mode"] = "improve"
-                _ctx = {"player": self.ui, "speak": self.speak,
-                        "response": None, "session_memory": None}
-                r = await loop.run_in_executor(None, lambda: self._action_registry.run(name, args, _ctx))
-                result = r or "Done."
-                # web_search: mirror results to the on-screen content panel
-                if (name == "web_search" and r
-                        and not r.startswith("No results")
-                        and not r.startswith("Search failed")):
-                    _mode  = args.get("mode", "search")
-                    _query = args.get("query") or ", ".join(args.get("items", []))
-                    _label = f"{_mode.upper()} — {_query[:38]}" if _query else _mode.upper()
-                    # unwrap: the untrusted markers are for the MODEL. Showing
-                    # them to the person who asked for the search is the
-                    # machinery leaking into the interface.
-                    self.ui.show_content(_label, outcome.unwrap(r))
-
-            else:
-                if self._plugin_registry.has(name):
-                    r = await loop.run_in_executor(
-                        None,
-                        lambda: self._plugin_registry.run(name, args, player=self.ui, session_memory=None)
-                    )
-                    result = r or "Done."
-                else:
-                    result = f"Unknown tool: {name}"
-
-        except Exception as e:
-            from core import failures as _tool_failures
-            _tool_failures.note(f"tool.{name}", e)
-            result = f"Tool '{name}' failed: {e}"
-            traceback.print_exc()
-            self.speak_error(name, e)
+        if (
+            name == "web_search"
+            and result
+            and not result.startswith("No results")
+            and not result.startswith("Search failed")
+        ):
+            _mode = args.get("mode", "search")
+            _query = args.get("query") or ", ".join(args.get("items", []))
+            _label = f"{_mode.upper()} — {_query[:38]}" if _query else _mode.upper()
+            self.ui.show_content(_label, outcome.unwrap(result))
 
         if not self.ui.muted:
             self.ui.set_state("LISTENING")
 
-        # How long the tool itself took. A long silence after a tool call is
-        # either this number or the model's own time before and after it — and
-        # without it the two look identical from the outside.
-        print(f"[JARVIS] 📤 {name} ({(time.monotonic() - _t_tool) * 1000:.0f} ms) "
-              f"→ {str(result)[:80]}")
-        _audit_line = _action_audit.after_action(name, args, result)
-        if _audit_line:
-            self.ui.write_log(_audit_line)
+        print(
+            f"[JARVIS] 📤 {name} ({gw_outcome.duration_ms:.0f} ms, cid={gw_outcome.correlation_id}) "
+            f"→ {str(result)[:80]}"
+        )
+        if gw_outcome.audit_line:
+            self.ui.write_log(gw_outcome.audit_line)
 
-        # A tool that declared itself NON_BLOCKING also says when its answer may
-        # re-enter the conversation. Without this the model finishes whatever it
-        # was saying and then reads the result out on top of it — which, for
-        # something like a phone call already ringing, is exactly the noise the
-        # non-blocking call was meant to avoid. Tools that declared nothing get
-        # the API default and behave as they always have.
-        _sched = (self._action_registry.scheduling(name)
-                  or self._plugin_registry.scheduling(name))
-        _extra = {"scheduling": _sched} if _sched else {}
+        extra = {"scheduling": gw_outcome.scheduling} if gw_outcome.scheduling else {}
         return types.FunctionResponse(
-            id=fc.id, name=name,
+            id=fc.id,
+            name=name,
             response={"result": result},
-            **_extra
+            **extra,
         )
 
     async def _send_realtime(self):

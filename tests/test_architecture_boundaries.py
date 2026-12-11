@@ -49,6 +49,8 @@ class ArchitectureBoundaryTests(unittest.TestCase):
             "core/custom_gate.py",
             "core/confirm.py",
             "core/action_audit.py",
+            "core/tool_gateway.py",
+            "core/secret_store.py",
         )
         violations = []
         for relative in modules:
