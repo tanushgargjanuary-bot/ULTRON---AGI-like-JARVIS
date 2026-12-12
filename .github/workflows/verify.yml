@@ -74,7 +74,12 @@ jobs:
       # those tests skip and the gate's lint step would be exercised only by itself.)
 
       - name: Suite, self-checks, migration and mutation gates
-        run: python scripts/verify.py
+        shell: bash
+        run: |
+          status=0
+          python scripts/verify.py || status=$?
+          pkill -f "xvfb-run|Xvfb|pulseaudio" || true
+          exit "$status"
 
       # The numbers belong on the run page, not inside a zip. Until now a green
       # tick said "something passed"; the PROVEN / PARTIAL / FAILED counts, which
